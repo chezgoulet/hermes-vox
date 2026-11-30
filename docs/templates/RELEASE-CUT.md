@@ -5,6 +5,12 @@ ones that are "no". The tag is cut when the last line is ticked, and not before.
 
 ## 0. Scope — when the cut begins (`<date>`)
 
+**Read by a machine.** `python3 scripts/check-cut.py --issue <tracker> --stage scope` prints
+`CUT-CHECK PASS` once this section is answered; without `--stage` the same script reads the whole
+tracker and is the last gate before the tag. A box is answered by being ticked, or by carrying
+`waived: <reason> #<issue>` on the same line. Nothing else counts as an answer, and a deleted
+question reads as `CUT-CHECK UNKNOWN` rather than as a pass.
+
 - [ ] Scope published: what is in, and what is explicitly **not** in.
 - [ ] **What does this touch that a phone can see?** For every change to audio,
       the service lifecycle, the network or the UI: the regression path that
@@ -33,9 +39,11 @@ ones that are "no". The tag is cut when the last line is ticked, and not before.
       <this build>.json` — exit code `<0|1|3>`, verdict line `<quoted>`.
       **A 1 or a 3 is a red line, not a tick**: 1 is a crossed tolerance, 3 is a row the
       previous release measured and this one does not report.
-- [ ] **F5 — the thirty-minute soak.** One call left open for thirty minutes: peak RSS and
-      the lowest `MemAvailable` (`event=res-summary`), the thermal trace start → end, and
-      any dropped or failed turn. The release document gets the slope, not a single point.
+- [ ] **F5 — the thirty-minute soak.** `scripts/soak.sh <label>` with a call open: it samples
+      every thirty seconds and prints the verdict. Pass requires battery ≤ 4 %/h, no thermal-state
+      rise, peak PSS ≤ 1.5 GB and no memory slope over the window. Exit 3 (no call, charging, or a
+      window under thirty minutes) is a red like any other. The release document gets the slope,
+      not a single point.
 - [ ] **F8 — the ten-utterance verdict.** `scripts/verdict-f8.sh <build-label>`; the rows
       stay in `docs/verdicts/<build-label>.md`. The script records the numbers; whether the
       words were right is the human run's column.
@@ -95,6 +103,8 @@ Every cell is the log line that proves it, or `not run — <why>`. Filled rows l
 - [ ] Release built from the SHA that will be tagged; verdict
       `reproducible — identical payloads` read from `compare.txt`.
 - [ ] Artifact verified: hash, badging, signer `8be7feed…`.
+- [ ] `python3 scripts/check-cut.py --issue <tracker>` prints `CUT-CHECK PASS`: no
+      unanswered box, and no box waived without a reason and a linked issue.
 - [ ] Tag and release published; site dispatch sent; installed on a phone and one
       live call made.
 
