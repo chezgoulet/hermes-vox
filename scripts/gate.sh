@@ -132,6 +132,15 @@ python3 scripts/check-skill-claims.py
 echo "== [2b/6] design documents against the code =="
 python3 scripts/check-doc-truth.py
 
+# ROADMAP G0.4 / G0.5: the docs count is enforced, and the literal count is printed with its
+# rules, so both numbers are in the gate output rather than remembered. Each checker's refusals
+# are exercised first, the same pattern as test_baseline_diff.py.
+echo "== [2c/6] docs count and literal count =="
+python3 scripts/test_check_docs_tree.py 2>&1 | tail -3
+python3 scripts/check-docs-tree.py
+python3 scripts/test_count_literals.py 2>&1 | tail -3
+python3 scripts/count-literals.py
+
 echo "== [3/6] gradle assembleDebug + unit tests =="
 (cd android && ./gradlew --no-daemon -q clean assembleDebug testDebugUnitTest)
 ls -la android/app/build/outputs/apk/debug/*.apk

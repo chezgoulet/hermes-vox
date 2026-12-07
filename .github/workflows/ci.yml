@@ -53,6 +53,10 @@ jobs:
           python3 scripts/test_baseline_diff.py
           python3 scripts/test_check_cut.py
           python3 scripts/test_soak_report.py
+          python3 scripts/test_check_docs_tree.py
+          python3 scripts/test_count_literals.py
+          python3 scripts/check-docs-tree.py
+          python3 scripts/count-literals.py
 
       - uses: actions/setup-java@v4
         with:
