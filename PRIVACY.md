@@ -20,7 +20,7 @@ phone's own recogniser is used, which is the one exception described below.
   live, the turn is sent, the reply is spoken.
 - **On-device speech** is voice-activity detection (Silero VAD, which decides when
   you start and stop talking), speech-to-text (Whisper, Parakeet or Nemotron) and
-  text-to-speech (Supertonic, Piper or the phone's system engine).
+  text-to-speech (Supertonic or the phone's system engine).
 - **Presence** is the optional on-device layer that phrases short conversational
   asides with a local Gemma model. It sits behind the Alpha gate (the switch that
   enables preview features), which is off on a fresh install.
@@ -69,7 +69,7 @@ installed, and the phone's system TTS engine speaks when it is not.
 - **Microphone audio**, except when the platform recogniser or a remote speech
   server is in use, as above.
 - **Recognition and synthesis**, when the models are installed: Silero VAD, Whisper,
-  Parakeet and Nemotron for hearing; Supertonic and Piper for speaking.
+  Parakeet and Nemotron for hearing; Supertonic for speaking.
 - **Presence**, including the optional Gemma model. It runs on the phone, has no
   tool access, and is downloaded only if you choose to install it.
 - **The avatar** and the call's visual state.

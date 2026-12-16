@@ -7,7 +7,7 @@ import java.io.File
  * ModelCatalog — the BLESSED on-device model set (the "best path" defaults).
  * Each entry is a self-contained ZIP the app downloads into app-private storage
  * (filesDir/models/<id>/), verifies by sha256, and unpacks. The pipeline prefers
- * these in order (silero VAD for barge-in, Piper for warm TTS, Whisper for
+ * these in order (silero VAD for barge-in, Supertonic for warm TTS, Whisper for
  * offline STT); the source host + which models to install are user-visible.
  *
  * Sovereign/local-first: model FILES come from an open-source store (the upstream
@@ -57,36 +57,6 @@ object ModelCatalog {
             "Barge-in / wake trigger (replaces the RMS hack)", true, 1,
             "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6", true, "",
             "Hears when you start or stop speaking, so you can interrupt hands-free"),
-        ModelSpec("piper-lessac", "Piper · en-US (LibriTTS-R, medium)", "tts", "vits-piper-en_US-libritts_r-medium.tar.bz2", 82.0,
-            "Piper en-US canonical LibriTTS-R medium · the recommended voice: most consistent in the field", true, 11,
-            "10dc268f3e371696d721486123e2705a9fc1faa113491979fde4d88dba1f1b1c", true,
-            "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-libritts_r-medium.tar.bz2",
-            "Speaks Hermes' replies aloud in a natural voice, fully offline — the recommended voice"),
-        // French Piper voices (#477, PierreCsn, re-landed against this tree). The licences are
-        // the ones their MODEL_CARDs state, fetched from the rhasspy/piper-voices repository —
-        // Tom is AGPLv3, not CC0. Each desc carries the licence and the card URL so the claim
-        // can be checked without leaving the catalogue; NOTICE carries the attribution.
-        ModelSpec("piper-siwis", "Piper · fr-FR (Siwis, medium)", "tts", "vits-piper-fr_FR-siwis-medium.tar.bz2", 67.2,
-            "Piper fr-FR Siwis medium · French voice; model licence CC BY 4.0 · model card: https://huggingface.co/rhasspy/piper-voices/blob/main/fr/fr_FR/siwis/medium/MODEL_CARD",
-            true, 12,
-            "375909aa30842b3a4efa10b1beb1d761af792960ae6873b4d53889f96c66195b", false,
-            "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fr_FR-siwis-medium.tar.bz2",
-            "Speaks French in the Siwis voice — natural, fully offline",
-            cardUrl = "https://huggingface.co/rhasspy/piper-voices/blob/main/fr/fr_FR/siwis/medium/MODEL_CARD"),
-        ModelSpec("piper-tom", "Piper · fr-FR (Tom, medium)", "tts", "vits-piper-fr_FR-tom-medium.tar.bz2", 67.2,
-            "Piper fr-FR Tom medium · French voice; model licence AGPLv3 · model card: https://huggingface.co/rhasspy/piper-voices/blob/main/fr/fr_FR/tom/medium/MODEL_CARD",
-            true, 13,
-            "3d8258ef8466b5d5f2cc46c06e1415d3d01c9cbaeed8b6d5b3d152073672472c", false,
-            "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fr_FR-tom-medium.tar.bz2",
-            "Speaks French in the Tom voice — an alternative, fully offline",
-            cardUrl = "https://huggingface.co/rhasspy/piper-voices/blob/main/fr/fr_FR/tom/medium/MODEL_CARD"),
-        ModelSpec("piper-upmc", "Piper · fr-FR (UPMC, medium)", "tts", "vits-piper-fr_FR-upmc-medium.tar.bz2", 80.4,
-            "Piper fr-FR UPMC medium · two speakers (Jessica, Pierre); model licence CC BY-SA 4.0 · model card: https://huggingface.co/rhasspy/piper-voices/blob/main/fr/fr_FR/upmc/medium/MODEL_CARD",
-            true, 14,
-            "e9830a331a16f6cc5ef3116a287065e015d3495c3f56b974889a266da7f89a7f", false,
-            "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fr_FR-upmc-medium.tar.bz2",
-            "Speaks French in two voices (Jessica and Pierre) — fully offline",
-            cardUrl = "https://huggingface.co/rhasspy/piper-voices/blob/main/fr/fr_FR/upmc/medium/MODEL_CARD"),
         ModelSpec("supertonic", "Supertonic · 10 voices (44.1 kHz)", "tts", "sherpa-onnx-supertonic-tts-int8-2026-03-06.tar.bz2", 84.7,
             "On-device neural voice · experimental: may drop words; under investigation (model: OpenRAIL-M)", true, 2,
             "8c74359f63edd5045d47747f65331f0f6dbcbc91d7e898dd756d631295fe3259", false,
@@ -161,23 +131,17 @@ object ModelCatalog {
     fun missingRequired(context: Context): List<ModelSpec> = required.filter { !isInstalled(context, it.id) }
 
     /**
-     * #559: the order an unset `tts` pref resolves in. Piper first — it was the consistent
-     * voice in the field (Pixel 9, one ordinary call) while Supertonic dropped words; the
-     * cause (chunk boundaries or the model) is not yet separated, so Supertonic stays
-     * selectable but is no longer what a fresh install speaks with. Each pair is
-     * (catalogue model id, `tts` pref token).
+     * The order an unset `tts` pref resolves in. Each pair is (catalogue model id,
+     * `tts` pref token). Supertonic is the only on-device voice; the system voice is
+     * the fallback when it is not installed.
      */
     val TTS_DEFAULT_ORDER: List<Pair<String, String>> = listOf(
-        "piper-lessac" to "piper",
         "supertonic" to "supertonic",
-        "piper-siwis" to "piper-siwis",
-        "piper-tom" to "piper-tom",
-        "piper-upmc" to "piper-upmc",
     )
 
     /** The TTS engine token used when the user has not chosen one: the best installed
-     *  on-device voice in [TTS_DEFAULT_ORDER] (Piper, then Supertonic), else the system
-     *  voice. A stored choice never reaches this — it is only the unset default. */
+     *  on-device voice in [TTS_DEFAULT_ORDER] (Supertonic), else the system voice. A
+     *  stored choice never reaches this — it is only the unset default. */
     fun defaultTts(context: Context): String = defaultTtsOf { isInstalled(context, it) }
 
     /** [defaultTts] without a Context, so the order is testable. */
@@ -293,8 +257,6 @@ object ModelCatalog {
             id == "parakeet-v2" -> listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")
             id == NEMOTRON_STREAM_ID -> STREAMING_TRANSDUCER_FILES
             id == "silero-vad" -> listOf("silero_vad.onnx")
-            // Every Piper voice — en-US and the fr-FR set — unpacks one model.onnx + tokens.
-            id.startsWith("piper-") -> listOf("model.onnx", "tokens.txt")
             id == "supertonic" -> listOf("duration_predictor.int8.onnx", "text_encoder.int8.onnx",
                 "vector_estimator.int8.onnx", "vocoder.int8.onnx", "tts.json", "unicode_indexer.bin", "voice.bin")
             id == "gemma-e2b" -> listOf("gemma-4-E2B-it.litertlm")

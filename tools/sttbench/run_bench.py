@@ -3,7 +3,7 @@
 
 Transcribes every clip in corpus/ with the SAME model files the app downloads
 (the sha256-pinned sherpa-onnx release artifacts in ModelCatalog.kt) through the
-SAME runtime version the app ships (sherpa-onnx 1.13.6, pip), and reports:
+SAME runtime version the app ships (sherpa-onnx 2.0.4, pip), and reports:
 
   * WER per clip and per category vs the reference transcript (normalized: case,
     punctuation, simple number words — see normalize()),

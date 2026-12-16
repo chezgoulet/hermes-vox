@@ -7,7 +7,7 @@ import org.junit.Test
 
 /**
  * #373: the voice-output policy. Three outcomes, decided from plain inputs so the
- * question "what does the app do when the Piper model is not installed?" has an
+ * question "what does the app do when the Supertonic model is not installed?" has an
  * answer that can be read here instead of inferred from a field recording.
  *
  * The rule from #330 is a property of this table: a plan may refuse only when NO
@@ -16,7 +16,7 @@ import org.junit.Test
 class TtsPolicyTest {
 
     private fun plan(
-        requested: String = "piper",
+        requested: String = "supertonic",
         installed: Boolean = true,
         ready: Boolean = true,
         issue: String = "",
@@ -26,7 +26,7 @@ class TtsPolicyTest {
     @Test fun an_installed_local_voice_that_loaded_speaks() {
         val p = plan()
         assertEquals(TtsPlan.Action.SPEAK, p.action)
-        assertEquals("piper", p.engine)
+        assertEquals("supertonic", p.engine)
         assertEquals("", p.reason)
         assertTrue(p.speaks)
         assertFalse(p.degraded)
@@ -37,17 +37,17 @@ class TtsPolicyTest {
         val p = plan(installed = false)
         assertEquals(TtsPlan.Action.FALL_BACK, p.action)
         assertEquals(TtsPolicy.SYSTEM, p.engine)
-        assertTrue("the reason must name the model", p.reason.contains("Piper model not installed"))
+        assertTrue("the reason must name the model", p.reason.contains("Supertonic model not installed"))
         assertTrue(p.speaks)
         assertTrue(p.degraded)
         assertEquals(p.reason, TtsPolicy.statusLine(p))
     }
 
     @Test fun a_local_engine_that_will_not_start_falls_back_too() {
-        val p = plan(ready = false, issue = "piper engine threw OOM")
+        val p = plan(ready = false, issue = "supertonic engine threw OOM")
         assertEquals(TtsPlan.Action.FALL_BACK, p.action)
         assertEquals(TtsPolicy.SYSTEM, p.engine)
-        assertTrue(p.reason.contains("Piper could not start"))
+        assertTrue(p.reason.contains("Supertonic could not start"))
         assertTrue("the engine's own reason travels", p.reason.contains("OOM"))
     }
 
@@ -59,7 +59,7 @@ class TtsPolicyTest {
 
         val bothDown = plan(installed = false, systemReady = false)
         assertEquals(TtsPlan.Action.REFUSE, bothDown.action)
-        assertTrue(bothDown.reason.contains("Piper model not installed"))
+        assertTrue(bothDown.reason.contains("Supertonic model not installed"))
         assertTrue(bothDown.reason.contains("system voice is unavailable"))
     }
 

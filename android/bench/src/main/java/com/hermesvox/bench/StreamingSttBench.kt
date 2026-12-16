@@ -60,6 +60,7 @@ class StreamingSttBench(private val cfg: JSONObject) {
                 com.k2fsa.sherpa.onnx.OnlineZipformer2CtcModelConfig(),
                 com.k2fsa.sherpa.onnx.OnlineNeMoCtcModelConfig(),
                 com.k2fsa.sherpa.onnx.OnlineToneCtcModelConfig(),
+                com.k2fsa.sherpa.onnx.KaldiModelConfig(),
                 model.getString("tokens"),
                 threads,
                 false,                       // debug

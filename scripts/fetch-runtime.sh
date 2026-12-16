@@ -12,9 +12,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 echo "fetch-runtime: DEVELOPMENT runtime (prebuilt sherpa-onnx AAR) — not for releases or F-Droid;"
 echo "fetch-runtime: those build it from source: bash scripts/build-sherpa-from-source.sh (docs/FDROID.md)"
-AAR=android/app/libs/sherpa-onnx-1.13.6.aar
-URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.6/sherpa-onnx-1.13.6.aar"
-SHA256="0012d9a28f15bd6fb966b62b70a75da3990512fdccce28b83098248ce4be1698"
+AAR=android/app/libs/sherpa-onnx-2.0.4.aar
+URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-2.0.4.aar"
+SHA256="1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc"
 
 verify() { echo "$SHA256  $1" | sha256sum -c --quiet - ; }
 

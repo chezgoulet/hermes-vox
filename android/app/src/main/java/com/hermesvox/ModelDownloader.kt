@@ -237,10 +237,6 @@ class ModelDownloader(context: Context) {
                 rename(".*-decoder\\.onnx", "decoder.onnx")
                 rename(".*-tokens\\.txt", "tokens.txt")
             }
-            // Every Piper voice ships one `<voice>.onnx` and one tokens file at the tarball root.
-            specId.startsWith("piper-") -> {
-                rename(".*\\.onnx", "model.onnx")
-            }
             // Already canonical (STREAMING_TRANSDUCER_FILES) once hoisted: nothing to rename.
             specId == ModelCatalog.NEMOTRON_STREAM_ID -> Unit
         }

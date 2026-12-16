@@ -1,2 +1,2 @@
-sherpa-onnx==1.13.6
+sherpa-onnx==2.0.4
 numpy==2.4.6
