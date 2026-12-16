@@ -26,9 +26,11 @@ This governs **the release**: how a version is decided, gated, cut, published,
 and withdrawn. It is the standing agreement between the maintainer, the
 contributors, and the people who install the result.
 
-It does not govern the licence (GPL-3.0, unchanged), the CLA (contributors keep
-their copyright; the grant is under GPL-3.0 only), the code of conduct in the
-community space (`docs/COMMUNITY.md`), or the design of the product.
+It does not govern the licence — GPL-3.0 today, MIT from the first release cut after
+the MIT migration (D55) — the CLA (contributors keep their copyright; CLA v2 grants a
+licence under GPL-3.0 and the MIT licence only, and retires for a DCO at that
+migration's contributor-terms step), the code of conduct in the community space
+(`docs/COMMUNITY.md`), or the design of the product.
 
 ## 2. Where authority sits
 
@@ -41,7 +43,9 @@ community space (`docs/COMMUNITY.md`), or the design of the product.
   before a major, and its objection is recorded. It does not merge, tag or veto.
   **RECOMMENDED.**
 - **Severance is guaranteed by the licence.** Anyone may fork and take the code
-  with them; nobody's contribution can be relicensed away from them. This is not
+  with them; nobody's copyright is taken from them (CLA v2's narrow permission covers
+  GPL-3.0 and MIT only, D55, and changes which of those two carries the work, nothing
+  else). This is not
   a clause the project grants — it is the reason the project can ask for trust at
   all, and it is worth stating in a governance document so that no future reader
   mistakes the maintainer's authority for ownership of the work. **IN FORCE.**
