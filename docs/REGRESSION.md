@@ -31,11 +31,13 @@ Worked examples:
    Cheap, and they name the defect in the failure message.
 3. **Device smoke, per cut** — `scripts/regression-smoke.sh` for the automatable half, then the
    manual set below. Ten minutes with a phone.
-4. **Release-candidate soak — PROPOSED, not adopted.** The suggestion is an RC used for a day or
-   two by the owner and a field reporter before the tag, because a release is not a build that
-   passed; it is a build that was used. The owner has not set a duration and this document must not
-   imply he has: it goes to the governance and process review after 0.9.1.3, and until then a cut
-   is not blocked on it.
+4. **The human run — adopted 2026-11-11 (D41).** A release is not a build that passed; it is a
+   build that was used. Before a tag, one person installs the candidate **over the previous
+   release**, uses it in ordinary course — a real session, with these twelve paths among what they
+   do — and says what they saw. The release document records whose run it was and what they did.
+   **There is no soak duration: the gate is the run, not the clock.** It defaults to the owner;
+   a volunteer who reviews a release takes it permanently, and from then on the author's own run
+   does not count.
 
 ## The per-cut procedure
 
@@ -44,10 +46,69 @@ Worked examples:
 2. Run `bash scripts/regression-smoke.sh` with the phone attached; it prints what it proved and
    what it could not.
 3. Walk the manual set; record the evidence (a log line, a screenshot) in the release document.
-4. Any red is fixed, or deferred in writing with a reason and a linked issue. **No tag with an
+4. Take the **#209 row** and run the **comparator** against the previous release's row
+   (`## The baseline and the comparator`, below). A non-zero exit from the diff is a red, and
+   so is a row it reports as UNKNOWN — an unmeasured row is not a passing one.
+5. Any red is fixed, or deferred in writing with a reason and a linked issue. **No tag with an
    unexplained red.**
-5. Ordinary use with no new severe before the tag — the duration is the owner's to set, and is
-   under review (see the layer above). Then tag, then announce.
+5a. **The tracker, read by a machine.** `python3 scripts/check-cut.py --issue <tracker>` prints
+   `CUT-CHECK PASS`. Exit 1 is a red like any other — a box unanswered, or waived without a
+   reason and an issue. Exit 3 is not a green either: the scope section or one of its questions
+   is missing, and a deleted question is the failure that reads as an answer.
+6. The human run (layer 4): someone installs the candidate and uses it, and the document records
+   who and what they saw. Then tag, then announce.
+
+## The baseline and the comparator (#209)
+
+The rule this serves is D3: performance within the measured baseline. A baseline nobody took is
+not a measurement, and a comparison nobody ran is not a gate. Two commands:
+
+```sh
+# 1. The row. An exported log from the candidate, taken gate-off on a fresh install
+#    (whisper-base, 900 ms partials, 800 ms VAD silence — the configuration a new user runs).
+python3 scripts/baseline-report.py --json --label "0.9.2 rc1, gate off, fresh install" log.txt > cand.json
+
+# 2. The comparison. base.json is the previous release's row, taken the same way.
+python3 scripts/baseline-diff.py base.json cand.json
+```
+
+The diff prints the two rows side by side with the allowance for each measure, then one verdict
+line. Its exit code is the instrument:
+
+- **0 — `BASELINE-DIFF PASS`.** No stated tolerance was crossed.
+- **1 — `BASELINE-DIFF REGRESSED`.** A tolerance was crossed, and the row is named. A red.
+- **2 — `BASELINE-DIFF USAGE`.** Not two baseline reports. Nothing was compared.
+- **3 — `BASELINE-DIFF UNKNOWN`.** The baseline measured a row and the candidate's log does not
+  report it. **This is not a green.** Unknown is not healthy (D44); the row is either restored
+  or the cut says in writing why it is gone.
+
+The row's own label is checkable: the app writes `event=alpha-gate state=off|on …` at the start
+of every call, so "gate off" in a release document can be read back out of the log that produced
+the numbers, instead of being a memory of what the switch said.
+
+The tolerances, and the reason for each number, are in the script's header — one table, in the
+code, where a change to a number is a visible diff. Two things are deliberately **not** compared,
+and one set of rows is compared only with enough samples:
+
+- **`fullReply` is not compared.** It is gateway time, not audio, and it grows with the length of
+  the reply, so two runs of different replies cannot be differenced on it
+  (`docs/REVIEW-0.9.1.md` records the recount that got this wrong).
+- **`stt` is not compared.** It is `now - segStart` — anchored where the microphone opened, not
+  where speech ended (`docs/BASELINE.md:82`). In a quiet room it is the length of the call. The
+  two rows taken on 2026-11-12 proved it: 0.9.1.4 read 17.7 s and `testing` read 66.9 s for clips
+  of three to five seconds, on the same handset, an hour apart.
+- **The conversational latencies** (first byte, first text, first audio) carry a verdict only at
+  **five turns a side or more**; below that they are printed as context and the verdict line says
+  how many rows it could not judge. The latency verdict for a cut is **F8**'s: ten fixed
+  utterances, in the same order, against the same gateway, which is why F8 sits beside this line
+  in the cut checklist.
+
+**The cold row has no 0.9.1.4 baseline, and this document does not pretend otherwise.**
+`ColdFrame` — the app's own `event=lat label=cold metric=first-frame` line — merged into
+`testing` after `v0.9.1.4` was tagged, so that release's log cannot carry it. At the 0.9.2 cut
+the row is recorded on the candidate and marked **pending** with a card (D47); it becomes
+judgeable at the cut after. `am start -W`'s TotalTime is recorded beside it as context and is
+not the same measurement — it is the launcher's clock, not the app's first frame.
 
 ## The regression set — twelve paths, every cut
 
@@ -55,13 +116,18 @@ Each names the thing that proves it. "Device" means a human, because the bench c
 
 1. **Install over the previous release** — data, profiles, keys and settings intact. Proves:
    `versionName` shows the new build and the switcher still lists what it did.
-2. **Cold start** — time to first frame within the recorded baseline (#209). Proves:
-   `am start -W` and the `event=lat` cold row.
+2. **Cold start** — time to first frame. Proves: `am start -W` TotalTime and the app's own
+   `event=lat label=cold metric=first-frame ms=…` row (`ColdFrame`), both printed by
+   `regression-smoke.sh start`. Judged by `scripts/baseline-diff.py` against the previous
+   release's gate-off row **once that row carries it** — `v0.9.1.4` predates `ColdFrame`, so at
+   the 0.9.2 cut the number is recorded and the judgement is marked pending with a card (D47).
 3. **A call reaches green** — gateway, hearing and voice all ready; the readiness overlay clears.
    Proves: the gate's own states and `event=tts-ready`.
 4. **A short reply speaks and ends promptly** — the #538 class. Proves:
    `event=tts-drain result=played` and a turn under ~15 s; never `result=timeout`.
-5. **A long reply streams and completes** — proves: `event=tts-retire` with the full chunk count.
+5. **A long reply streams and completes** — proves: `event=tts-retire … full=true`: every chunk
+   the reply was cut into (`queued=`) was handed to the engine (`chunks=`) and wrote audio
+   (`wrote=`). `full=false` on a reply that was not cut is a lost phrase (`RetireWitness`).
 6. **Barge-in** — speaking over the reply cuts it and takes the turn. Proves: `outcome=barge-in`.
 7. **Presence on** — a line is produced, spoken once, and never repeats. Proves:
    `event=er-soul`, `event=er-glue-reject reason=repeat` when it should.
@@ -95,3 +161,7 @@ was built from in `docs/MILESTONES.md`.
   caught by a card and by the ring buffer test, not by CI.
 - **A second handset** (#208) — everything so far is one Pixel.
 - **Long-call drift** — thermal and memory over an hour are measured per release, not per change.
+  F5 is the instrument: `scripts/soak.sh <label>` samples a live call every thirty seconds and
+  `scripts/soak-report.py` returns the verdict (0 pass, 1 fail, 2 usage, 3 unknown). A window
+  shorter than thirty minutes, a phone on the charger, or a window with no call in it are
+  UNKNOWN — not green.

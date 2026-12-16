@@ -1189,13 +1189,22 @@ registry and nothing else, so a mutating capability is absent from its type, not
 acting on the phone. Either can be taken without the other, and no dependency is added between
 them. **Continuous listening** belongs with Presence because it is how the being hears: it cannot be
 selected without Presence, `AlphaGate.allows()` refuses a stored preference from an earlier build,
-and turning Presence off leaves it inert with the picker saying why. **Turn-taking** needs
+and turning Presence off leaves it inert with the picker saying why. *(Amended 2026-11-12: this
+coupling is removed when continuous listening graduates — see the amendment at the end of D38.)* **Turn-taking** needs
 continuous listening for its acknowledgements but adds no second gate dependency. **Sessions** and
 **Switching profiles** left the gate on 2026-11-06, their passes having been made.
 
 **What it does not decide.** Whether a future foreground model ever gets a safe, separate voice
 action lane (it would be a new decision and would need its own always-on guarantee), and whether the
 gateway's own approval surface changes. Both stay open.
+
+**Amended 2026-11-12 — continuous listening graduates alone.** The gate dependency above was a
+gate-time convenience, not a runtime fact: the capture lane, the partials and the endpointing all work
+with Presence off, and Presence hears the per-turn segment audio either way
+(`VoiceController.kt:2460`). Requiring the two together would let the least stable work in the project
+hold the substrate hostage, so the dependency is removed when continuous listening graduates at 0.9.4
+(`ROADMAP.md`), and `AlphaGate.dependencyRefusal` loses its one entry. Signed off by the owner on
+2026-11-12 with the rest of the 0.9.x rescopes.
 
 ## D39 — Sessions and Profiles leave Alpha after a device pass, not on a build
 
@@ -1234,3 +1243,315 @@ follows.
 
 **Why.** The owner's: the release does not wait on someone else's review queue. D29's substance is
 unchanged — F-Droid is the intended third rail, and the recipe stays reproducible.
+
+## D41 — The release gate is a confirmed human run, not a soak duration
+
+Set 2026-11-11, at the governance review after 0.9.1.3.
+
+**The decision.** Before a tag, at least one person other than the one cutting the release installs
+the candidate over the previous release, uses it in ordinary course, and confirms it. Their name and
+what they did are recorded in `docs/RELEASE-<version>.md`. **There is no soak duration.** The gate
+is the run, not the clock, and `docs/REGRESSION.md` layer 4 no longer says PROPOSED.
+
+**Why.** The owner's, in his own words: *at least one confirmed human run before a release.* The
+question a duration answers is how long a build has sat; the question that matters is whether anyone
+but its author has used it. In 0.9.1 nobody had, and the two defects that shipped were both things a
+fifteen-minute real conversation would have found. (The original wording here said that with no
+second person the gate is not met; the owner amended that the same day — see below.)
+
+**Against the alternative.** Torc proposed 48 hours for a minor and 24 for a point, with a waiver for
+security fixes. The owner chose the run instead of the duration, and a run is both cheaper to satisfy
+and harder to fake.
+
+**Amended the same day, 2026-11-11 — who runs it.** The gate **defaults to the owner** and passes to a
+volunteer when one exists: anyone who installs a testing release and reports what they saw can be
+asked, and the first volunteer who reviews a release takes the role from the author permanently —
+from then on the author's own run does not count. Until that volunteer exists, the reviewer and the
+cutter are the same person.
+
+**What that costs, stated.** A run by the author is a real run and not an independent one. It tests
+that the candidate works; it cannot test that it works for someone who did not build it, which is the
+thing that failed in 0.9.1. The release document records whose run it was, so a tick never implies
+the stronger check. The condition that closes the gap is a volunteer, and recruiting one is the
+action this amendment leaves open.
+
+## D42 — There is no release calendar; a release ships when its gates are green
+
+Set 2026-11-11, against Torc's proposal of an 18th/25th/29th–30th/1st month.
+
+**The decision.** No monthly release date, internally or in public copy. A release begins when its
+scope is published as the cut tracker and ends when every gate is green and the tracker is closed.
+Point releases ship as needed; a security fix or a gate-blocking regression is answered within 72
+hours, with the human run of D41 still applying.
+
+**Why.** The owner's choice from three options. 0.9.1's failure was not that a calendar existed — it
+was that the only thing setting the date was enthusiasm. A date cannot be un-excited; a gate can be
+made to hold, and D41 is that gate.
+
+**What it costs, stated.** Users cannot know when the next release comes, only what it will have had
+to pass. That predictability was the thing a cadence would have bought, and it is given up knowingly
+rather than denied. The dissent is recorded here so that a later reader does not re-propose a
+calendar as if it had never been considered.
+
+## D43 — The veto has four published grounds, a 24-hour clock and a lapse
+
+Set 2026-11-11.
+
+**The decision.** The owner's quality veto may be exercised on one of four grounds: a gate red or
+unexplained; a claim in the release note not measured on that build; an unresolved defect on the
+candidate with a reproduction; or the owner used the candidate and it is not ready. The ground is
+recorded in the cut tracker and published within 24 hours. *(Amended by D47: the clause setting a new
+date within a fixed number of days is removed; D42 sets no dates.)* **A veto
+with no ground recorded in 24 hours lapses and the cut proceeds.** The schedule moves; no gate is
+lowered, and no veto can ship what a gate refused.
+
+**Why.** A veto without a criterion is weather, and nobody can work to weather. The fourth ground
+exists because every serious defect in this project was found by a person using the thing, and a
+criterion that excludes the only instrument that has ever worked would be expensive tidiness.
+
+**Against the alternative.** Torc offered 48 hours for the clock and the owner took 24; the shorter
+clock is what makes the lapse credible. A version with grounds 1–3 only was rejected for the reason
+above.
+
+## D44 — The evidence rule and the closed tracker block a tag
+
+Set 2026-11-11.
+
+**The decision.** No claim ships in a release note that was not measured on that build or confirmed
+by the person who reported the issue; a quoted number names the file it came from, the rule that
+counted it and the script that reproduces it, **and a number that cannot be reproduced blocks the
+tag** rather than being corrected in an erratum afterwards. The cut's tracker is closed before the
+tag, and the release page links it. An issue the release fixes is closed by the release, with the
+evidence line, or it stays open.
+
+**Why.** These are the two that would have stopped 0.9.1. The note written to end that class of
+failure then quoted a count that does not reproduce from the only surviving log — 12 short replies
+at the ceiling, of about 44 by a character estimate, against the note's 22 of 40 and the code
+comment's 28 of 29 (the recount's own first version said "of 78", counting gateway time as audio;
+corrected the same day, `docs/REVIEW-0.9.1.md` §4) — and the tracker's own gate
+list was open at the tag with four items unticked. A rule that catches prose and misses arithmetic is
+half a rule.
+
+## D45 — Consensus on a major: a design note, a call, dissent recorded
+
+Set 2026-11-11.
+
+**The decision.** A major — a version that changes a default people rely on, removes a capability,
+changes the licence or the CLA, or opens the Alpha gate by default — requires a design note published before the release candidate is cut, a consensus call in the community space open until the cut *(amended by D47: the fixed waiting windows this decision first set are removed)*, no sustained objection that names a defect or a broken promise, and the outcome
+recorded here with the dissent and why it did not prevail. Silence after an announced window is
+consent. The maintainer decides, having published the argument. **Money never buys a vote:** a
+membership, sponsorship or bounty carries no franchise.
+
+**Why.** Consensus is the absence of an unanswered technical objection, not unanimity and not a
+poll; the alternative is that one person who never answers holds a release indefinitely. Recording
+the dissent is what makes the maintainer's decision answerable rather than merely final.
+
+## D46 — The community starts on Discord
+
+Set 2026-11-11, against Torc's recommendation of a Matrix server on House infrastructure.
+
+**The decision.** The real-time community lives on Discord: seven channels, two moderators, a written
+code of conduct, invite-only for the first month, open at day 30 if the room has answered a question
+without the owner and has no unresolved moderation incident. `docs/COMMUNITY.md` is the document.
+
+**Amended the same day, 2026-11-11 — no bridge, no Matrix.** As first written this decision recorded
+a bridge to Matrix as an intention. The owner struck it, in his words: *no Matrix, I don't like
+Matrix. Just Discord until and unless someone has a compelling other.* The intention was a plan
+wearing the word "intention", pointed at a platform he does not want, and the title above is amended
+to match. The platform question reopens only if someone brings a compelling alternative — a case made
+to him, not a standing option in a document — and until then the answer is Discord.
+
+**Why.** Reach. Discord wins on discovery, moderation tooling and ops cost, and for one maintainer
+the ops cost is the argument that decides it.
+
+**What it costs, stated.** The project does not own the room, a member cannot leave with their
+history, and the record is split between GitHub and a platform the project does not control. The
+answer is discipline rather than infrastructure: every field report that turns into work is mirrored
+to a GitHub issue by whoever triages it, so the durable record stays where the project controls it.
+
+## D47 — No release waits on a person: the walkthrough and the functional suite are the verification
+
+Set 2026-11-11, the same day as D41–D46, by the owner after the 0.9.x review.
+
+**The decision.** No release, and no decision, waits a fixed number of days on anyone. Verification
+is two instruments: the **test walkthrough** — the House app that presents the owner with the cards
+for a build and records his verdicts — and the **functional suite** the steward runs against the
+phone. Where something cannot be verified before a cut (a reporter's retest, a device-only check, a
+volunteer's run), the release ships with that verification marked **pending**, a card is queued for
+the next walkthrough, and the release document says so in those words. A reporter's confirmation is
+welcome and recorded; it is never a gate.
+
+**What it replaces.** The fixed reply window for strangers (GOVERNANCE §3, adopted earlier the same day); D43's clause
+setting a new date after a veto; and D45's fixed note and call windows, which now run alongside the
+work until the candidate is cut. No document in the tree encodes a number of days for any of these.
+
+**Why.** In an agentic setup the waiting was the cost, not the safeguard: a window protects nobody
+when the verification it waits for can be queued as a card and the release can say plainly what is
+still pending. The evidence rule (G5) is unchanged — a pending verification is a stated limitation,
+never a claim.
+
+**What it does not change.** D41 (the human run before a tag), D42 (no calendar), D43's grounds and
+24-hour lapse, D44 (the evidence rule and the closed tracker block a tag).
+
+
+## D48 — Supertonic stays experimental, and the word loss is a chunking defect
+
+Set 2026-11-12, after the host bench in `docs/TTS-FIDELITY.md` (#559).
+
+**The decision.** Supertonic remains an **experimental option**, available for its ten voices and
+not under pressure to be faultless. The owner's ruling: it stays for the foreseeable future and is
+not something to perfect overnight. The recommended voice remains Piper.
+
+**What the bench changed, and what it corrected.** Supertonic handed a whole sentence loses no more
+words than Piper (4 of 118 against 5). Fed the same sentence in **more, shorter pieces** it degrades
+sharply — 13 words at two pieces, 27 at three (22.9 %) — while Piper stays flat at 6–8 %. The loss
+is **per synthesis on short fragments**, not at the join: inserting 250 ms of silence between two
+chunks changed nothing (17 lost, was 15).
+
+The app's `StreamTextChunker.CHUNK_CAP_CHARS = 30` is tuned for Piper, which does not care, and is
+close to the worst size for Supertonic. The concrete candidate fix is therefore a **per-engine
+chunk cap** — one chunker, one cap per voice, not a second delivery path — which is a settings
+change, not a model change and not a chunker rewrite.
+
+**Superseded the same day, by the model.** Supertonic **3** (`sherpa-onnx-supertonic-3-tts-int8-2026-05-11`)
+does not show the fragment sensitivity at all: 1.7 / 0.8 / 0.8 / 5.1 % where v1.6 read 3.4 / 11.0 /
+22.9 / 15.3 % on the same sentences. **The fix is a model bump, not a cap and not a track change** —
+the 30-character cap is fine when the engine keeps its words at 30 characters. The paragraph below
+is kept because it is what the arithmetic says *if* the cap is ever revisited for another engine.
+
+**The cap is bounded by the playback track, not by taste.** Supertonic speaks at 14.5 chars/s
+against Piper's 20.5 (measured on the same sentences), so a 30-character chunk is 2.1 s of its
+audio against Piper's 1.5 s. The track is 4 s, which makes **45 characters (≈3.1 s)** the largest
+cap that fits today with headroom; 60 characters is ≈4.1 s and would recreate the #515 class of
+defect, where the next chunk waits for the previous one to finish playing. Anything past 45 needs a
+larger track in the same change, and the bench has to measure the gaps as well as the words.
+
+*(This decision was first written saying "the boundary is the defect, the model is not"; the gap
+and sweep experiments in `docs/TTS-FIDELITY.md` replaced that reading rather than being allowed to
+sit beside it. It then said the cap should be tried at 60, then 90, which the same measurements
+show cannot fit the track.)*
+
+**What it does not do.** It does not remove Supertonic, does not change the default voice, and does
+not claim the ten-sentence bench is decisive: the script is committed so a wider run can settle the
+size of the effect rather than its direction.
+
+## D49 — The governance collapses to six documents, and the live set lands on `main`
+
+Set 2026-11-19, after the three-lens review.
+
+**The decision.** The governance and planning surface becomes six documents: `RELEASE.md` (the single
+ordered procedure, with the cut tracker template inlined at §0 and every step naming the script and the
+exit code that proves it), `GOVERNANCE.md` (only what a checklist cannot express — authority, the veto,
+consensus on a major), `VERSIONS.md`, `ROADMAP.md`, `REGRESSION.md`, and a generated `STATUS.md`.
+`docs/INDEX.md` and `docs/MATRIX.md` are deleted; `TRACKER-STATE.md` is archived. `docs/RELEASE-PROCESS.md`
+is replaced by `RELEASE.md`, not kept beside it. `testing` is merged to `main` in the same change, because
+the default branch currently shows the superseded set and that is what a visitor reads.
+
+**Why.** The review measured the failure: one fact lives in four to seven places, no document is marked
+as the one that wins, and the procedure's own nine-step short version omits the human run and the tracker
+read. Seven documents stated the release gates; four stated when the alpha panel empties; the word *veto*
+appeared zero times in the procedure. The gates are proportionate — the duplication is not.
+
+**What it gives up.** One long procedure instead of a short one and a long one; readers of the short
+version lose their summary. **Against the alternative:** cutting documents alone was priced at 0.15 —
+it would have deleted the twelve paths, the evidence rule and the machine-read tracker, which are the
+parts that work.
+
+## D50 — The series is re-cut as one gate and five releases; a gate is not a release
+
+Set 2026-11-19.
+
+**The decision.** `ROADMAP.md` carries **G0**, the instrument gate with four script-level exits, then
+**R1–R5**, each one sentence a user could say and at most one sitting on the phone. The M0–M5 series is
+replaced. A gate has an exit a script prints; a release has a sentence a user could say; two milestones
+in the old document were gates wearing version numbers.
+
+**Why.** The roadmap review tested all 36 rows against the code: 9 existed, 11 were partial, 14 were
+absent, 2 unverifiable. Two promotions were scheduled to be judged by bars that arrive in later
+milestones, and "one theme per release" sat beside "any row ships immediately".
+
+## D51 — Presence is the differentiator, and gets its own programme
+
+Set 2026-11-19, by the owner.
+
+**The decision.** Presence is not a promotion to be squeezed between releases and not something to retire
+by default. It gets a programme — P.1 the model decision (`#562`), P.2 an authored line catalogue, P.3 a
+budget ceiling asserted per cut, P.4 judged against `#217`'s bar and then promoted or recorded as failed.
+It enters the series when its bar is met.
+
+**Why.** The owner's words: it is the feature that will differentiate the app, and it should get the love
+it deserves. **What this changes:** the old plan to promote the current implementation while calling it a
+rebuild is withdrawn. The measured cost is 2,646 MB idle and 27,505 ms to warm, against a 220 MB budget;
+a programme that does not answer that number cannot promote anything.
+
+## D52 — Promotions happen inside the series, and polish rides along
+
+Set 2026-11-19, by the owner.
+
+**The decision.** Every release names the set it promotes or the row it removes, and the alpha panel is
+expected to shrink as the series goes: six sets today, four after R1, three after R3, two after R4, the
+last two decided by the P and C programmes. Separately, polish is a continuous lane: a rough edge found
+in use ships in the next cut, listed under *Also in this release*, changing no claim and promoting
+nothing. A defect is never "polish".
+
+**Why.** The owner asked for both: promotion as part of the series rather than a later phase, and polish
+along the way instead of accumulating behind a milestone.
+
+## D53 — The three defects found in the review fold into R1
+
+Set 2026-11-19, by the owner.
+
+**The decision.** Two of the three acknowledgement clips are missing (`mm_warm`, `mhm_warm`), so two turns
+in three are silently mute; `SemanticEndpoint.DEFAULT_ON` is `true` against the decision that says
+otherwise; and the wake-word row opens by promising the phrase wakes the app. All three land in R1 with
+their catchers: an asset-existence test for the clips, a test pinning the endpoint default to `false`, and
+the row's removal.
+
+**Why.** They are XS, they are defects rather than features, and R1's theme is precisely "the panel tells
+the truth".
+
+## D54 — A success sample stays on the phone until the owner has seen one
+
+Set 2026-11-19, by the owner.
+
+**The decision.** The success sampler (`#596`) keeps ten calls locally, stamped with build and gate state,
+and **uploads nothing**. Export is by hand. Nothing leaves the device until the owner has seen a sample
+and ruled on where it may go.
+
+**Why.** A call sample carries family voices. The sampler is worth having because the project keeps only
+failures; the upload is a separate decision and is not taken here.
+
+## D55 — Hermes Vox moves to MIT; the CLA becomes a narrow bridge, then retires for a DCO
+
+Set 2026-12-16, by the owner.
+
+**The decision.** Hermes Vox is relicensed from GPL-3.0 to the **MIT licence** from the first
+release cut after the MIT migration is complete (milestones M0–M6: runtime on a GPL-free
+sherpa-onnx 2.x with Piper removed, clean-room re-author of the residual pre-CLA external lines,
+licence audit, contributor terms, document flip). The copyright line for `LICENSE`/`NOTICE` is
+`Chez Goulet LLC (chezgoulet.org)`. Releases before the change remain GPL-3.0 and are never
+retagged or deleted; the old licence is stated in `RELEASE.md` and the new release note only.
+The release-note line is verbatim: "Hermes Vox is now MIT-licensed. Prior releases remain
+GPL-3.0." D11 (2026-10-19, Apache-2.0 → GPL-3.0) is superseded in the direction of this
+decision. Contributor terms: `CLA.md` is **v2**, adding a narrow relicensing grant — under
+GPL-3.0 and the MIT licence only — so external contributions can be accepted before the flip
+(#518, #537); the CLA is retired for a Developer Certificate of Origin (`Signed-off-by`) at
+the migration's contributor-terms milestone (M4).
+
+**Why.** The owner's direction (2026-12-16): move the app to MIT. The blockers are the
+espeak-ng GPL link (removed by the runtime 2.x milestone) and two pre-CLA external commits
+(clean-roomed). Under MIT, contributions arrive under the project licence; the CLA is not
+needed after the flip, and its GPL-3.0-only grant would have barred any contribution merged
+under it from shipping in an MIT release — hence a bridge that is narrow and short-lived.
+
+## D56 — Every release is a minor bump: 0.10.0, 0.11.0; patches as 0.10.1
+
+Set 2026-12-16, by the owner.
+
+**The decision.** The 4-part version scheme is retired. Each release advances the second
+component of `MAJOR.MINOR.PATCH` — 0.10.0, 0.11.0, 0.12.0 … — and PATCH is reserved for fixes
+to a shipped release (0.10.1). 1.0 remains only a declaration (D22). The unit of release is a
+slice, not a theme; the D41–D44 gates are unchanged.
+
+**Why.** The owner asked (2026-12-16) for more frequent releases that rev the 0.x line with
+smaller scopes; the themed-series practice held 0.9.1 open for weeks while work accumulated.
