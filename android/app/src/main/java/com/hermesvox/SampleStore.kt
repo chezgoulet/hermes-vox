@@ -1,0 +1,119 @@
+package com.hermesvox
+
+import android.content.Context
+import java.io.File
+import java.io.RandomAccessFile
+
+/**
+ * SampleStore — the success sampler (#596, D54).
+ *
+ * Every fifth completed call, and the first call after an install or upgrade, writes one
+ * bounded local copy of the runtime log tail under `filesDir/samples/`, stamped with
+ * `build=`, `gate=`, `turns=` and `outcome=`. Ten samples are kept; writing the eleventh
+ * evicts the oldest. Nothing is uploaded, shared or exported here — D54 keeps every sample
+ * on the phone until the owner has seen one and decided otherwise.
+ *
+ * The storage/rotation half is pure JVM (unit-tested off-device); [recordCall] is the thin
+ * Android adapter that reads prefs and the log file and delegates here.
+ */
+object SampleStore {
+
+    const val DIR = "samples"
+    const val KEEP = 10
+    const val MAX_BYTES = 64 * 1024
+    const val PREF_CALLS = "sample_calls"
+    const val PREF_BUILD = "sample_build"
+    private const val PREFIX = "sample-"
+    private const val SUFFIX = ".txt"
+    private val lock = Any()
+
+    /** The header fields every kept sample carries. */
+    data class Call(
+        val build: String,
+        val gate: String,
+        val turns: Long,
+        val outcome: String,
+    )
+
+    fun header(call: Call): String =
+        "build=${call.build}\ngate=${call.gate}\nturns=${call.turns}\noutcome=${call.outcome}\n"
+
+    /** The sample body: the header plus the log tail, bounded to [MAX_BYTES] characters. */
+    fun body(call: Call, logTail: String): String {
+        val h = header(call)
+        val room = (MAX_BYTES - h.length).coerceAtLeast(0)
+        return h + logTail.takeLast(room)
+    }
+
+    /** Every fifth call (1-based) or the first call after an install/upgrade (build changed/missing). */
+    fun eligible(callNumber: Long, lastBuild: String?, build: String): Boolean =
+        callNumber > 0L && (callNumber % 5L == 0L || lastBuild.isNullOrEmpty() || lastBuild != build)
+
+    fun fileName(seq: Long): String = PREFIX + String.format(java.util.Locale.ROOT, "%06d", seq) + SUFFIX
+
+    /** The last [maxBytes] bytes of [source], empty when there is no readable log yet. */
+    fun tail(source: File?, maxBytes: Int = MAX_BYTES): String {
+        if (source == null || !source.isFile) return ""
+        return try {
+            val len = source.length()
+            val start = (len - maxBytes).coerceAtLeast(0L)
+            RandomAccessFile(source, "r").use { raf ->
+                raf.seek(start)
+                val bytes = ByteArray((len - start).toInt())
+                raf.readFully(bytes)
+                String(bytes, Charsets.UTF_8)
+            }
+        } catch (_: Throwable) { "" }
+    }
+
+    fun files(dir: File): List<File> =
+        (dir.listFiles() ?: emptyArray())
+            .filter { it.isFile && it.name.startsWith(PREFIX) && it.name.endsWith(SUFFIX) }
+            .sortedBy { it.name }
+
+    /** Delete the oldest samples until at most [keep] remain. Returns the kept files, oldest first. */
+    fun rotate(dir: File, keep: Int = KEEP): List<File> {
+        val all = files(dir)
+        val extra = (all.size - keep).coerceAtLeast(0)
+        for (i in 0 until extra) {
+            try { all[i].delete() } catch (_: Throwable) {}
+        }
+        return all.drop(extra)
+    }
+
+    /** Write one bounded sample and evict the oldest beyond [keep]. */
+    fun write(dir: File, seq: Long, content: String, keep: Int = KEEP): File? = synchronized(lock) {
+        try {
+            dir.mkdirs()
+            val f = File(dir, fileName(seq))
+            f.writeText(content.take(MAX_BYTES), Charsets.UTF_8)
+            rotate(dir, keep)
+            f
+        } catch (_: Throwable) { null }
+    }
+
+    /**
+     * Android adapter: count the completed call, decide whether it is sampled, and write
+     * the bounded copy. Local only — no network, no share sheet (D54).
+     */
+    fun recordCall(context: Context, build: String, gate: String, turns: Long, outcome: String) {
+        synchronized(lock) {
+            try {
+                val app = context.applicationContext ?: context
+                val prefs = app.getSharedPreferences("hv", Context.MODE_PRIVATE)
+                val n = prefs.getInt(PREF_CALLS, 0).toLong() + 1L
+                val lastBuild = prefs.getString(PREF_BUILD, null)
+                prefs.edit().putInt(PREF_CALLS, n.toInt()).putString(PREF_BUILD, build).apply()
+                if (!eligible(n, lastBuild, build)) return
+                val source = File(app.filesDir, "logs/hermes-vox.log")
+                val content = body(Call(build, gate, turns, outcome), tail(source))
+                val written = write(File(app.filesDir, DIR), n, content)
+                if (written != null) {
+                    VoxLog.d("event=sample-written n=$n build=$build gate=$gate turns=$turns outcome=$outcome")
+                }
+            } catch (t: Throwable) {
+                VoxLog.w("event=sample-failed reason=${t.javaClass.simpleName}")
+            }
+        }
+    }
+}

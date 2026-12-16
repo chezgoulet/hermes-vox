@@ -128,6 +128,31 @@ class LatencyStatsTest {
         assertTrue(next, next.contains("sttDecodeMs=-"))
     }
 
+    /** G0.1/G0.2: route, segment count, last spoken sound and segment-gap p95, in order. */
+    @Test fun turn_route_segments_last_sound_and_gap_are_pinned_in_order() {
+        LatencyStats.reset()
+        LatencyStats.setTurnRoute("RUNS")
+        // Three 200/100/100 ms segments: starts 1000, 1400, 1800 (gaps 200 and 300);
+        // the last segment is 1300 ms after the caller's speech-end anchor (500).
+        LatencyStats.pushSpeechSegment(1000, 200, 500)
+        LatencyStats.pushSpeechSegment(1400, 100, 500)
+        LatencyStats.pushSpeechSegment(1800, 100, 500)
+        val line = LatencyStats.summaryLines("turn", "stream-done", 1L).first()
+        val tail = "route=runs segs=3 lastSound=1300 gapP95=200"
+        assertTrue(line, line.endsWith("session_turns=1 $tail"))
+        val order = listOf("route=runs", "segs=3", "lastSound=1300", "gapP95=200")
+            .map { line.indexOf(it) }
+        assertEquals("field order is pinned", order.sorted(), order)
+        assertTrue(line, order.all { it >= 0 })
+        // The per-turn fields clear after the emit: a typed/no-sound turn reports defaults.
+        val next = LatencyStats.summaryLines("turn", "stream-done", 2L).first()
+        assertTrue(next, next.endsWith("session_turns=2 route=- segs=0 lastSound=- gapP95=-"))
+        // Only one segment: no gap can be measured, so gapP95 is "-" not 0.
+        LatencyStats.pushSpeechSegment(2000, 250, 1000)
+        val one = LatencyStats.summaryLines("turn", "stream-done", 3L).first()
+        assertTrue(one, one.endsWith("segs=1 lastSound=1000 gapP95=-"))
+    }
+
     /** Naturalness pass: the first sound of the turn, whoever made it, on the same line. */
     @Test fun first_sound_rides_the_turn_line_with_its_source_and_clears() {
         LatencyStats.reset()

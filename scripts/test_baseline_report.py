@@ -15,10 +15,10 @@ D Nemotron-nemotron-stream loaded: threads=4 loadMs=2100 warmMs=380
 D SherpaTts loaded: supertonic speakers=10 threads=4 warmMs=640
 D event=lat label=cold metric=first-frame ms=812 createMs=1440
 D event=res rssMb=1800 availMb=3100 totalMb=7680 low=false thermal=none
-D event=turn label=rt gen=1 outcome=stream-done stt=420 firstByte=300 firstText=900 firstAudio=1300 fullReply=4000 session_turns=1
+D event=turn label=rt gen=1 outcome=stream-done stt=420 firstByte=300 firstText=900 firstAudio=1300 fullReply=4000 session_turns=1 route=runs segs=3 lastSound=2100 gapP95=150
 D event=er-soul kind=lag decision=spoken chars=20 heard=false mood=- ms=2300
 D event=res rssMb=2600 availMb=900 totalMb=7680 low=true thermal=light
-D event=turn label=rt gen=2 outcome=reply-error stt=380 firstByte=280 firstText=800 firstAudio=1100 fullReply=3500 session_turns=2
+D event=turn label=rt gen=2 outcome=reply-error stt=380 firstByte=280 firstText=800 firstAudio=1100 fullReply=3500 session_turns=2 route=runs segs=1 lastSound=900 gapP95=-
 D event=turn-dropped reason=stopped gen=3
 D event=res-summary peakRssMb=2600 minAvailMb=900 thermalStart=none thermalEnd=light samples=2 ms=60000
 """
@@ -38,6 +38,8 @@ assert r["cold_start"] == {"p50": 812, "p95": 812, "n": 1}, r["cold_start"]
 # the app-owned interval, and firstText alone is the brain-owned one. Two turns: 400/300 ms.
 # p95 uses the same nearest-lower index as every other row (n=2 -> the lower of the two).
 assert r["app_first_sound"] == {"p50": 300, "p95": 300, "n": 2}, r["app_first_sound"]
+# G0.2: only the turn with a measured gapP95 contributes; "-" (one segment) is not a 0.
+assert r["app_gap"] == {"p50": 150, "p95": 150, "n": 1}, r["app_gap"]
 assert r["brain_first_token"] == {"p50": 800, "p95": 800, "n": 2}, r["brain_first_token"]
 t = br.table(r)
 assert "| cold start → first frame p50 / p95 (n=1) | 812 ms / 812 ms |" in t, t
@@ -47,6 +49,8 @@ assert empty_r["cold_start"] == {"p50": None, "p95": None, "n": 0}, empty_r["col
 empty = br.table(br.parse([]))
 assert "| peak RSS | not in log |" in empty
 assert "| cold start → first frame p50 / p95 (n=0) | not in log / not in log |" in empty
+assert empty_r["app_gap"] == {"p50": None, "p95": None, "n": 0}, empty_r["app_gap"]
+assert "| app gap p50 / p95 (n=0) | not in log / not in log |" in empty
 
 # --label is provenance: the row says which build and configuration produced it, and falls
 # back to the file's name rather than inventing one.

@@ -1626,6 +1626,8 @@ class VoiceController(private val context: Context, private val session: HermesS
         }
     }
 
+    @Volatile private var sampleRecorded = false
+
     fun stop() {
         listening = false
         // B3 (#421 step 3): a hangup releases the call's hold on the phone's MCP listener; a setup
@@ -1686,6 +1688,22 @@ class VoiceController(private val context: Context, private val session: HermesS
         sttReady = false
         readiness.stop()
         voiceState.reset()
+        // G0.3 (#596/D54): keep a bounded, local copy of every fifth call and the first
+        // call after an install/upgrade — stamped build/gate/turns/outcome, never uploaded.
+        if (!sampleRecorded) {
+            sampleRecorded = true
+            try {
+                val prefs = context.getSharedPreferences("hv", Context.MODE_PRIVATE)
+                val gate = if (AlphaGate.masterOn(prefs)) "on" else "off"
+                SampleStore.recordCall(
+                    context,
+                    build = PresenceDiagnosticCollect.versionName(context),
+                    gate = gate,
+                    turns = LatencyStats.sessionTurns(),
+                    outcome = LatencyStats.sessionOutcome().ifBlank { "none" },
+                )
+            } catch (t: Throwable) { VoxLog.w("event=sample-failed reason=${t.javaClass.simpleName}") }
+        }
         stopped = true   // 0.5.0.1: terminal — fence every submit BEFORE shutdown
         // #19: a stopped controller is terminal — shut the executor down
         // (bounded/graceful) so its threads aren't leaked. Reuse-after-stop is
@@ -2559,6 +2577,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                 // change what abandoning an already-running turn means. Ask the session,
                 // which knows this profile's `/v1/runs` fallback, not the process default.
                 val route = session.route()
+                LatencyStats.setTurnRoute(route.name.lowercase())
                 // Promoted out of the try so the finally can decide whether a pending
                 // approval is still answerable after the loop ends.
                 var done = false
@@ -3449,6 +3468,12 @@ class VoiceController(private val context: Context, private val session: HermesS
         // → the crash the maintainer saw when the reply rendered. Guard: refuse the
         // segment, keep the cursor honest with what has already been registered.
         if (samples <= 0 || text.isEmpty()) return
+        // G0.1/G0.2: one reply speech segment, recorded at the same seam the speech-locked
+        // cursor uses (just before its first audible write). Duration comes from the live
+        // stream's actual sample rate so the gap to the next phrase is silence, not speech.
+        val sr = (tts as? SherpaTts)?.streamSampleRate ?: 0
+        val durationMs = if (sr > 0) samples * 1000L / sr else 0L
+        LatencyStats.pushSpeechSegment(android.os.SystemClock.uptimeMillis(), durationMs, turnSpeechEndAt)
         synchronized(cursorLock) {
             val sep = if (spokenSb.isNotEmpty()) 1 else 0
             chunkStats.add(Pair(text.length + sep, samples))

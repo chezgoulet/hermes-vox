@@ -132,6 +132,14 @@ python3 scripts/check-skill-claims.py
 echo "== [2b/6] design documents against the code =="
 python3 scripts/check-doc-truth.py
 
+# G0.4: the docs count is enforced, not just printed (<=60 current files).
+echo "== [2c/6] docs tree cap =="
+python3 scripts/check-docs-tree.py
+
+# G0.5: the three literal families, counted with the rule named (no literal is fixed here).
+echo "== [2d/6] literal counts =="
+python3 scripts/count-literals.py
+
 echo "== [3/6] gradle assembleDebug + unit tests =="
 (cd android && ./gradlew --no-daemon -q clean assembleDebug testDebugUnitTest)
 ls -la android/app/build/outputs/apk/debug/*.apk
