@@ -1520,3 +1520,38 @@ and ruled on where it may go.
 
 **Why.** A call sample carries family voices. The sampler is worth having because the project keeps only
 failures; the upload is a separate decision and is not taken here.
+
+## D55 — Hermes Vox moves to MIT; the CLA becomes a narrow bridge, then retires for a DCO
+
+Set 2026-12-16, by the owner.
+
+**The decision.** Hermes Vox is relicensed from GPL-3.0 to the **MIT licence** from the first
+release cut after the MIT migration is complete (milestones M0–M6: runtime on a GPL-free
+sherpa-onnx 2.x with Piper removed, clean-room re-author of the residual pre-CLA external lines,
+licence audit, contributor terms, document flip). The copyright line for `LICENSE`/`NOTICE` is
+`Chez Goulet LLC (chezgoulet.org)`. Releases before the change remain GPL-3.0 and are never
+retagged or deleted; the old licence is stated in `RELEASE.md` and the new release note only.
+The release-note line is verbatim: "Hermes Vox is now MIT-licensed. Prior releases remain
+GPL-3.0." D11 (2026-10-19, Apache-2.0 → GPL-3.0) is superseded in the direction of this
+decision. Contributor terms: `CLA.md` is **v2**, adding a narrow relicensing grant — under
+GPL-3.0 and the MIT licence only — so external contributions can be accepted before the flip
+(#518, #537); the CLA is retired for a Developer Certificate of Origin (`Signed-off-by`) at
+the migration's contributor-terms milestone (M4).
+
+**Why.** The owner's direction (2026-12-16): move the app to MIT. The blockers are the
+espeak-ng GPL link (removed by the runtime 2.x milestone) and two pre-CLA external commits
+(clean-roomed). Under MIT, contributions arrive under the project licence; the CLA is not
+needed after the flip, and its GPL-3.0-only grant would have barred any contribution merged
+under it from shipping in an MIT release — hence a bridge that is narrow and short-lived.
+
+## D56 — Every release is a minor bump: 0.10.0, 0.11.0; patches as 0.10.1
+
+Set 2026-12-16, by the owner.
+
+**The decision.** The 4-part version scheme is retired. Each release advances the second
+component of `MAJOR.MINOR.PATCH` — 0.10.0, 0.11.0, 0.12.0 … — and PATCH is reserved for fixes
+to a shipped release (0.10.1). 1.0 remains only a declaration (D22). The unit of release is a
+slice, not a theme; the D41–D44 gates are unchanged.
+
+**Why.** The owner asked (2026-12-16) for more frequent releases that rev the 0.x line with
+smaller scopes; the themed-series practice held 0.9.1 open for weeks while work accumulated.

@@ -60,15 +60,18 @@ one coherent change at a time, with an imperative subject and a conventional pre
 
 ## The licence and the CLA
 
-The project is GPL-3.0 ([`LICENSE`](LICENSE)). The GPL covers what anyone may do with the
-code; it does not cover your permission to put your work into it. That is what the
-contributor licence agreement in [`CLA.md`](CLA.md) is for, and every contribution needs it.
+The project is GPL-3.0 ([`LICENSE`](LICENSE)) today; it moves to the MIT licence from the
+first release cut after the MIT migration (D55). The licence covers what anyone may do with
+the code; it does not cover your permission to put your work into it. That is what the
+contributor licence agreement in [`CLA.md`](CLA.md) (v2) is for, and every contribution
+needs it.
 
-You keep your copyright. You grant Christopher Goulet a perpetual, worldwide,
-non-exclusive, royalty-free and irrevocable licence to use, reproduce, modify and
-distribute your contribution as part of the project under GPL-3.0. There is no copyright
-assignment, and no relicensing under other terms: the project is copyleft and stays that
-way.
+You keep your copyright. You grant Christopher Goulet and Chez Goulet LLC a perpetual,
+worldwide, non-exclusive, royalty-free and irrevocable licence to use, reproduce, modify and
+distribute your contribution as part of the project under GPL-3.0 and, once the project
+moves, under the MIT licence — those two licences only. There is no copyright assignment,
+and no relicensing under any other terms. The CLA is a bridge: it is retired in favour of a
+Developer Certificate of Origin (`Signed-off-by`) at the migration's contributor-terms step.
 
 **How to sign.** On your first pull request, comment with:
 
@@ -223,8 +226,8 @@ read.
 - **Your signature on record.** The comment you post is the record — it stays in the
   pull request thread, with its date and your handle beside it.
 - **Authorship of your commits**, which the history keeps.
-- **The change itself**, under GPL-3.0, in the repository and in the APKs built
-  from it.
+- **The change itself**, under the project's licence (GPL-3.0 today, MIT after the
+  migration), in the repository and in the APKs built from it.
 
 ## What a contribution writes and changes
 
