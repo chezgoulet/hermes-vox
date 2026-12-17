@@ -40,6 +40,9 @@ assert r["cold_start"] == {"p50": 812, "p95": 812, "n": 1}, r["cold_start"]
 assert r["app_first_sound"] == {"p50": 300, "p95": 300, "n": 2}, r["app_first_sound"]
 # G0.2: only the turn with a measured gapP95 contributes; "-" (one segment) is not a 0.
 assert r["app_gap"] == {"p50": 150, "p95": 150, "n": 1}, r["app_gap"]
+# The header keeps the SherpaTts-only caveat beside the field, so segs=0 / gapP95=- from a
+# fallback-voice turn cannot be read as "nothing played".
+assert "SherpaTts" in (br.__doc__ or "") and "segs=0" in (br.__doc__ or ""), br.__doc__
 assert r["brain_first_token"] == {"p50": 800, "p95": 800, "n": 2}, r["brain_first_token"]
 t = br.table(r)
 assert "| cold start → first frame p50 / p95 (n=1) | 812 ms / 812 ms |" in t, t

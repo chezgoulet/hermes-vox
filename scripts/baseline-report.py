@@ -10,7 +10,9 @@ baseline table the issue asks for, from the app's own event lines:
                -> first audible sample. That is the split documented in docs/PLAN-MVP.md
                §2 — the app owns the first sound, the mind owns the first token.
                gapP95=MS is the per-turn p95 gap between consecutive reply speech
-               segments; it is aggregated into the app_gap block (absent stays absent).
+               segments (SherpaTts segments only: a turn spoken by the fallback/system
+               voice reports segs=0 and gapP95=- even though speech played); it is
+               aggregated into the app_gap block (absent stays absent).
   event=lat label=cold metric=first-frame ms=MS (ColdFrame: the app's own cold start)
   event=er-soul ... ms=MS                      (a Presence render)
   event=res rssMb=… availMb=… thermal=…         (ResourceProbe, every 10 s of a call)

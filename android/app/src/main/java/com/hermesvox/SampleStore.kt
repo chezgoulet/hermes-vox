@@ -66,6 +66,46 @@ object SampleStore {
         return Decision(Counter(n, build), eligible(n, counter.lastBuild, build))
     }
 
+    /** What a controller stop means for the sampler: the call genuinely ended, or a
+     *  route rebuild is replacing this line while the call stays live. */
+    enum class StopSignal { ENDED, REPLACED }
+
+    /**
+     * Pure per-line sampler state across one call. A call can span several controllers
+     * when an audio-route change rebuilds the line; [started] means this line actually
+     * opened its listening loop, [recorded] fences a terminal write, and [carried] is a
+     * snapshot from a line a route rebuild replaced. [startListening] and [stop] return
+     * the decisions VoiceController applies, so the multi-rebuild sequence is unit-tested
+     * off-device:
+     *  - REPLACED never writes mid-call: a started line carries its snapshot, a line that
+     *    never started passes the carried snapshot through untouched;
+     *  - ENDED writes exactly once, synchronously: a started line writes its own snapshot,
+     *    a never-started line writes only the carried snapshot (the call did start in the
+     *    replaced line), and an aborted warming line with neither writes nothing.
+     */
+    data class Line<T>(
+        val started: Boolean = false,
+        val recorded: Boolean = false,
+        val carried: T? = null,
+    ) {
+        fun startListening(): Line<T> =
+            if (recorded) this else copy(started = true, carried = null)
+
+        /** Returns this line's next state and the sample to write now (null = none). */
+        fun stop(signal: StopSignal, snapshot: () -> T): Pair<Line<T>, T?> {
+            if (recorded) return this to null
+            return when (signal) {
+                StopSignal.REPLACED ->
+                    if (started) copy(started = false, recorded = true, carried = snapshot()) to null
+                    else copy(started = false) to null
+                StopSignal.ENDED -> {
+                    val write = if (started) snapshot() else carried
+                    copy(started = false, recorded = true, carried = null) to write
+                }
+            }
+        }
+    }
+
     fun fileName(seq: Long): String = PREFIX + String.format(java.util.Locale.ROOT, "%06d", seq) + SUFFIX
 
     /** The last [maxBytes] bytes of [source], empty when there is no readable log yet. */

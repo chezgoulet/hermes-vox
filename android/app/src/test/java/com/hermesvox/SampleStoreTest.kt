@@ -5,6 +5,7 @@ import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -49,6 +50,58 @@ class SampleStoreTest {
         assertFalse(fourth.sampled)
         val fifth = SampleStore.decide(fourth.counter, "0.9.1.4", started = true)
         assertTrue(fifth.sampled)
+    }
+
+    @Test fun a_second_route_change_while_the_replacement_warms_writes_once_at_the_terminal_end() {
+        // Line A is the live call, then a route change replaces it (REPLACED): never a write.
+        val lineA = SampleStore.Line<String>().startListening()
+        val (afterA, writeA) = lineA.stop(SampleStore.StopSignal.REPLACED) { "snapshot-A" }
+        assertNull("a route rebuild does not write mid-call", writeA)
+        assertEquals("snapshot-A", afterA.carried)
+
+        // Replacement B is still warming when a SECOND route change replaces it too: it never
+        // started, so it must pass A's carried snapshot through and write nothing.
+        val lineB = SampleStore.Line<String>(carried = afterA.carried)
+        assertFalse("B never opened the listening loop", lineB.started)
+        val (afterB, writeB) = lineB.stop(SampleStore.StopSignal.REPLACED) { "snapshot-B" }
+        assertNull("a second rebuild during warm-wait does not write mid-call", writeB)
+        assertEquals("the carried snapshot survives the warming replacement", "snapshot-A", afterB.carried)
+
+        // Replacement C starts listening, superseding A's snapshot, and ends the call once.
+        val lineC = SampleStore.Line<String>(carried = afterB.carried).startListening()
+        assertNull("a started line owns the call's terminal sample", lineC.carried)
+        val (afterC, writeC) = lineC.stop(SampleStore.StopSignal.ENDED) { "snapshot-C" }
+        assertEquals("terminal end writes the one sample", "snapshot-C", writeC)
+        assertNull("no carry is left after the end", afterC.carried)
+        val (_, duplicate) = afterC.stop(SampleStore.StopSignal.ENDED) { "snapshot-again" }
+        assertNull("a repeated terminal stop never writes a second sample", duplicate)
+
+        // A single mid-call -> terminal sequence contributes exactly one call count.
+        val writes = listOfNotNull(writeA, writeB, writeC)
+        assertEquals(1, writes.size)
+        var counter = SampleStore.Counter(0, null)
+        for (w in writes) {
+            assertTrue(w.isNotEmpty())
+            counter = SampleStore.decide(counter, "0.9.1.4", started = true).counter
+        }
+        assertEquals(SampleStore.Counter(1, "0.9.1.4"), counter)
+    }
+
+    @Test fun a_genuine_end_during_warm_wait_writes_the_carried_snapshot_and_an_aborted_line_counts_nothing() {
+        // A live line is replaced, then the user hangs up while the replacement is warming:
+        // the call did start in A, so its carried snapshot is written once at the genuine end.
+        val (afterA, writeA) = SampleStore.Line<String>().startListening()
+            .stop(SampleStore.StopSignal.REPLACED) { "snapshot-A" }
+        assertNull(writeA)
+        val (_, warmEnd) = SampleStore.Line<String>(carried = afterA.carried)
+            .stop(SampleStore.StopSignal.ENDED) { "snapshot-B" }
+        assertEquals("snapshot-A", warmEnd)
+
+        // A fresh call aborted before start() ever opened listening has no sample and no carry.
+        val (abortedState, aborted) = SampleStore.Line<String>()
+            .stop(SampleStore.StopSignal.ENDED) { "never-started" }
+        assertNull("a call aborted during warming does not count", aborted)
+        assertNull(abortedState.carried)
     }
 
     @Test fun rotates_ten_and_evicts_the_eleventh() {

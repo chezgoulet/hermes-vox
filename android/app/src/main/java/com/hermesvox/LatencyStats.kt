@@ -36,10 +36,6 @@ object LatencyStats {
     private const val MAX = 128L
     private const val SESSION_MAX = 512
     private var turns = 0L
-    // Monotonic session boundary: advances on resetSessionTurns()/reset(). VoiceController
-    // uses it to tell a route-rebuild stop/re-open of the same call (same epoch) from the
-    // next call (new epoch) when deciding whether a stop is a completed call for the sampler.
-    private var sessionEpoch = 0L
     // C3 session hygiene (measurement only — NO truncation/summarization behavior):
     // turns counted since the last resetConversation / new call, surfaced on every
     // event=turn so gateway context creep is visible in field logs. MainActivity
@@ -148,12 +144,9 @@ object LatencyStats {
      *  diagnostic summary reports the call, not the process, so its `turns`,
      *  `answered_by_voice` and `escalated` numbers share this boundary. */
     fun resetSessionTurns() {
-        synchronized(lock) { sessionTurns = 0L; sessionSpeechToAudio.clear(); lastOutcome = ""; sessionEpoch++ }
+        synchronized(lock) { sessionTurns = 0L; sessionSpeechToAudio.clear(); lastOutcome = "" }
         ErTelemetry.beginSession()
     }
-
-    /** The current session boundary (advances on [resetSessionTurns] / [reset]). */
-    internal fun sessionEpoch(): Long = synchronized(lock) { sessionEpoch }
 
     /** #284: turns since the last reset — when a conversation is long enough to offer /compress. */
     fun sessionTurns(): Long = synchronized(lock) { sessionTurns }
@@ -226,7 +219,7 @@ object LatencyStats {
             speechToText.clear(); speechToAudio.clear(); speechToRender.clear(); sttDecode.clear(); speechToFirstSound.clear()
             sessionSpeechToAudio.clear()
             turnRoute = ""; turnSegments.clear(); turnGaps.clear(); turnLastSound = -1L; lastOutcome = ""
-            turns = 0; sessionTurns = 0; sessionEpoch++
+            turns = 0; sessionTurns = 0
         }
         ErTelemetry.beginSession()
     }

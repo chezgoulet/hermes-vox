@@ -894,7 +894,7 @@ open class MainActivity : AppCompatActivity() {
             // No call started, so the controller's pipeline is not needed. Drop it so a
             // later attempt after the user installs/enables a voice builds a fresh leg
             // instead of reusing this terminal refusal.
-            liveController?.stop()
+            liveController?.stop(SampleStore.StopSignal.ENDED)
             liveController = null
             return
         }
@@ -1047,7 +1047,7 @@ open class MainActivity : AppCompatActivity() {
         closeReadiness(green = false, line = null)
         if (v.failed == CallReadiness.Leg.VOICE) {
             VoxLog.w("event=call-refused reason=${v.line}")
-            liveController?.stop()
+            liveController?.stop(SampleStore.StopSignal.ENDED)
             liveController = null
         }
         setStatus(line ?: v.line.replaceFirstChar { it.uppercase() }, true)
@@ -1082,7 +1082,7 @@ open class MainActivity : AppCompatActivity() {
         callHandler.removeCallbacks(callTicker)
         clearOperation()
         liveController?.setVoiceChannelOpen(false)
-        liveController?.stop(); liveController = null
+        liveController?.stop(SampleStore.StopSignal.ENDED); liveController = null
         stopVoiceWake()
         releaseVoiceFocus()        // C3: abandon symmetrically with the wake-lock release
         unregisterRouteCallback()  // C3: route callback lives exactly as long as the call
@@ -2205,7 +2205,7 @@ open class MainActivity : AppCompatActivity() {
             if (!callLive) return
             VoxLog.d("event=audio-route action=stop-old-line")
             old.setVoiceChannelOpen(false)
-            old.stop()
+            old.stop(SampleStore.StopSignal.REPLACED)
             liveController = null
             // 250ms: let the old AudioRecord/AudioTrack fully detach before the fresh
             // composition re-opens (both halves re-init against the new default route).
@@ -2355,7 +2355,7 @@ open class MainActivity : AppCompatActivity() {
             session?.resetConversation()
             LatencyStats.resetSessionTurns()   // C3: a reset conversation is a fresh session
             liveController?.setVoiceChannelOpen(false)
-            liveController?.stop()
+            liveController?.stop(SampleStore.StopSignal.ENDED)
             liveController = null
             active?.stopVoiceWake()   // #13: conversation reset ends the call -> release the wake lock
             active?.releaseVoiceFocus()
@@ -3978,7 +3978,7 @@ open class MainActivity : AppCompatActivity() {
         if (!callLive) {
             VoxLog.d("event=activity-stop reason=no-live-call controller-stopped")
             liveController?.setVoiceChannelOpen(false)
-            liveController?.stop()
+            liveController?.stop(SampleStore.StopSignal.ENDED)
             liveController = null   // #19: stopped controller is terminal (exec shut down) — never re-arm it
             stopVoiceWake()         // #13: no active call -> drop the wake lock (no Doze hold)
             releaseVoiceFocus()     // C3: abandon symmetrically with the wake-lock release

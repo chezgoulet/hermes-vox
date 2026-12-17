@@ -623,17 +623,16 @@ class VoiceController(private val context: Context, private val session: HermesS
     @Volatile private var waitHostRemainingMs: Long? = null
     /** The budget got its one "keep waiting" extension for this turn. */
     @Volatile private var waitBudgetExtended = false
-    // G0.3 sampler lifecycle: only a call that actually started can contribute a sample;
-    // carriedSample holds a just-ended call's pending sample when the next controller is
-    // built in the same session (a route rebuild) until start()/sendText()/stop() decides it.
-    @Volatile private var sampleRecorded = false
-    @Volatile private var callStarted = false
-    @Volatile private var carriedSample: PendingSample? = null
+    // G0.3 sampler lifecycle: only a line whose listening loop actually started can
+    // contribute a sample. MainActivity owns the call boundary and passes its explicit
+    // ENDED-vs-REPLACED signal to stop(); a route-rebuild replacement inherits the prior
+    // line's snapshot via carriedSample until it starts listening or the call ends. The
+    // constructor never touches this state, so a probe/test controller cannot adopt it.
+    private var sampleLine = SampleStore.Line<PendingSample>()
     // Same-track sample offset for the audible segment clock (guarded by cursorLock).
     private var segmentSamplesOnTrack = 0
 
     init {
-        if (!probeOnly) adoptPendingSample()
         // 0.8/M2.1: a PROBE-ONLY controller exists to ping the gateway and nothing
         // else. It must NOT build the speech pipeline. The dial path used to
         // construct a full VoiceController (TTS + Whisper + Silero load as
@@ -645,59 +644,34 @@ class VoiceController(private val context: Context, private val session: HermesS
         if (!probeOnly) initPipeline()
     }
 
-    /** Queue this controller's completed-call sample; a route rebuild's replacement adopts
-     *  and discards it before the flush, a genuine end writes it after a short grace. */
-    private fun queueSample() {
+    /** Build the snapshot stamped into a call's sample (turns/outcome at stop time). */
+    private fun sampleSnapshot(): PendingSample {
+        val app = context.applicationContext ?: context
+        val prefs = app.getSharedPreferences("hv", Context.MODE_PRIVATE)
+        return PendingSample(
+            context = app,
+            build = PresenceDiagnosticCollect.versionName(app),
+            gate = if (AlphaGate.masterOn(prefs)) "on" else "off",
+            turns = LatencyStats.sessionTurns(),
+            outcome = LatencyStats.sessionOutcome().ifBlank { "none" },
+        )
+    }
+
+    /** Resolve the sampler at stop. The pure transition ([SampleStore.Line.stop]) decides
+     *  whether this stop writes a sample, carries it to a route-rebuild replacement, or
+     *  writes nothing (never-started line, already recorded). A genuine end writes
+     *  synchronously here, so a process death after hang-up cannot lose it. */
+    private fun resolveSampleOnStop(signal: SampleStore.StopSignal) {
         try {
-            val app = context.applicationContext ?: context
-            val prefs = app.getSharedPreferences("hv", Context.MODE_PRIVATE)
-            val sample = PendingSample(
-                context = app,
-                build = PresenceDiagnosticCollect.versionName(app),
-                gate = if (AlphaGate.masterOn(prefs)) "on" else "off",
-                turns = LatencyStats.sessionTurns(),
-                outcome = LatencyStats.sessionOutcome().ifBlank { "none" },
-                epoch = LatencyStats.sessionEpoch(),
-            )
-            synchronized(sampleLock) {
-                flushPendingLocked()
-                pendingSample = sample
-                val flush = Runnable {
-                    synchronized(sampleLock) {
-                        if (pendingSample === sample) {
-                            pendingSample = null
-                            sampleFlush = null
-                            writeSample(sample)
-                        }
-                    }
-                }
-                sampleFlush = flush
-                sampleHandler.postDelayed(flush, SAMPLE_FLUSH_DELAY_MS)
+            val toWrite = synchronized(sampleLock) {
+                val line = sampleLine.copy(carried = carriedSample)
+                val (next, write) = line.stop(signal) { sampleSnapshot() }
+                sampleLine = next
+                carriedSample = if (signal == SampleStore.StopSignal.REPLACED) next.carried else null
+                write
             }
+            if (toWrite != null) writeSample(toWrite)
         } catch (t: Throwable) { VoxLog.w("event=sample-failed reason=${t.javaClass.simpleName}") }
-    }
-
-    /** A new controller takes over a pending sample if it belongs to the same session
-     *  epoch (route rebuild); otherwise the pending call is complete and is written now. */
-    private fun adoptPendingSample() {
-        synchronized(sampleLock) {
-            val p = pendingSample ?: return
-            pendingSample = null
-            cancelFlushLocked()
-            if (p.epoch != LatencyStats.sessionEpoch()) writeSample(p)
-            else carriedSample = p
-        }
-    }
-
-    /** Resolve a sample carried from the previous controller: completed=true writes it,
-     *  false drops it (the same live call re-opened after a route rebuild). */
-    private fun releaseCarriedSample(completed: Boolean) {
-        val p = synchronized(sampleLock) {
-            val held = carriedSample
-            carriedSample = null
-            held
-        } ?: return
-        if (completed) writeSample(p)
     }
 
     /** The speech pipeline: TTS + STT + VAD, each loading its own on-device model.
@@ -892,11 +866,6 @@ class VoiceController(private val context: Context, private val session: HermesS
 
     /** Begins the listening loop. Returns true when STT is actually running. */
     fun start(l: Listener, enabled: Boolean): Boolean {
-        // A controller opened with a pending sample at the same session epoch is the route
-        // rebuild's replacement line: the old stop was not a completed call, drop it and
-        // let this line own the call's single terminal sample.
-        releaseCarriedSample(completed = false)
-        callStarted = true
         listener = l; bargeInEnabled = enabled
         listenRetry = 0   // a new call gets its own cold-start retry
         // B3 (#421 step 3): the mind can only reach the phone while the call is live — or during
@@ -925,7 +894,16 @@ class VoiceController(private val context: Context, private val session: HermesS
             warmTries = 0
         }
         warmTries = 0
-        return if (stt != null) listenOffline() else postListen()   // on-device Whisper, else platform STT
+        val started = if (stt != null) listenOffline() else postListen()   // on-device Whisper, else platform STT
+        if (started) {
+            // This line actually opened listening: it now owns the call's single terminal
+            // sample. A snapshot carried from a line a route rebuild replaced is superseded.
+            synchronized(sampleLock) {
+                sampleLine = sampleLine.startListening()
+                carriedSample = null
+            }
+        }
+        return started
     }
 
     // --- On-device Whisper loop: capture mic -> VAD/silence -> transcribe -> turn ---
@@ -1695,7 +1673,7 @@ class VoiceController(private val context: Context, private val session: HermesS
         }
     }
 
-    fun stop() {
+    fun stop(signal: SampleStore.StopSignal) {
         listening = false
         // B3 (#421 step 3): a hangup releases the call's hold on the phone's MCP listener; a setup
         // window that is still open keeps it up until its own clock ends. The registry in
@@ -1757,16 +1735,11 @@ class VoiceController(private val context: Context, private val session: HermesS
         voiceState.reset()
         // G0.3 (#596/D54): keep a bounded, local copy of every fifth completed call and the
         // first call after an install/upgrade — stamped build/gate/turns/outcome, never
-        // uploaded. Only a call that actually started (start() ran) counts; a readiness
-        // refusal or an onStop with no live call never reaches here with callStarted set.
-        // The write is briefly deferred so a route-rebuild stop of a still-live call is
-        // recognised by the replacement controller (same session epoch) and dropped.
-        if (!callStarted) {
-            releaseCarriedSample(completed = true)
-        } else if (!sampleRecorded) {
-            sampleRecorded = true
-            queueSample()
-        }
+        // uploaded. MainActivity tells us explicitly whether this stop ENDED the call or a
+        // route rebuild REPLACED this line while the call stayed live; a genuine end writes
+        // synchronously (no deferral window a process death could lose), while REPLACED
+        // carries the snapshot forward and writes nothing mid-call.
+        resolveSampleOnStop(signal)
         stopped = true   // 0.5.0.1: terminal — fence every submit BEFORE shutdown
         // #19: a stopped controller is terminal — shut the executor down
         // (bounded/graceful) so its threads aren't leaked. Reuse-after-stop is
@@ -1795,7 +1768,6 @@ class VoiceController(private val context: Context, private val session: HermesS
      *  the text goes to the entity exactly as typed; a paste is never a command and its
      *  body is never logged. */
     fun sendText(text: String, pasted: Boolean = false) {
-        releaseCarriedSample(completed = true)
         if (text.isBlank()) return
         stopTts()
         // #240: a typed turn is a NEW reply, so it takes a new id. Reusing the live
@@ -4419,35 +4391,21 @@ class VoiceController(private val context: Context, private val session: HermesS
 
     companion object {
         const val RMS_THRESHOLD = 0.09f
-        // G0.3 sampler: how long a completed call waits for a same-session replacement
-        // controller (route rebuild opens the new line ~250 ms after stopping the old one).
-        private const val SAMPLE_FLUSH_DELAY_MS = 1000L
         private class PendingSample(
             val context: Context,
             val build: String,
             val gate: String,
             val turns: Long,
             val outcome: String,
-            val epoch: Long,
         )
         private val sampleLock = Any()
-        private var pendingSample: PendingSample? = null
-        private var sampleFlush: Runnable? = null
-        private val sampleHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
-        private fun cancelFlushLocked() {
-            sampleFlush?.let { sampleHandler.removeCallbacks(it) }
-            sampleFlush = null
-        }
+        // The snapshot carried from a line a route rebuild replaced, handed to the next
+        // controller for this same live call until one opens listening or the call ends.
+        @Volatile private var carriedSample: PendingSample? = null
         private fun writeSample(p: PendingSample) {
             try {
-                SampleStore.recordCall(p.context, p.build, p.gate, p.turns, p.outcome, started = true)
+                SampleStore.recordCall(p.context, p.build, p.gate, p.turns, p.outcome)
             } catch (t: Throwable) { VoxLog.w("event=sample-failed reason=${t.javaClass.simpleName}") }
-        }
-        private fun flushPendingLocked() {
-            val p = pendingSample ?: return
-            pendingSample = null
-            cancelFlushLocked()
-            writeSample(p)
         }
         /** The glue source of a mid-run soul line (PresenceCadence) — the field log's tag, and
          *  the mark that lets the reply's first audio cut it without the beat's wait. */
