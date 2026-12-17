@@ -40,10 +40,10 @@
   match: 'DEFAULT_MASTER\s*=\s*false'
 
 - id: version-name
-  says: "0.9.1.4"
+  says: "0.10.0"
   doc: docs/MILESTONES.md
   file: android/app/build.gradle
-  match: 'versionName\s+"0\.9\.1\.4"'
+  match: 'versionName\s+"0\.10\.0"'
 
 - id: claim-guard-every-lane
   says: "false-action-claim"
@@ -310,18 +310,19 @@
   file: android/app/src/main/java/com/hermesvox/LocalActions.kt
   match: 'interface PhoneReadout \{[\s\S]*?fun registry\('
 
-- id: alpha-six-sets
-  says: "lists six sets"
+- id: alpha-four-sets
+  says: "lists four sets"
   doc: docs/MILESTONES.md
   file: android/app/src/main/java/com/hermesvox/AlphaGate.kt
-  match: 'PRESENCE\([\s\S]*CONTINUOUS_LISTENING\([\s\S]*TURN_TAKING\([\s\S]*PHONE_TOOLS\([\s\S]*WAKE_WORD\([\s\S]*DIGITAL_ASSISTANT\('
-  absent: 'PROFILES\(|SESSIONS\('
+  match: 'PRESENCE\([\s\S]*CONTINUOUS_LISTENING\([\s\S]*TURN_TAKING\([\s\S]*PHONE_TOOLS\('
+  absent: 'WAKE_WORD|DIGITAL_ASSISTANT|PROFILES\(|SESSIONS\('
 
 - id: alpha-block-is-every-gated-section
   says: "the alpha block"
   doc: docs/ARCHITECTURE.md
   file: android/app/src/main/java/com/hermesvox/AlphaBlock.kt
-  match: 'Row\("presence"[\s\S]*Row\("phone"[\s\S]*Row\("wake"[\s\S]*Row\("assistant"'
+  match: 'Row\("presence"[\s\S]*Row\("phone"'
+  absent: 'Row\("wake"|Row\("assistant"'
 
 - id: alpha-one-dependency
   says: "four sets and one dependency"
@@ -439,25 +440,25 @@
   file: android/app/build.gradle
   match: 'System.getenv\('HERMES_VOX_API_KEY'\)'
 
-# ---- the rewritten conversation docs: wake word, overlap, the tuning bar, the fallback ----
+# ---- the rewritten conversation docs: removed wake word, overlap, the tuning bar, the fallback ----
 
-- id: wake-inert-engine
-  says: "InertWakeWordEngine"
+- id: wake-preview-removed
+  says: "removed in 0.10.0"
   doc: docs/WAKE-WORD.md
-  file: android/app/src/main/java/com/hermesvox/wake/WakeWordEngine.kt
-  match: 'object InertWakeWordEngine'
+  file: android/app/src/main/java/com/hermesvox/AlphaGate.kt
+  absent: 'WAKE_WORD'
 
-- id: wake-behind-alpha-gate
-  says: "WakeListening.listening"
-  doc: docs/WAKE-WORD.md
-  file: android/app/src/main/java/com/hermesvox/wake/WakeListening.kt
-  match: 'AlphaGate\.allows\(r, AlphaGate\.FeatureSet\.WAKE_WORD\)'
+- id: semantic-endpoint-default-off
+  says: "off by default"
+  doc: docs/ARCHITECTURE.md
+  file: android/app/src/main/java/com/hermesvox/SemanticEndpoint.kt
+  match: 'const val DEFAULT_ON = false'
 
-- id: wake-takes-encrypted
-  says: "AES-256-GCM under a dedicated Android Keystore key"
-  doc: docs/WAKE-WORD.md
-  file: android/app/src/main/java/com/hermesvox/wake/KeystoreTakeCipher.kt
-  match: 'Cipher\.getInstance\("AES/GCM/NoPadding"\)'
+- id: assistant-row-outside-alpha
+  says: "reachable with the master off"
+  doc: docs/ARCHITECTURE.md
+  file: android/app/src/main/java/com/hermesvox/AlphaBlock.kt
+  absent: 'Row\("assistant"'
 
 - id: presence-overlap-classes
   says: "BACKCHANNEL"

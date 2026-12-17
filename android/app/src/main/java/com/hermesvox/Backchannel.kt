@@ -126,6 +126,12 @@ object Backchannel {
         return true
     }
 
+    /** The one log line for a fired acknowledgement; a false play names the missing clip. */
+    fun fireLog(played: Boolean, clip: String, rate: String, talkMs: Long, pauseMs: Long, recent: Int): String =
+        "event=backchannel fired=$played clip=$clip" +
+            (if (played) "" else " reason=clip-missing") +
+            " rate=$rate talkMs=$talkMs pauseMs=$pauseMs recent=$recent"
+
     /** While true the VAD may not reset the pause clock: the clip is not the caller. */
     fun vadMuted(nowMs: Long, ledger: Ledger): Boolean = nowMs < ledger.mutedUntil
 }
