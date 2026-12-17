@@ -56,6 +56,16 @@ object LatencyStats {
     private var turnSttDecode = -1L
     private var turnSpeechToFirstSound = -1L
     private var turnFirstSoundBy = ""
+    // G0.1/G0.2: the turn's route (lowercase runs/responses), the reply's speech segments
+    // (start uptime + duration ms, in playback order), the p95 of the gaps between them,
+    // and the last spoken segment's offset from the same speech-end anchor the
+    // conversational fields use. Cleared after every summary emit.
+    private var turnRoute = ""
+    private val turnSegments = ArrayList<Pair<Long, Long>>()
+    private val turnGaps = ArrayList<Long>()
+    private var turnLastSound = -1L
+    // The last settled turn's outcome in this session, for the success sampler's stamp.
+    private var lastOutcome = ""
 
     fun pushFirstByte(ms: Long) { synchronized(lock) { firstByte.add(ms); trim(firstByte); turnFirstByte = ms } }
     fun pushFirstText(ms: Long) { synchronized(lock) { firstText.add(ms); trim(firstText); turnFirstText = ms } }
@@ -87,6 +97,43 @@ object LatencyStats {
         turnSpeechToFirstSound = ms; turnFirstSoundBy = by
     }
 
+    /** The active route of this turn, lowercase (`runs` / `responses`), for `event=turn`. */
+    fun setTurnRoute(route: String) { synchronized(lock) { turnRoute = route.lowercase() } }
+
+    /**
+     * One speech segment the turn played (SherpaTts segments only: `onAudioSegment` is
+     * wired only on SherpaTts, so a turn spoken by the fallback/system voice reports
+     * `segs=0` even though speech played). [atMs] is the uptime when the segment becomes
+     * audible — derived from the playback head and the already-buffered samples, so a
+     * chunk registered up to a ~4 s buffer ahead on the persistent stream track is placed
+     * at its audible start, not its synthesis-registration time. [durationMs] is its audio
+     * length, and [speechEndAt] the caller's speech-end anchor (0 = none, e.g. a typed
+     * turn). The gap between two consecutive segments is the silence from the end of the
+     * previous segment's audio (`at + duration`) to the next segment's audible start,
+     * floored at 0.
+     */
+    fun pushSpeechSegment(atMs: Long, durationMs: Long, speechEndAt: Long) = synchronized(lock) {
+        val last = turnSegments.lastOrNull()
+        if (last != null) {
+            val prevEnd = last.first + last.second
+            turnGaps.add((atMs - prevEnd).coerceAtLeast(0L))
+        }
+        turnSegments.add(Pair(atMs, durationMs))
+        if (speechEndAt > 0L && atMs > speechEndAt) turnLastSound = atMs - speechEndAt
+    }
+
+    /**
+     * The audible start of a segment registered at [nowMs]: [registeredSamples] are already
+     * on the playback track before this segment and [playedSamples] have been rendered, so
+     * the buffered lead is heard later by `(registered - played) / sampleRate`. A negative
+     * lead (head ahead of registration) clamps to 0; an unknown rate returns [nowMs].
+     */
+    fun audibleSegmentStart(nowMs: Long, registeredSamples: Int, playedSamples: Int, sampleRate: Int): Long {
+        if (sampleRate <= 0) return nowMs
+        val lead = (registeredSamples - playedSamples).coerceAtLeast(0)
+        return nowMs + lead.toLong() * 1000L / sampleRate
+    }
+
     private fun trim(l: ArrayList<Long>) { while (l.size > MAX) l.removeAt(0) }
     private fun trimSession(l: ArrayList<Long>) { while (l.size > SESSION_MAX) l.removeAt(0) }
 
@@ -97,12 +144,15 @@ object LatencyStats {
      *  diagnostic summary reports the call, not the process, so its `turns`,
      *  `answered_by_voice` and `escalated` numbers share this boundary. */
     fun resetSessionTurns() {
-        synchronized(lock) { sessionTurns = 0L; sessionSpeechToAudio.clear() }
+        synchronized(lock) { sessionTurns = 0L; sessionSpeechToAudio.clear(); lastOutcome = "" }
         ErTelemetry.beginSession()
     }
 
     /** #284: turns since the last reset — when a conversation is long enough to offer /compress. */
     fun sessionTurns(): Long = synchronized(lock) { sessionTurns }
+
+    /** The last settled turn's outcome in this session ("" before any turn). */
+    fun sessionOutcome(): String = synchronized(lock) { lastOutcome }
 
     /** The session's speech-end → first audible reply-word p50, or null before the first
      *  measured turn. This is E2 in the Presence report block; it never substitutes a zero
@@ -119,15 +169,28 @@ object LatencyStats {
         turns++
         sessionTurns++   // C3: cumulative turns since the last resetConversation/new call
         val out = ArrayList<String>()
+        // G0.1/G0.2 fields, appended in this pinned order:
+        //   route    — the turn's route, lowercase (runs / responses; "-" when unset)
+        //   segs     — the number of speech segments the turn played (SherpaTts segments
+        //               only; a fallback/system-TTS turn reports segs=0 despite playing speech)
+        //   lastSound — ms from the caller's speech-end anchor to the last spoken segment's
+        //               first audible write (same anchor as speechEndToFirstAudio; "-" when
+        //               there was no anchor or no segment)
+        //   gapP95   — p95 of the gaps between consecutive speech segments within the reply,
+        //               on the same anchor-free segment clock (ms); "-" below two segments
+        val gapP95 = if (turnGaps.isEmpty()) -1L else pct(turnGaps, 0.95)
         out += "event=turn label=$label gen=$gen outcome=$outcome stt=${fmt(turnStt)} " +
                "firstByte=${fmt(turnFirstByte)} firstText=${fmt(turnFirstText)} firstAudio=${fmt(turnFirstAudio)} fullReply=${fmt(turnFullReply)} " +
                "speechEndToFirstText=${fmt(turnSpeechToText)} speechEndToFirstAudio=${fmt(turnSpeechToAudio)} " +
                "speechEndToRenderDone=${fmt(turnSpeechToRender)} sttDecodeMs=${fmt(turnSttDecode)} " +
                "speechEndToFirstSound=${fmt(turnSpeechToFirstSound)} firstSoundBy=${turnFirstSoundBy.ifEmpty { "-" }} " +
-               "session_turns=$sessionTurns"
+               "session_turns=$sessionTurns route=${turnRoute.ifEmpty { "-" }} segs=${turnSegments.size} " +
+               "lastSound=${fmt(turnLastSound)} gapP95=${fmt(gapP95)}"
+        lastOutcome = outcome
         turnStt = -1L; turnFirstByte = -1L; turnFirstText = -1L; turnFirstAudio = -1L; turnFullReply = -1L
         turnSpeechToText = -1L; turnSpeechToAudio = -1L; turnSpeechToRender = -1L; turnSttDecode = -1L
         turnSpeechToFirstSound = -1L; turnFirstSoundBy = ""
+        turnRoute = ""; turnSegments.clear(); turnGaps.clear(); turnLastSound = -1L
         if (turns % 8L == 0L) {
             out += "event=lat label=$label metric=first-byte p50=${pct(firstByte,0.50)} p95=${pct(firstByte,0.95)} n=${firstByte.size}"
             out += "event=lat label=$label metric=first-text p50=${pct(firstText,0.50)} p95=${pct(firstText,0.95)} n=${firstText.size}"
@@ -155,6 +218,7 @@ object LatencyStats {
             firstByte.clear(); firstText.clear(); firstAudio.clear(); fullReply.clear(); stt.clear()
             speechToText.clear(); speechToAudio.clear(); speechToRender.clear(); sttDecode.clear(); speechToFirstSound.clear()
             sessionSpeechToAudio.clear()
+            turnRoute = ""; turnSegments.clear(); turnGaps.clear(); turnLastSound = -1L; lastOutcome = ""
             turns = 0; sessionTurns = 0
         }
         ErTelemetry.beginSession()

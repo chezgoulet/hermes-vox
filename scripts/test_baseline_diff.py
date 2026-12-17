@@ -30,6 +30,7 @@ BASE = {
     "calls": 1,
     "cold_start": {"p50": 780, "p95": 900, "n": 3},
     "app_first_sound": {"p50": 400, "p95": 520, "n": 8},
+    "app_gap": {"p50": 140, "p95": 260, "n": 24},
     "brain_first_token": {"p50": 2200, "p95": 2600, "n": 8},
     "latency": {
         "stt": {"p50": 300, "p95": 420, "n": 8},
@@ -152,6 +153,24 @@ slow_app = json.loads(json.dumps(BASE))
 slow_app["app_first_sound"] = {"p50": 900, "p95": 900, "n": 8}
 out = case("a slower app first sound fails", BASE, slow_app, 1, "BASELINE-DIFF REGRESSED")
 assert "app first sound" in out
+
+# G0.2: the app-gap row fails on a synthetic regression at n>=20 a side, naming appGap.
+slow_gap = json.loads(json.dumps(BASE))
+slow_gap["app_gap"] = {"p50": 320, "p95": 700, "n": 24}
+out = case("a worse appGap fails", BASE, slow_gap, 1, "BASELINE-DIFF REGRESSED")
+assert "appGap" in out.split("BASELINE-DIFF REGRESSED")[1], out
+assert "| **REGRESSED** |" in out, out
+# Below twenty replies a side the app-gap row is context, not a verdict (the roadmap's 20).
+thin_gap = json.loads(json.dumps(BASE))
+thin_gap["app_gap"] = {"p50": 400, "p95": 900, "n": 8}
+out = case("a thin appGap run is context", BASE, thin_gap, 0, "BASELINE-DIFF PASS")
+gap_row = [l for l in out.splitlines() if l.startswith("| appGap")][0]
+assert "| context |" in gap_row, gap_row
+# An app-gap row the candidate lost is still UNKNOWN, never quietly context.
+lost_gap = json.loads(json.dumps(BASE))
+lost_gap["app_gap"] = {"p50": None, "p95": None, "n": 0}
+out = case("a lost appGap is UNKNOWN", BASE, lost_gap, 3, "BASELINE-DIFF UNKNOWN")
+assert "appGap" in out
 
 slow_brain = json.loads(json.dumps(BASE))
 slow_brain["brain_first_token"] = {"p50": 4200, "p95": 4200, "n": 8}

@@ -32,6 +32,7 @@ band the candidate has to be *worse*, not merely different.
 | first byte p50 | +20% or +60 ms, **n≥5 a side** | gateway leg; noise on a tailnet is tens of ms. Under five turns a side there is no verdict |
 | first text p50 | +25% or +80 ms, **n≥5 a side** | parser + first token; tolerates a gateway that streams the first token slightly later |
 | first audio p50 | +20% or +80 ms, **n≥5 a side** | **the perceived number** — the one a user calls "slow". Tightest relative band of the latency rows |
+| appGap p95 | +20% or +80 ms, **n≥20 a side** | the app's own stutter between speech segments; patterned on the first-audio band, but a gap p95 needs twenty replies a side before it is a distribution rather than one clipped sentence |
 | presence render p50 | +25% or +120 ms | a render is an on-device model call; 120 ms is about one short word of speech |
 | peak RSS | +250 MB | a resident model is hundreds of MB; a leak shows as a trend over cuts, a regression as a step of this size |
 | lowest MemAvailable | −200 MB | headroom, the thing that decides whether a second model can co-reside. Falling by this much is a budget change |
@@ -54,10 +55,11 @@ band the candidate has to be *worse*, not merely different.
   is not.
 
 **Which rows may carry a verdict.** The build decides cold start, a model's load, the resident
-set, the thermal trace and whether a turn failed: those are judged. The gateway and the room
-decide the conversational latencies, so they are judged only at **five turns a side or more**
-(`CONVERSATIONAL_MIN_N`); below that they are printed as context and the verdict line says how
-many rows it could not judge. The latency verdict for a cut belongs to **F8** — ten fixed
+set, the thermal trace, the app-gap p95 and whether a turn failed: those are judged. The app-gap
+row still needs **twenty replies a side** (`APP_GAP_MIN_N`) before it is a distribution; below
+that it is context. The gateway and the room decide the conversational latencies, so they are
+judged only at **five turns a side or more** (`CONVERSATIONAL_MIN_N`); below that they are
+printed as context and the verdict line says how many rows it could not judge. The latency verdict for a cut belongs to **F8** — ten fixed
 utterances, spoken in the same order against the same gateway — which is why F8 is a line in the
 cut checklist beside this one.
 
@@ -86,6 +88,9 @@ import sys
 OK, REGRESSED, USAGE, UNKNOWN = 0, 1, 2, 3
 
 THERMAL_RANK = {"none": 0, "light": 1, "moderate": 2, "severe": 3, "critical": 4, "shutdown": 5}
+# G0.2: the app-gap row is the app's own stutter p95, but one reply's gap is not a
+# distribution. The roadmap's threshold is twenty replies a side, not the conversational 5.
+APP_GAP_MIN_N = 20
 
 
 def _pct(report, name, p="p50"):
@@ -95,6 +100,11 @@ def _pct(report, name, p="p50"):
 
 def _app_first(report, p="p50"):
     d = report.get("app_first_sound") or {}
+    return d.get(p), int(d.get("n") or 0)
+
+
+def _app_gap(report, p="p95"):
+    d = report.get("app_gap") or {}
     return d.get(p), int(d.get("n") or 0)
 
 
@@ -123,10 +133,11 @@ class Row:
     """
 
     def __init__(self, key, label, get, kind="up", rel=0.0, abs_=0, unit=" ms", why="",
-                 warn=False, basis="build"):
+                 warn=False, basis="build", min_n=None):
         self.key, self.label, self.get, self.kind = key, label, get, kind
         self.rel, self.abs, self.unit, self.why, self.warn = rel, abs_, unit, why, warn
         self.basis = basis
+        self.min_n = min_n
 
 
 # The order is the order #209 lists them in, so the table reads like the issue.
@@ -147,6 +158,10 @@ ROWS = [
     # release claim rests on, because it is the only part of the wait the app decides.
     Row("appFirst", "app first sound (p50, first token → first audio)", _app_first,
         rel=0.25, abs_=100),
+    # App-owned and gated: p95 of the gap between consecutive speech segments within a
+    # reply. Same band shape as first audio; judged only at n>=20 a side (APP_GAP_MIN_N).
+    Row("appGap", "appGap (p95, gap between speech segments)", _app_gap,
+        rel=0.20, abs_=80, min_n=APP_GAP_MIN_N),
     # Brain-owned and REPORTED: request -> first token. It moves with the server, the model and
     # the load; it is context for every release and never a red.
     Row("brainFirst", "brain first token (p50) — reported", _brain_first, basis="report"),
@@ -224,6 +239,9 @@ def judge(row, base, cand, bn=None, cn=None):
     # A conversational row is the model's and the room's to decide. Below
     # CONVERSATIONAL_MIN_N samples a side, it is printed and not judged: two replies are not a
     # distribution, and a verdict from them would be about the run, not about the build.
+    if row.min_n is not None and min(bn or 0, cn or 0) < row.min_n:
+        return "context", None, (f"n={bn or 0}/{cn or 0} — below {row.min_n} a side; "
+                                 f"a gap p95 is not judged on fewer replies")
     if row.basis == "gateway" and min(bn or 0, cn or 0) < CONVERSATIONAL_MIN_N:
         return "context", None, (f"n={bn or 0}/{cn or 0} — a reply, not a distribution; "
                                  f"the latency verdict is F8's")

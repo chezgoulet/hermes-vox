@@ -9,6 +9,10 @@ baseline table the issue asks for, from the app's own event lines:
                firstAudio - firstText is the app-owned interval: first reply token seen
                -> first audible sample. That is the split documented in docs/PLAN-MVP.md
                §2 — the app owns the first sound, the mind owns the first token.
+               gapP95=MS is the per-turn p95 gap between consecutive reply speech
+               segments (SherpaTts segments only: a turn spoken by the fallback/system
+               voice reports segs=0 and gapP95=- even though speech played); it is
+               aggregated into the app_gap block (absent stays absent).
   event=lat label=cold metric=first-frame ms=MS (ColdFrame: the app's own cold start)
   event=er-soul ... ms=MS                      (a Presence render)
   event=res rssMb=… availMb=… thermal=…         (ResourceProbe, every 10 s of a call)
@@ -55,7 +59,7 @@ def num(v):
 def parse(lines):
     turns = {k: [] for k in ("stt", "firstByte", "firstText", "firstAudio", "fullReply")}
     renders, rss, avail, thermal, warm, summaries, cold = [], [], [], [], {}, [], []
-    app_first, brain_first = [], []
+    app_first, brain_first, app_gap = [], [], []
     dropped = failed = total_turns = 0
     for line in lines:
         if "event=turn " in line:
@@ -72,6 +76,11 @@ def parse(lines):
                 brain_first.append(ft)
             if ft is not None and fa is not None and fa >= ft:
                 app_first.append(fa - ft)
+            # G0.2 app-gap: p95 of gaps between consecutive speech segments in the reply.
+            # A missing or "-" field is not measured, never a zero.
+            gap = num(kv.get("gapP95"))
+            if gap is not None and gap >= 0:
+                app_gap.append(gap)
             if kv.get("outcome") in FAILED:
                 failed += 1
         elif "event=lat " in line:
@@ -104,6 +113,7 @@ def parse(lines):
         "turns": total_turns,
         "cold_start": {"p50": pct(cold, 0.5), "p95": pct(cold, 0.95), "n": len(cold)},
         "app_first_sound": {"p50": pct(app_first, 0.5), "p95": pct(app_first, 0.95), "n": len(app_first)},
+        "app_gap": {"p50": pct(app_gap, 0.5), "p95": pct(app_gap, 0.95), "n": len(app_gap)},
         "brain_first_token": {"p50": pct(brain_first, 0.5), "p95": pct(brain_first, 0.95), "n": len(brain_first)},
         "latency": {k: {"p50": pct(v, 0.5), "p95": pct(v, 0.95), "n": len(v)} for k, v in turns.items()},
         "presence_render": {"p50": pct(renders, 0.5), "p95": pct(renders, 0.95), "n": len(renders)},
@@ -134,6 +144,8 @@ def table(r):
         rows.append(f"| {label} p50 / p95 (n={l['n']}) | {f(l['p50'])} / {f(l['p95'])} |")
     a = r.get("app_first_sound") or {"p50": None, "p95": None, "n": 0}
     rows.append(f"| app first sound p50 / p95 (n={a['n']}) | {f(a['p50'])} / {f(a['p95'])} |")
+    g = r.get("app_gap") or {"p50": None, "p95": None, "n": 0}
+    rows.append(f"| app gap p50 / p95 (n={g['n']}) | {f(g['p50'])} / {f(g['p95'])} |")
     b = r.get("brain_first_token") or {"p50": None, "p95": None, "n": 0}
     rows.append(f"| brain first token p50 / p95 (n={b['n']}) — reported, not gated | {f(b['p50'])} / {f(b['p95'])} |")
     p = r["presence_render"]
