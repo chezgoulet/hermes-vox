@@ -1241,10 +1241,10 @@ class SettingsActivity : AppCompatActivity() {
         }
         findViewById<LinearLayout>(R.id.row_tts).setOnClickListener {
             pick("Text-to-speech",
-                // Supertonic is the on-device voice (experimental — may drop words);
-                // the system voice is the fallback. A stored choice is never rewritten.
+                // Supertonic 3 is the on-device voice (experimental); the system
+                // voice is the fallback. A stored choice is never rewritten.
                 arrayOf(
-                    "Supertonic (experimental) — may drop words; under investigation",
+                    "Supertonic 3 (experimental)",
                     "System (fallback)"
                 ),
                 arrayOf("supertonic", "system"),

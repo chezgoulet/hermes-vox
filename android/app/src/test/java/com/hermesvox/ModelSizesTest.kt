@@ -22,7 +22,7 @@ class ModelSizesTest {
     /** `Content-Length` of each pinned artifact, in bytes. */
     private val measuredBytes = mapOf(
         "silero-vad" to 643_854L,
-        "supertonic" to 84_692_981L,
+        "supertonic" to 128_774_318L,
         "whisper-tiny" to 118_071_777L,
         "whisper-tiny-multi" to 116_204_861L,
         "whisper-base" to 208_576_005L,

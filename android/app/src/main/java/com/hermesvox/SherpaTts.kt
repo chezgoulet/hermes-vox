@@ -18,9 +18,8 @@ import kotlin.concurrent.thread
  * machinery is shared; a voice only decides how the engine is configured and how one phrase is
  * synthesized.
  *
- * Supertonic is the on-device voice (ten built-in voices, 44.1 kHz, experimental — it may drop
- * words; under investigation, #559). Piper was removed with the sherpa-onnx 2.x runtime
- * (GPL-free; 2.x dropped espeak-ng/phonemize).
+ * Supertonic 3 is the on-device voice (ten built-in voices, 44.1 kHz, experimental). Piper was
+ * removed with the sherpa-onnx 2.x runtime (GPL-free; 2.x dropped espeak-ng/phonemize).
  */
 enum class SherpaVoice(val modelId: String, val displayName: String) {
     SUPERTONIC("supertonic", "Supertonic"),

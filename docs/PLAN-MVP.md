@@ -166,8 +166,9 @@ new rows.
    the flat 30-character cap and its 4-second-track arithmetic. Fixes prosody resetting every two
    seconds and cuts engine invocations roughly fourfold on a long reply.
 2. **Per-engine speech settings**: a Supertonic chunk profile separate from Piper's; ship the
-   Supertonic 3 bundle (v3 removes the fragment loss measured at 27 words in 118 → 1); fix the
-   catalogue entry and the "recommended voice" comment so code and D48 agree.
+   Supertonic 3 bundle (v3 removes the fragment loss measured at 27 lost words in 118 → 1 at three
+   pieces; `results/tts-fidelity/sweep-v3.json`); fix the catalogue entry and the "recommended
+   voice" comment so code and D48 agree. (The Supertonic 3 bundle is now in the catalogue.)
 3. **Provisional endpoint acts, not just fires.** `PROVISIONAL` is currently "a latency hint and not
    acted on". Commit on provisional, with an amend path that extends and re-sends if speech resumes
    inside a window — the amend path is mandatory, because early commit without it is the #538 class.
