@@ -87,6 +87,58 @@ class SampleStoreTest {
         assertEquals(SampleStore.Counter(1, "0.9.1.4"), counter)
     }
 
+    @Test fun replaced_then_ended_with_no_intervening_line_writes_the_carried_snapshot_once() {
+        // The real route-rebuild window: A is REPLACED, its snapshot goes to the companion
+        // carry, and the user hangs up before a replacement controller exists. There is no
+        // Line object to receive ENDED, so the carried snapshot must be flushed directly.
+        val (afterA, writeA) = SampleStore.Line<String>().startListening()
+            .stop(SampleStore.StopSignal.REPLACED) { "snapshot-A" }
+        assertNull("a route rebuild does not write mid-call", writeA)
+        val (afterFlush, flushWrite) = SampleStore.endCarried(afterA.carried)
+        assertEquals("the no-line ENDED writes the carried snapshot once", "snapshot-A", flushWrite)
+        assertNull("the carry is cleared", afterFlush)
+
+        // A repeated ENDED with no line writes nothing (exactly once).
+        val (_, duplicate) = SampleStore.endCarried(afterFlush)
+        assertNull("a repeated no-line ENDED never writes a second sample", duplicate)
+
+        // After the flush, a later never-started line inherits no stale snapshot and counts
+        // nothing; a no-line ENDED with no carry is likewise silent.
+        val (_, abortedLine) = SampleStore.Line<String>(carried = afterFlush)
+            .stop(SampleStore.StopSignal.ENDED) { "never-started" }
+        assertNull("a later aborted line does not inherit a flushed snapshot", abortedLine)
+        val (empty, nothing) = SampleStore.endCarried<String>(null)
+        assertNull("a no-line end with no carry writes nothing", nothing)
+        assertNull(empty)
+    }
+
+    @Test fun the_no_line_window_is_flushed_at_every_ended_teardown() {
+        val main = File("src/main/java/com/hermesvox/MainActivity.kt").readText()
+        val vc = File("src/main/java/com/hermesvox/VoiceController.kt").readText()
+        // The helper stops a live line with ENDED, or flushes the companion carry when the
+        // route-rebuild window has left liveController null.
+        val helper = main.substringAfter("private fun endVoiceLine()")
+            .substringBefore("\n        }\n")
+        assertTrue(helper, helper.contains("c.stop(SampleStore.StopSignal.ENDED)"))
+        assertTrue(helper, helper.contains("VoiceController.flushCarriedSample()"))
+        assertTrue(helper, helper.indexOf("c != null") in 0 until helper.indexOf("VoiceController.flushCarriedSample()"))
+        // All three ENDED teardowns — hang-up, conversation reset, activity stop — go through it.
+        val endCall = main.substringAfter("private fun endCall()")
+            .substringBefore("override fun onRequestPermissionsResult")
+        assertTrue("endCall flushes the no-line window", endCall.contains("endVoiceLine()"))
+        val reset = main.substringAfter("fun resetActiveConversation()").substringBefore("\n        }")
+        assertTrue("resetActiveConversation flushes the no-line window", reset.contains("endVoiceLine()"))
+        val onStop = main.substringAfter("override fun onStop()")
+            .substringBefore("override fun onDestroy()")
+        assertTrue("onStop flushes the no-line window", onStop.contains("endVoiceLine()"))
+        // The companion flush decides and clears under sampleLock, then writes the snapshot.
+        val flush = vc.substringAfter("fun flushCarriedSample()").substringBefore("\n        }\n")
+        assertTrue(flush, flush.contains("synchronized(sampleLock)"))
+        assertTrue(flush, flush.contains("SampleStore.endCarried(carriedSample)"))
+        assertTrue(flush, flush.contains("carriedSample = next"))
+        assertTrue(flush, flush.contains("if (toWrite != null) writeSample(toWrite)"))
+    }
+
     @Test fun a_genuine_end_during_warm_wait_writes_the_carried_snapshot_and_an_aborted_line_counts_nothing() {
         // A live line is replaced, then the user hangs up while the replacement is warming:
         // the call did start in A, so its carried snapshot is written once at the genuine end.

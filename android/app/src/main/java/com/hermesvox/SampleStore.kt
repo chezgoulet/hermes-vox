@@ -106,6 +106,15 @@ object SampleStore {
         }
     }
 
+    /**
+     * ENDED arrives when there is no controller line to stop: the route-rebuild window
+     * after REPLACED and before the replacement is built. The carried snapshot is the
+     * call's only owner, so it is written now, once, and the carry is cleared; a later
+     * never-started line then inherits nothing stale. Returns the remaining carry and the
+     * sample to write now.
+     */
+    fun <T> endCarried(carried: T?): Pair<T?, T?> = null to carried
+
     fun fileName(seq: Long): String = PREFIX + String.format(java.util.Locale.ROOT, "%06d", seq) + SUFFIX
 
     /** The last [maxBytes] bytes of [source], empty when there is no readable log yet. */

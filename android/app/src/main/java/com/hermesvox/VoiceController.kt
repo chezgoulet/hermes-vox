@@ -4407,6 +4407,19 @@ class VoiceController(private val context: Context, private val session: HermesS
                 SampleStore.recordCall(p.context, p.build, p.gate, p.turns, p.outcome)
             } catch (t: Throwable) { VoxLog.w("event=sample-failed reason=${t.javaClass.simpleName}") }
         }
+        /** ENDED arrived with no live controller (the route-rebuild window after REPLACED):
+         *  write the carried snapshot once under [sampleLock] and clear it, so a later
+         *  never-started line cannot inherit a stale call's sample. Idempotent. */
+        fun flushCarriedSample() {
+            try {
+                val toWrite = synchronized(sampleLock) {
+                    val (next, write) = SampleStore.endCarried(carriedSample)
+                    carriedSample = next
+                    write
+                }
+                if (toWrite != null) writeSample(toWrite)
+            } catch (t: Throwable) { VoxLog.w("event=sample-failed reason=${t.javaClass.simpleName}") }
+        }
         /** The glue source of a mid-run soul line (PresenceCadence) — the field log's tag, and
          *  the mark that lets the reply's first audio cut it without the beat's wait. */
         const val SOURCE_WORKING = "soul-working"
