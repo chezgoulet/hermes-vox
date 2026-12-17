@@ -54,8 +54,8 @@ class TtsEngineHostTest {
     private val debugs = ArrayList<String>()
 
     private fun host(
-        requested: String = "piper",
-        installed: Set<String> = setOf("piper-lessac"),
+        requested: String = "supertonic",
+        installed: Set<String> = setOf("supertonic"),
         factory: (String) -> VoxTts? = { Fake(it) },
     ) = TtsEngineHost(
         requested = { requested },
@@ -71,7 +71,7 @@ class TtsEngineHostTest {
         val built = ArrayList<Fake>()
         val h = host { token -> Fake(token).also { built += it } }
         h.ensure()
-        assertTrue("the installed Piper model loads", h.state.speaking)
+        assertTrue("the installed Supertonic model loads", h.state.speaking)
 
         var completions = 0
         assertTrue(h.speak("hello") { completions++ })
@@ -117,7 +117,7 @@ class TtsEngineHostTest {
         val built = ArrayList<Fake>()
         val seen = ArrayList<TtsEngineHost.State>()
         val h = TtsEngineHost(
-            requested = { "piper" }, installed = { true },
+            requested = { "supertonic" }, installed = { true },
             factory = { token ->
                 // The first engine loads but dies on its first utterance; its replacement works.
                 Fake(token, end = if (built.isEmpty()) TtsEnd.FAILED else TtsEnd.SPOKEN).also { built += it }
@@ -161,46 +161,46 @@ class TtsEngineHostTest {
 
     @Test fun a_missing_model_speaks_through_the_system_voice_and_says_so() {
         val built = ArrayList<Fake>()
-        val h = host(requested = "piper", installed = emptySet()) { token -> Fake(token).also { built += it } }
+        val h = host(requested = "supertonic", installed = emptySet()) { token -> Fake(token).also { built += it } }
         h.ensure()
         assertEquals("system", h.state.engine)
         assertEquals("the local engine was never built", listOf("system"), built.map { it.token })
         assertTrue(h.state.speaking)
-        assertTrue("the note names the model", h.state.note.contains("Piper model not installed"))
+        assertTrue("the note names the model", h.state.note.contains("Supertonic model not installed"))
         assertTrue("...and says which voice speaks", h.state.note.contains("using the system voice"))
         assertEquals("", h.state.issue)
     }
 
     @Test fun a_missing_model_with_a_working_system_voice_starts_the_call_and_names_the_fallback() {
-        val h = host(requested = "piper", installed = emptySet())
+        val h = host(requested = "supertonic", installed = emptySet())
         h.ensure()
         val gate = TtsPolicy.callGate(h.state.settled, h.state.speaking, h.state.issue, h.state.note)
         assertTrue("the call starts on the guaranteed voice", gate.starts)
-        assertTrue("the line names what is missing: ${gate.line}", gate.line.contains("Piper model not installed"))
+        assertTrue("the line names what is missing: ${gate.line}", gate.line.contains("Supertonic model not installed"))
         assertTrue("the line names the voice speaking: ${gate.line}", gate.line.contains("using the system voice"))
     }
 
     @Test fun a_missing_model_with_no_engine_at_all_refuses_the_call_and_says_where_to_get_it() {
         // No Piper model AND the system engine will not start: nothing can speak.
-        val h = host(requested = "piper", installed = emptySet()) { token -> Fake(token, warm = false) }
+        val h = host(requested = "supertonic", installed = emptySet()) { token -> Fake(token, warm = false) }
         h.ensure()
         val gate = TtsPolicy.callGate(h.state.settled, h.state.speaking, h.state.issue, h.state.note)
         assertFalse("the call does not start", gate.starts)
-        assertTrue("the refusal names the missing model: ${gate.line}", gate.line.contains("Piper model not installed"))
+        assertTrue("the refusal names the missing model: ${gate.line}", gate.line.contains("Supertonic model not installed"))
         assertTrue("the refusal names the way out: ${gate.line}", gate.line.contains("Settings → Models"))
         assertTrue("the refusal says no voice can speak: ${gate.line}", gate.line.contains("Can't start the call"))
     }
 
     @Test fun a_local_engine_that_will_not_load_falls_back_to_the_system_voice() {
         val built = ArrayList<Fake>()
-        val h = host(requested = "piper", installed = setOf("piper-lessac")) { token ->
+        val h = host(requested = "supertonic", installed = setOf("supertonic")) { token ->
             Fake(token, warm = token == "system").also { built += it }
         }
         h.ensure()
-        assertEquals(listOf("piper", "system"), built.map { it.token })
+        assertEquals(listOf("supertonic", "system"), built.map { it.token })
         assertEquals("system", h.state.engine)
         assertTrue(h.state.speaking)
-        assertTrue(h.state.note.contains("Piper could not start"))
+        assertTrue(h.state.note.contains("Supertonic could not start"))
     }
 
     @Test fun no_engine_at_all_is_refused_with_a_reason_and_speaks_nothing() {
@@ -218,7 +218,7 @@ class TtsEngineHostTest {
     @Test fun an_engine_that_speaks_once_then_throws_is_rewarmed_once_then_degrades() {
         val built = ArrayList<Fake>()
         val h = TtsEngineHost(
-            requested = { "piper" }, installed = { true },
+            requested = { "supertonic" }, installed = { true },
             factory = { token ->
                 val f = when (built.size) {
                     // The first engine speaks once, then throws on every later utterance.
@@ -236,24 +236,24 @@ class TtsEngineHostTest {
         )
         h.ensure()
         assertTrue(h.speak("greeting") {})
-        assertEquals("piper", h.state.engine)
+        assertEquals("supertonic", h.state.engine)
 
         assertTrue(h.speak("the failing turn") {})
-        assertEquals("one re-warm of the same engine", listOf("piper", "piper"), built.map { it.token })
-        assertEquals("piper", h.state.engine)
+        assertEquals("one re-warm of the same engine", listOf("supertonic", "supertonic"), built.map { it.token })
+        assertEquals("supertonic", h.state.engine)
         assertTrue("the re-warmed engine is live", h.state.speaking)
 
         assertTrue(h.speak("still failing") {})
-        assertEquals("degraded exactly once, to the other engine", listOf("piper", "piper", "system"), built.map { it.token })
+        assertEquals("degraded exactly once, to the other engine", listOf("supertonic", "supertonic", "system"), built.map { it.token })
         assertEquals("system", h.state.engine)
         assertTrue("a voice is speaking", h.state.speaking)
         assertEquals("the leg is not reported off", "", h.state.issue)
         assertTrue(
             "the status line must name the voice now speaking: ${h.state.note}",
-            h.state.note.contains("Piper stopped responding") &&
+            h.state.note.contains("Supertonic stopped responding") &&
                 h.state.note.contains("using the system voice"),
         )
-        assertTrue(warns.any { it.startsWith("event=tts-degrade from=piper to=system") })
+        assertTrue(warns.any { it.startsWith("event=tts-degrade from=supertonic to=system") })
 
         // No third attempt: further turns use the degraded voice, they do not rebuild.
         assertTrue(h.speak("after degradation") {})
@@ -276,14 +276,14 @@ class TtsEngineHostTest {
             Fake(
                 token,
                 end = TtsEnd.FAILED,
-                codeFor = { n -> if (token == "piper" && n < 3) "track-unavailable" else null },
+                codeFor = { n -> if (token == "supertonic" && n < 3) "track-unavailable" else null },
             ).also { built += it }
         }
         h.ensure()
 
         repeat(3) { i -> assertTrue("the turn still runs", h.speak("line $i") {}) }
 
-        assertEquals("no re-warm, no degradation: the same engine", listOf("piper"), built.map { it.token })
+        assertEquals("no re-warm, no degradation: the same engine", listOf("supertonic"), built.map { it.token })
         assertTrue("no degradation was logged", warns.none { it.startsWith("event=tts-degrade") })
         assertTrue("the steady-off state was not reached", warns.none { it.contains("tts-unavailable") })
         assertEquals("each failure was named", 3, warns.count { it.contains("code=track-unavailable") })
@@ -298,7 +298,7 @@ class TtsEngineHostTest {
         }
         h.ensure()
         h.speak("first") {}
-        assertEquals("one re-warm", listOf("piper", "piper"), built.map { it.token })
+        assertEquals("one re-warm", listOf("supertonic", "supertonic"), built.map { it.token })
         assertTrue(h.state.speaking)
         assertEquals("the status line clears", "", h.state.note)
         assertEquals("", h.state.issue)
@@ -311,7 +311,7 @@ class TtsEngineHostTest {
         repeat(8) { h.speak("utterance $it") {} }
         assertEquals(
             "one acquire + one re-warm + one degradation, then no more attempts",
-            listOf("piper", "piper", "system"),
+            listOf("supertonic", "supertonic", "system"),
             built.map { it.token },
         )
         assertFalse("the leg reports itself off", h.state.speaking)
@@ -362,21 +362,21 @@ class TtsEngineHostTest {
         h.speak("hello") {}
         assertTrue(
             "a spoken line must name the engine: $debugs",
-            debugs.any { it.startsWith("event=tts-speak engine=piper") && it.contains("reason=ok") },
+            debugs.any { it.startsWith("event=tts-speak engine=supertonic") && it.contains("reason=ok") },
         )
     }
 
     @Test fun a_fallback_utterance_names_the_engine_that_actually_spoke() {
-        val h = host(requested = "piper", installed = emptySet())
+        val h = host(requested = "supertonic", installed = emptySet())
         h.ensure()
         h.speak("hello") {}
         assertTrue(
             "the log must say the system voice spoke, and why: $debugs",
             debugs.any {
-                it.startsWith("event=tts-speak engine=system") && it.contains("Piper model not installed")
+                it.startsWith("event=tts-speak engine=system") && it.contains("Supertonic model not installed")
             },
         )
-        assertTrue(warns.any { it.startsWith("event=tts-fallback from=piper to=system") })
+        assertTrue(warns.any { it.startsWith("event=tts-fallback from=supertonic to=system") })
     }
 
     @Test fun a_failure_names_the_engine_and_its_own_error_code() {
@@ -385,9 +385,9 @@ class TtsEngineHostTest {
         h.speak("hello") {}
         assertTrue(
             "a failure must carry the engine's code: $warns",
-            warns.any { it.startsWith("event=tts-fail engine=piper code=fake-FAILED") },
+            warns.any { it.startsWith("event=tts-fail engine=supertonic code=fake-FAILED") },
         )
-        assertTrue(warns.any { it.startsWith("event=tts-recover engine=piper reason=speak-failed") })
+        assertTrue(warns.any { it.startsWith("event=tts-recover engine=supertonic reason=speak-failed") })
     }
 
     @Test fun a_buffer_with_no_audible_sample_is_silence() {
@@ -400,7 +400,7 @@ class TtsEngineHostTest {
     @Test fun a_silent_stream_chunk_rewarms_and_the_turn_keeps_going() {
         val built = ArrayList<Fake>()
         val h = TtsEngineHost(
-            requested = { "piper" }, installed = { true },
+            requested = { "supertonic" }, installed = { true },
             factory = { token -> Fake(token).also { built += it } },
             warn = { warns += it },
         )
@@ -412,7 +412,7 @@ class TtsEngineHostTest {
         h.noteFailure("stream-synth")
         assertTrue(
             "the silent chunk must name the engine and its code: $warns",
-            warns.any { it.startsWith("event=tts-fail engine=piper code=stream-synth") },
+            warns.any { it.startsWith("event=tts-fail engine=supertonic code=stream-synth") },
         )
         assertEquals("one re-warm, not a release", 2, built.size)
         assertEquals("the silent engine was replaced", 1, built[0].shutdowns)

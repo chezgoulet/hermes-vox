@@ -42,7 +42,7 @@ facts, then the words this file uses for the rest of it.
    There is no hosted service and nothing to sign up for (README.md `no account, no hosted service`).
 2. **By default, hearing and speaking happen on the phone.** Silero VAD (voice-activity detection:
    when speech starts and stops), Whisper/Parakeet/Nemotron STT (speech to text) and
-   Supertonic/Piper TTS (text to speech) run on-device, fully offline (docs/ARCHITECTURE.md `Recognition is on-device through`);
+   Supertonic TTS (text to speech) runs on-device, fully offline (docs/ARCHITECTURE.md `Recognition is on-device through`);
    the two opt-in exceptions are in the table in section 4.
 3. **The thinking happens on your gateway** (the mind — the Hermes server). The app sends the
 turn's text to `/v1/runs`
@@ -191,7 +191,7 @@ answer. State it plainly, in these words; none of them is a bug report.
 | 3a | STT alternative | **remote** | optional OpenAI-compatible server; audio is POSTed to the URL the user typed | (android/app/src/main/java/com/hermesvox/RemoteStt.kt `audio never leaves the`) |
 | 3b | STT alternative | **remote (platform)** | Android `SpeechRecognizer`; the device's provider may process audio off-device — do not call it local | (android/app/src/main/java/com/hermesvox/VoiceController.kt `createSpeechRecognizer`) |
 | 4 | The mind | **remote** | your Hermes gateway: `POST /v1/runs` by default (a body `session_id` continues the conversation), falling back to `POST /v1/responses` on a 404, chained by `previous_response_id` | (docs/ARCHITECTURE.md `Only an admission that answers **404** falls back to this route, once.`) (android/app/src/main/java/com/hermesvox/core/HermesSession.kt `* previous_response_id on the next turn.`) |
-| 5 | TTS | on-device | Piper (recommended — most consistent in the field), Supertonic (experimental — may drop words; under investigation), or the System voice as fallback | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `fun defaultTtsOf(`) |
+| 5 | TTS | on-device | Supertonic (experimental — may drop words; under investigation), or the System voice as fallback | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `fun defaultTtsOf(`) |
 | 6 | Presence (optional) | on-device | Gemma 4 E2B via LiteRT-LM on the GPU; speaks asides in the agent's mirrored voice | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("gemma-e2b", "Gemma 4 E2B (presence)", "express", "gemma-4-E2B-it.litertlm", 2588.1,`) |
 | 7 | Avatar + words | on-device | GPU-drawn being and the speech-locked crawl | (docs/ARCHITECTURE.md `6,000 stateless particles`) |
 | 8 | Phone actions | on-device engine, plus a tailnet MCP listener while a call is live | timers, alarms, do-not-disturb, volume, media, device state, clipboard, files, calendar, a contacts lookup by name, the installed-apps list, notifications (a counts-per-app summary while a call is live, one notification's content by id, and dismissal), and handoffs: a text is composed for the owner's messaging app, the dialer opens with a number ready, apps launch or open, and an uninstall opens Android's own confirmation. **The phone takes no turns of its own**: every voice turn goes to the mind, which acts through one MCP tool and gets a result back. The one phrase it matches locally is an approval answer — a few words, never a search over a sentence (android/app/src/main/java/com/hermesvox/core/Approval.kt `never a phrase search over a sentence`). Nothing is sent or dialled by Vox. Every capability group is Off until the owner grants it, and the schema offers only what is granted | (android/app/src/main/java/com/hermesvox/PhoneEngine.kt `fun registry(`) (android/app/src/main/java/com/hermesvox/PhoneGrants.kt `val GROUPS: List<Group> = listOf(`) (android/app/src/main/java/com/hermesvox/AppsAccess.kt `const val ACTION_APPS = "apps"`) (android/app/src/main/java/com/hermesvox/PhoneNotifications.kt `const val ACTION_DISMISS = "notification_dismiss"`) |
@@ -414,9 +414,9 @@ the section's own refusal cannot disagree.
 
 | UI | Key | Default | What it changes | Reference |
 |---|---|---|---|---|
-| Text-to-speech | `tts` | unset → best installed (`piper` → `supertonic` → a fr-FR voice → `system`); a stored choice is never rewritten | Which engine speaks | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `fun defaultTts(`) (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `"piper-lessac" to "piper",`) |
+| Text-to-speech | `tts` | unset → best installed (`supertonic` → `system`); a stored choice is never rewritten | Which engine speaks | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `fun defaultTts(`) (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `"supertonic" to "supertonic",`) |
 | Delivery | `voice` | `system` (shown as "Natural") | Synthesis register: Natural / Bright / Deep | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `private fun deliveryLabel(): String = when (prefs.getString("voice", "system")) {`) |
-| Speaker | `tts_speaker_<model>` | Supertonic F2 (id 1), Piper 0 | The engine's built-in voice, per engine. UPMC has two (Jessica, Pierre); Siwis and Tom have one, so their row hides | (android/app/src/main/java/com/hermesvox/VoiceSpeakers.kt `fun defaultId(engine: SherpaVoice): Int = when (engine) {`) |
+| Speaker | `tts_speaker_<model>` | Supertonic F2 (id 1) | The engine's built-in voice, per engine (ten Supertonic voices) | (android/app/src/main/java/com/hermesvox/VoiceSpeakers.kt `fun defaultId(engine: SherpaVoice): Int = 1`) |
 | Speak responses | `speak_responses` | true | Whether replies are voiced at all | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `speak.isChecked = prefs.getBoolean("speak_responses", true)`) |
 
 **Engine, register and speaker belong to the profile.** All three rows carry "· profile <name>", are
@@ -949,9 +949,9 @@ add it with a reference; if it contradicts a row here, the code wins.
 | `event=tts-speak-drop` | Synthesis finished after the reply was stopped, so the audio was dropped | Normal after a barge; on its own = a stop raced the synth | (android/app/src/main/java/com/hermesvox/SherpaTts.kt `tts-speak-drop`) |
 | `event=tts-speak-cut` | Playback was cut at sample `at=` of `of=` | — | (android/app/src/main/java/com/hermesvox/SherpaTts.kt `tts-speak-cut`) |
 | `event=tts-teardown` | The engine was torn down; `result=timeout` means a writer was still active | `result=timeout` = a stuck writer | (android/app/src/main/java/com/hermesvox/SherpaTts.kt `tts-teardown result=timeout`) |
-| `event=tts-speak` | One line per spoken utterance, naming the engine that spoke it — `engine=system / piper / supertonic`, `chars=`, `reason=` (`ok`, `one-shot`, `stream`, or the fallback reason) | `engine=none reason=…` = nothing could speak, and why; its absence is why "it went silent" could not be settled | (android/app/src/main/java/com/hermesvox/TtsEngineHost.kt `"event=tts-speak engine=$engineToken chars=${text.length} " +`) (android/app/src/main/java/com/hermesvox/SherpaTts.kt `VoxLog.d("event=tts-speak engine=${voice.modelId} reason=stream chars=${text.length}")`) |
+| `event=tts-speak` | One line per spoken utterance, naming the engine that spoke it — `engine=system / supertonic`, `chars=`, `reason=` (`ok`, `one-shot`, `stream`, or the fallback reason) | `engine=none reason=…` = nothing could speak, and why; its absence is why "it went silent" could not be settled | (android/app/src/main/java/com/hermesvox/TtsEngineHost.kt `"event=tts-speak engine=$engineToken chars=${text.length} " +`) (android/app/src/main/java/com/hermesvox/SherpaTts.kt `VoxLog.d("event=tts-speak engine=${voice.modelId} reason=stream chars=${text.length}")`) |
 | `event=tts-fail` | an utterance failed; `engine=` names it and `code=` is the engine's own error (a TextToSpeech error code, a sherpa exception message, `timeout`, or `silent` when the engine reported SPOKEN without ever becoming audible) | Any — one re-warm is attempted, then the leg degrades to the other engine; `code=track-unavailable` is the output path, not the engine, and spends nothing (`event=tts-recover-skip`) | (android/app/src/main/java/com/hermesvox/TtsEngineHost.kt `warn("event=tts-fail engine=$engineToken code=${out.code}")`) (android/app/src/main/java/com/hermesvox/SherpaTts.kt `VoxLog.w("event=tts-fail engine=${voice.modelId} reason=stream code=${e.message ?: e::class.java.simpleName}")`) |
-| `event=tts-fallback` | the requested voice cannot speak, so the system voice does — `from=` → `to=system`, `reason=` (`Piper model not installed`, `Piper could not start (…)`) | Expected when the model was never installed; the status line says the same thing | (android/app/src/main/java/com/hermesvox/TtsEngineHost.kt `warn("event=tts-fallback from=$local to=system reason=$why")`) |
+| `event=tts-fallback` | the requested voice cannot speak, so the system voice does — `from=` → `to=system`, `reason=` (`Supertonic model not installed`, `Supertonic could not start (…)`) | Expected when the model was never installed; the status line says the same thing | (android/app/src/main/java/com/hermesvox/TtsEngineHost.kt `warn("event=tts-fallback from=$local to=system reason=$why")`) |
 | `event=tts-ready` | an engine loaded and will speak; `engine=`, `reason=` (`ok` or the fallback note) | — | (android/app/src/main/java/com/hermesvox/TtsEngineHost.kt `event=tts-ready engine=`) |
 | `event=tts-recover` | a failed engine gets exactly ONE re-warm before the next utterance; `engine=`, `reason=`, `attempt=1` | Success clears the status line; a second failure degrades to the other engine instead of trying again | (android/app/src/main/java/com/hermesvox/TtsEngineHost.kt `warn("event=tts-recover engine=$failed reason=$reason attempt=$MAX_REWARMS")`) |
 | `event=tts-recover-skip` | a failure that is not the engine's (`reason=track-unavailable`), or one reported while a re-warm is already in flight (`state=warming`): logged, nothing rebuilt | — | (android/app/src/main/java/com/hermesvox/TtsEngineHost.kt `event=tts-recover-skip engine=${state.engine} reason=$reason`) |
@@ -1075,9 +1075,9 @@ resumable over HTTP `Range` and refuses to install on a hash mismatch
 (android/app/src/main/java/com/hermesvox/ModelDownloader.kt `sha256 mismatch`).
 
 "Required" and "recommended" are the **same set** everywhere — the Settings badge, the store
-header and the install-all button all count the same three models
+header and the install-all button all count the same two models
 (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `val required`). That set is
-Silero VAD, Piper (en-US) and Whisper base.en: the offline voice needs all three
+Silero VAD and Whisper base.en
 (android/app/src/main/java/com/hermesvox/ModelsActivity.kt `ModelCatalog.required.filter { !ModelCatalog.isInstalled(this, it.id) }`).
 
 | Model id | Kind | Download | Required? | Notes | Reference |
@@ -1089,10 +1089,6 @@ Silero VAD, Piper (en-US) and Whisper base.en: the offline voice needs all three
 | `whisper-small` | STT | 635.7 MB | no | Most accurate Whisper, heaviest | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("whisper-small", "Whisper small.en", "stt", "sherpa-onnx-whisper-small.en.tar.bz2", 635.7,`) |
 | `parakeet-v2` | STT | 482.5 MB | no | Measured best accuracy+speed on the host bench; larger resident set, so not the default | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("parakeet-v2", "Parakeet TDT 0.6B v2 (int8)", "stt", "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2", 482.5,`) |
 | `nemotron-stream-160ms` | STT (streaming) | 463.9 MB | no | Opt-in streaming arm; ~900 MB resident. **Licence gate** | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec(NEMOTRON_STREAM_ID, "Nemotron Speech Streaming 0.6B (160 ms, int8)", "stt",`) |
-| `piper-lessac` | TTS | 82.0 MB | **yes** | **The recommended voice** — most consistent in the field (904 speakers, 8 curated in the picker) | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("piper-lessac", "Piper · en-US (LibriTTS-R, medium)", "tts", "vits-piper-en_US-libritts_r-medium.tar.bz2", 82.0,`) |
-| `piper-siwis` | TTS (fr-FR) | 67.2 MB | no | French voice, CC BY 4.0, one speaker; card in the row | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("piper-siwis", "Piper · fr-FR (Siwis, medium)", "tts", "vits-piper-fr_FR-siwis-medium.tar.bz2", 67.2,`) |
-| `piper-tom` | TTS (fr-FR) | 67.2 MB | no | French voice, **AGPLv3** (not CC0), one speaker | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("piper-tom", "Piper · fr-FR (Tom, medium)", "tts", "vits-piper-fr_FR-tom-medium.tar.bz2", 67.2,`) |
-| `piper-upmc` | TTS (fr-FR) | 80.4 MB | no | French voice, CC BY-SA 4.0, **two speakers** (Jessica, Pierre) | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("piper-upmc", "Piper · fr-FR (UPMC, medium)", "tts", "vits-piper-fr_FR-upmc-medium.tar.bz2", 80.4,`) |
 | `whisper-tiny-multi` | STT | 116.2 MB | no | Multilingual tiny: the language row appears for it | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("whisper-tiny-multi", "Whisper tiny (multilingual)", "stt", "sherpa-onnx-whisper-tiny.tar.bz2", 116.2,`) |
 | `whisper-base-multi` | STT | 207.6 MB | no | Multilingual base; the offer when an .en model cannot hear French | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("whisper-base-multi", "Whisper base (multilingual)", "stt", "sherpa-onnx-whisper-base.tar.bz2", 207.6,`) |
 | `whisper-small-multi` | STT | 639.4 MB | no | Multilingual small: most accurate, heaviest | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("whisper-small-multi", "Whisper small (multilingual)", "stt", "sherpa-onnx-whisper-small.tar.bz2", 639.4,`) |
@@ -1183,7 +1179,7 @@ log), then match the signature.
 - **Signature:** `event=barge-stat` shows `sustainedMs`/`levelSustain` climbing with no
   `event=barge-in` (android/app/src/main/java/com/hermesvox/VoiceController.kt `// 0.9.1: per-second duty-cycle witness (event=barge-stat) for every`).
 - **Cause:** the interruption floor is derived from the reply's own echo; a much quieter
-  voice (Supertonic measures ~6.5 dB quieter than Piper) leaves almost no echo bed,
+  voice (Supertonic measures ~6.5 dB quieter than the removed Piper voice) leaves almost no echo bed,
   so the caller's voice alone must clear the floor, and the platform echo canceller ducks it
   during playback (docs/archive/RELEASE-0.9.0.md `measured from the reply's own echo`).
 - **Do:** confirm the build includes the measured floor `EchoFloor`

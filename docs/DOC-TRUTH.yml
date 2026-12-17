@@ -498,10 +498,10 @@
   match: 'hasProperty\(.hermesvox\.unsigned.\)'
 
 - id: ship-runtime-aar-sha
-  says: "0012d9a28f15bd6fb966b62b70a75da3990512fdccce28b83098248ce4be1698"
+  says: "1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc"
   doc: docs/REPRODUCIBLE.md
   file: scripts/fetch-runtime.sh
-  match: 'SHA256="0012d9a28f15bd6fb966b62b70a75da3990512fdccce28b83098248ce4be1698"'
+  match: 'SHA256="1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc"'
 
 - id: ship-ort-sha
   says: "077dec5e2d821234c7dc0aba584bec8f999854b546c754cab93a90741c56fbeb"
@@ -516,10 +516,10 @@
   match: 'NDK_VERSION=28\.2\.13676358'
 
 - id: ship-sherpa-commit-pin
-  says: "1cb484af5e69d3c7803c1eb0b3b5ab8041e0e911"
+  says: "4d40f91e0ddedf4bc7937aee5a2ca5862785a745"
   doc: docs/FDROID.md
   file: scripts/build-sherpa-from-source.sh
-  match: 'SHERPA_COMMIT=1cb484af5e69d3c7803c1eb0b3b5ab8041e0e911'
+  match: 'SHERPA_COMMIT=4d40f91e0ddedf4bc7937aee5a2ca5862785a745'
 
 - id: ship-sherpa-source-property
   says: "hermesvox.sherpaSource"

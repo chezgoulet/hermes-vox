@@ -132,8 +132,8 @@ state beyond the events the gateway streams.
 
 ## 4. Speech out — on the phone
 
-Supertonic (ten voices, 44.1 kHz) is the default voice engine; Piper is the lighter alternative
-and the system voice is the fallback. The voice leg acquires one engine at a time
+Supertonic (ten voices, 44.1 kHz) is the default voice engine and the system voice is the
+fallback; Piper was removed with the sherpa-onnx 2.x runtime. The voice leg acquires one engine at a time
 (`TtsEngineHost`). The reply is cut into clause-sized chunks from the live stream
 (`StreamTextChunker`) and handed to the engine as it arrives; a barge-in cuts the audio and stops
 the chunk being played. Delivery follows the caller's mood as Presence heard it (`VoiceMood`:
