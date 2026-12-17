@@ -49,6 +49,23 @@ object SampleStore {
     fun eligible(callNumber: Long, lastBuild: String?, build: String): Boolean =
         callNumber > 0L && (callNumber % 5L == 0L || lastBuild.isNullOrEmpty() || lastBuild != build)
 
+    /** The persisted call counter state the sampler decides from. */
+    data class Counter(val calls: Long, val lastBuild: String?)
+
+    /** The next counter state plus whether this call is sampled. */
+    data class Decision(val counter: Counter, val sampled: Boolean)
+
+    /**
+     * Pure recordCall decision. A stop with no started call is not a call: it leaves the
+     * counter and lastBuild untouched (so it neither counts nor consumes the first-after-
+     * install slot) and writes nothing.
+     */
+    fun decide(counter: Counter, build: String, started: Boolean): Decision {
+        if (!started) return Decision(counter, false)
+        val n = counter.calls + 1L
+        return Decision(Counter(n, build), eligible(n, counter.lastBuild, build))
+    }
+
     fun fileName(seq: Long): String = PREFIX + String.format(java.util.Locale.ROOT, "%06d", seq) + SUFFIX
 
     /** The last [maxBytes] bytes of [source], empty when there is no readable log yet. */
@@ -96,15 +113,17 @@ object SampleStore {
      * Android adapter: count the completed call, decide whether it is sampled, and write
      * the bounded copy. Local only — no network, no share sheet (D54).
      */
-    fun recordCall(context: Context, build: String, gate: String, turns: Long, outcome: String) {
+    fun recordCall(context: Context, build: String, gate: String, turns: Long, outcome: String, started: Boolean = true) {
         synchronized(lock) {
             try {
                 val app = context.applicationContext ?: context
                 val prefs = app.getSharedPreferences("hv", Context.MODE_PRIVATE)
-                val n = prefs.getInt(PREF_CALLS, 0).toLong() + 1L
-                val lastBuild = prefs.getString(PREF_BUILD, null)
+                val before = Counter(prefs.getInt(PREF_CALLS, 0).toLong(), prefs.getString(PREF_BUILD, null))
+                val decision = decide(before, build, started)
+                if (!started) return
+                val n = decision.counter.calls
                 prefs.edit().putInt(PREF_CALLS, n.toInt()).putString(PREF_BUILD, build).apply()
-                if (!eligible(n, lastBuild, build)) return
+                if (!decision.sampled) return
                 val source = File(app.filesDir, "logs/hermes-vox.log")
                 val content = body(Call(build, gate, turns, outcome), tail(source))
                 val written = write(File(app.filesDir, DIR), n, content)

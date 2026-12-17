@@ -153,6 +153,28 @@ class LatencyStatsTest {
         assertTrue(one, one.endsWith("segs=1 lastSound=1000 gapP95=-"))
     }
 
+    /** G0.2: a chunk registered before the buffered audio ahead of it has played is placed
+     * at its AUDIBLE start (buffered lead = registered samples - playback head), not at the
+     * synthesis-registration instant; the gap is measured on that audible clock. */
+    @Test fun segment_clock_places_buffered_ahead_chunks_at_their_audible_start() {
+        LatencyStats.reset()
+        // 44.1 kHz: first segment registered at 1000 ms (no lead) for 1000 ms of audio.
+        val firstAt = LatencyStats.audibleSegmentStart(1000, registeredSamples = 0, playedSamples = 0, sampleRate = 44_100)
+        assertEquals(1000L, firstAt)
+        // The next 1000 ms chunk is registered 100 ms later (t=1100) while only 10 ms
+        // (441 samples) of the previous chunk has played: 990 ms still buffered ahead, so
+        // it is heard at 2090 ms, leaving a 90 ms audible gap after the first ends at 2000.
+        val secondAt = LatencyStats.audibleSegmentStart(1100, registeredSamples = 44_100, playedSamples = 441, sampleRate = 44_100)
+        assertEquals(2090L, secondAt)
+        LatencyStats.pushSpeechSegment(firstAt, 1000, 0)
+        LatencyStats.pushSpeechSegment(secondAt, 1000, 0)
+        val line = LatencyStats.summaryLines("turn", "stream-done", 1L).first()
+        assertTrue(line, line.endsWith("segs=2 lastSound=- gapP95=90"))
+        // A head ahead of registration (or unknown rate) never moves the start into the past.
+        assertEquals(5000L, LatencyStats.audibleSegmentStart(5000, 1000, 2000, 44_100))
+        assertEquals(5000L, LatencyStats.audibleSegmentStart(5000, 1000, 0, 0))
+    }
+
     /** Naturalness pass: the first sound of the turn, whoever made it, on the same line. */
     @Test fun first_sound_rides_the_turn_line_with_its_source_and_clears() {
         LatencyStats.reset()

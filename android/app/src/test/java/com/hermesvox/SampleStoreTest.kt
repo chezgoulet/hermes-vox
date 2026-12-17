@@ -28,6 +28,29 @@ class SampleStoreTest {
         assertFalse("eleventh call", SampleStore.eligible(11, "0.9.1.4", "0.9.1.4"))
     }
 
+    @Test fun a_stop_with_no_started_call_neither_counts_nor_consumes_the_first_slot() {
+        // Fresh install: no calls recorded, no build stamped yet.
+        val fresh = SampleStore.Counter(calls = 0, lastBuild = null)
+        // A stop with no started call (readiness refusal / onStop without a call) is not a
+        // call: the counter and build stay untouched and nothing would be written.
+        val stopped = SampleStore.decide(fresh, "0.9.1.4", started = false)
+        assertEquals(fresh, stopped.counter)
+        assertFalse(stopped.sampled)
+        // The first real call still owns the first-after-install slot.
+        val first = SampleStore.decide(stopped.counter, "0.9.1.4", started = true)
+        assertEquals(SampleStore.Counter(1, "0.9.1.4"), first.counter)
+        assertTrue("first started call after install is sampled", first.sampled)
+        // And a non-started stop after a real call does not advance the fifth-call cadence.
+        val three = SampleStore.Counter(calls = 3, lastBuild = "0.9.1.4")
+        val ignored = SampleStore.decide(three, "0.9.1.4", started = false)
+        assertEquals(three, ignored.counter)
+        assertFalse(ignored.sampled)
+        val fourth = SampleStore.decide(ignored.counter, "0.9.1.4", started = true)
+        assertFalse(fourth.sampled)
+        val fifth = SampleStore.decide(fourth.counter, "0.9.1.4", started = true)
+        assertTrue(fifth.sampled)
+    }
+
     @Test fun rotates_ten_and_evicts_the_eleventh() {
         val d = dir()
         for (n in 1..10) {
