@@ -115,7 +115,7 @@ What a bump touches, and what is still open:
 - **the bundle**: `sherpa-onnx-supertonic-3-tts-int8-2026-05-11`, 128,774,318 bytes,
   sha256 `82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427` — 122.8 MB against the
   current 84.7 MB, so the download row in Settings grows;
-- **the runtime**: the bundle is dated 2026-05-11 and the app pins `sherpa-onnx-1.13.6`
+- **the runtime**: the bundle is dated 2026-05-11 and the app pinned `sherpa-onnx-1.13.6`
   (published 2026-08-18), so the pinned runtime post-dates the model and should load it. That is
   an argument from dates, not a test on the device — the test is one render on the phone;
 - **the voices**: `voice.bin` is byte-size identical between the two bundles (517,168 bytes), so
@@ -155,5 +155,5 @@ next piece of work is:
   is a constraint for a future experiment, not a task;
 - **not a 0.9.2 blocker.** Nothing here moves the release; it removes the excuse for guessing.
 
-The owner has already put voice quality where it belongs for this series — the recommendation is
-Piper, and Supertonic is the option for the ten voices.
+Piper has since been removed with the sherpa-onnx 2.x runtime; Supertonic is the on-device
+voice and the system voice is the fallback.

@@ -59,7 +59,7 @@ CurrentVersionCode: 147
 
 MaintainerNotes: |
   The app's only native code of its own is the sherpa-onnx speech runtime, and it is built
-  from source here: the submodule third_party/sherpa-onnx pins v1.13.6 (commit 1cb484af),
+  from source here: the submodule third_party/sherpa-onnx pins v2.0.4 (commit 4d40f91),
   scripts/build-sherpa-from-source.sh runs upstream's build-android-<abi>.sh for each ABI,
   and onnxruntime is com.microsoft.onnxruntime:onnxruntime-android from Maven Central, the
   same route as Ramblr and Marmalade. The prebuilt sherpa AAR the earlier releases used is
@@ -67,7 +67,7 @@ MaintainerNotes: |
 
   sherpa-onnx's CMake downloads its C++ dependencies as source archives at configure time
   (kaldi-native-fbank, kissfft, kaldi-decoder, kaldifst, openfst, eigen,
-  simple-sentencepiece, espeak-ng, piper-phonemize, nlohmann/json, asio, websocketpp, ...),
+  simple-sentencepiece, nlohmann/json, asio, websocketpp, ...),
   each with a pinned hash in upstream's cmake/*.cmake. No binary is downloaded: the
   onnxruntime prebuilt that upstream would otherwise fetch is replaced by the Maven one
   (SHERPA_ONNXRUNTIME_LIB_DIR). If the reviewer would rather have these as srclibs, we will

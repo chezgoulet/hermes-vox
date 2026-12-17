@@ -30,13 +30,13 @@ To read this, nothing. To submit the recipe:
 
 F-Droid builds an app from source and rejects a build that fetches a prebuilt native library at
 build time. The development path does exactly that: `scripts/fetch-runtime.sh` downloads the
-prebuilt `sherpa-onnx-1.13.6.aar` and checks its SHA-256. That artifact is fine for the gate, CI
+prebuilt `sherpa-onnx-2.0.4.aar` and checks its SHA-256. That artifact is fine for the gate, CI
 and nightlies, and F-Droid does not accept it in a recipe.
 
 Path B replaces it with three pinned inputs:
 
-- **The source**: `third_party/sherpa-onnx`, a git submodule at sherpa-onnx **v1.13.6, commit
-  `1cb484af5e69d3c7803c1eb0b3b5ab8041e0e911`**. A submodule rather than an `srclibs:` entry, so
+- **The source**: `third_party/sherpa-onnx`, a git submodule at sherpa-onnx **v2.0.4, commit
+  `4d40f91e0ddedf4bc7937aee5a2ca5862785a745`**. A submodule rather than an `srclibs:` entry, so
   the pin lives in this repository's tree and F-Droid's `submodules: true` checkout builds the
   same commit as our release, with nothing cloned during the build.
 - **The compiler**: NDK r28c, `28.2.13676358`. The script warns if `ANDROID_NDK` points at any

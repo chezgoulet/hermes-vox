@@ -183,7 +183,7 @@ class VoiceController(private val context: Context, private val session: HermesS
     /** Why spoken replies are off, when they are. Empty when TTS is ready.
      *  TTS is an OUTPUT leg: its failure must never stop a call from starting. */
     @Volatile private var ttsIssue: String = ""
-    /** #373: spoken replies work, but not in the requested voice (e.g. the Piper model is
+    /** #373: spoken replies work, but not in the requested voice (e.g. the voice model is
      *  not installed, so the system voice speaks). Empty when the leg is clean. */
     @Volatile private var ttsNote: String = ""
     @Volatile private var sttReady = false
@@ -685,7 +685,7 @@ class VoiceController(private val context: Context, private val session: HermesS
         // TtsPolicy (requested engine when its model is installed, else the system voice
         // WITH the reason kept), replaces an engine that dies, and is the only thing that
         // ever releases one.
-        // Blessed default: auto-use the best installed on-device voice — Piper (#559: the
+        // Blessed default: auto-use the best installed on-device voice — Supertonic
         // consistent one in the field), else Supertonic — and System only when neither is present. An explicit
         // user choice in Settings always wins.
         val host = TtsEngineHost(
@@ -3476,7 +3476,7 @@ class VoiceController(private val context: Context, private val session: HermesS
 
     // ---- 0.5.0-previewA: speech-locked transcript (display only) ----
     // The transcript used to be driven by DELTA ARRIVAL (MainActivity.onDelta appended
-    // every SSE delta the instant it landed) while Piper renders the same text to audio
+    // every SSE delta the instant it landed) while TTS renders the same text to audio
     // over 8-15s — so the crawl ran sentences ahead of the voice. These fields account
     // for what the ENGINE has been given, in playback order, so the display can be paced
     // by the playback head instead. Nothing in the audio/turn path reads them.

@@ -23,7 +23,6 @@ class ProfileScopeTest {
         "tts" to "supertonic",
         "voice" to "bright",
         "tts_speaker_supertonic" to "4",
-        "tts_speaker_piper-lessac" to "739",
         VisualStyle.KEY_CATEGORY to "ember",
         VisualStyle.KEY_ENERGY to "1.2",
         VisualStyle.KEY_GLOW to "0.9",
@@ -115,7 +114,7 @@ class ProfileScopeTest {
         val work = legacy("work").copy(
             model = "deepseek-v4-flash", provider = "openrouter", scope = "phone",
             own = mapOf(
-                "tts" to "piper", "voice" to "deep", "tts_speaker_piper-lessac" to "750",
+                "tts" to "supertonic", "voice" to "deep", "tts_speaker_supertonic" to "7",
                 VisualStyle.KEY_CATEGORY to "ink", VisualStyle.KEY_ENERGY to "0.7",
                 VisualStyle.KEY_CYCLE_ALL to "false", AvatarView.KEY_SHAPE_THINKING to "radar",
             ),
@@ -130,15 +129,15 @@ class ProfileScopeTest {
         assertEquals("deepseek-v4-flash", w["model"])
         assertEquals("openrouter", w["provider"])
         // the voice
-        assertEquals("piper", w["tts"])
+        assertEquals("supertonic", w["tts"])
         assertEquals("deep", w["voice"])
-        assertEquals("750", w["tts_speaker_piper-lessac"])
+        assertEquals("7", w["tts_speaker_supertonic"])
         // the look
         assertEquals("ink", w[VisualStyle.KEY_CATEGORY])
         assertEquals("0.7", w[VisualStyle.KEY_ENERGY])
         assertEquals("false", w[VisualStyle.KEY_CYCLE_ALL])
         // The profile's own values win over the device-wide ones for every scoped key…
-        assertEquals("piper", ProfileScope.capture { k -> w[k.key] }["tts"])
+        assertEquals("supertonic", ProfileScope.capture { k -> w[k.key] }["tts"])
         // …and nothing of the phone's is written by a switch.
         for (k in listOf("theme", "layout_mode", "keep_screen_on", "er_presence_voice"))
             assertNull("a switch must not touch $k", w[k])
@@ -146,10 +145,10 @@ class ProfileScopeTest {
 
     @Test fun aSwitchBackRestoresWhatWasChangedWhileAway() {
         // home owns the device-wide bright Supertonic voice and an ember look; work owns a deep
-        // Piper voice and took the device-wide look (frost, here) for its own.
+        // system voice and took the device-wide look (frost, here) for its own.
         val home = ProfileScope.adopt(legacy("home"), reader())
         val work = ProfileScope.adopt(
-            legacy("work").copy(own = mapOf("tts" to "piper", "voice" to "deep")),
+            legacy("work").copy(own = mapOf("tts" to "system", "voice" to "deep")),
             { k -> if (k.group == ProfileScope.Group.LOOK) "frost" else live[k.key] },
         )
         assertEquals("ember", home.own[VisualStyle.KEY_CATEGORY])
@@ -158,7 +157,7 @@ class ProfileScopeTest {
         // Switch to work: the live prefs become work's.
         live.putAll(ProfileScope.switchWrites(work, reader()))
         assertEquals("frost", live[VisualStyle.KEY_CATEGORY])
-        assertEquals("piper", live["tts"])
+        assertEquals("system", live["tts"])
 
         // On work, change the register; the change is work's, recorded as we leave it.
         live["voice"] = "bright"
@@ -170,7 +169,7 @@ class ProfileScopeTest {
         assertEquals("supertonic", back["tts"])
         // …and work kept the edit, so returning to it returns to what was chosen there.
         assertEquals("bright", workLater.own["voice"])
-        assertEquals("piper", workLater.own["tts"])
+        assertEquals("system", workLater.own["tts"])
     }
 
     // ---- the switcher's line --------------------------------------------------------------
@@ -193,7 +192,7 @@ class ProfileScopeTest {
 
     @Test fun theVoiceLineReadsTheRegisterTheWaySettingsDoes() {
         assertEquals("System voice · natural", ProfileScope.voiceLine(mapOf("tts" to "system", "voice" to "system")))
-        assertEquals("Piper · deep", ProfileScope.voiceLine(mapOf("tts" to "piper", "voice" to "deep")))
+        assertEquals("Supertonic · deep", ProfileScope.voiceLine(mapOf("tts" to "supertonic", "voice" to "deep")))
         assertEquals("Supertonic", ProfileScope.voiceLine(mapOf("tts" to "supertonic")))
         assertEquals("", ProfileScope.voiceLine(emptyMap()))
     }
@@ -228,9 +227,7 @@ class ProfileScopeTest {
         // switch applies them without a second copy that could drift.
         assertTrue(Profiles.toPrefs(legacy("home")).containsKey(Profiles.K_MODEL))
         assertTrue(Profiles.toPrefs(legacy("home")).containsKey(Profiles.K_PROVIDER))
-        assertEquals(listOf("tts", "voice",
-            "tts_speaker_piper-lessac", "tts_speaker_supertonic",
-            "tts_speaker_piper-siwis", "tts_speaker_piper-tom", "tts_speaker_piper-upmc"),
+        assertEquals(listOf("tts", "voice", "tts_speaker_supertonic"),
             ProfileScope.keys(ProfileScope.Group.VOICE))
         assertTrue(ProfileScope.keys(ProfileScope.Group.LOOK).contains(VisualStyle.KEY_CATEGORY))
 

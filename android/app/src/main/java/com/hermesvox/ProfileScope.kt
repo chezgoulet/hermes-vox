@@ -18,7 +18,7 @@ package com.hermesvox
  *    saved record for no gain.
  *  * **voice** — the TTS engine ([tts]), the delivery register ([voice]) and each engine's
  *    chosen speaker id ([VoiceSpeakers] keys). The speaker id is per engine *inside* a
- *    profile, so Supertonic's id 7 and Piper's id 7 never mix.
+ *    profile.
  *  * **look** — the being: the visual category and its five scalars, the cycle-all switch,
  *    the resting shape and whether it cycles, and the three state shapes
  *    ([AvatarView.KEY_SHAPE_SPEAKING] and friends).
@@ -68,14 +68,7 @@ object ProfileScope {
         // ---- voice -------------------------------------------------------------------
         Scoped("tts", Kind.TEXT, Group.VOICE),
         Scoped("voice", Kind.TEXT, Group.VOICE),
-        Scoped(VoiceSpeakers.key(SherpaVoice.PIPER), Kind.WHOLE, Group.VOICE),
         Scoped(VoiceSpeakers.key(SherpaVoice.SUPERTONIC), Kind.WHOLE, Group.VOICE),
-        // The fr-FR voices (#477): their speaker selection is a profile's for the same
-        // reason as the en-US one — UPMC really has two, and a switch must not silently
-        // hand a profile another profile's speaker.
-        Scoped(VoiceSpeakers.key(SherpaVoice.PIPER_SIWIS), Kind.WHOLE, Group.VOICE),
-        Scoped(VoiceSpeakers.key(SherpaVoice.PIPER_TOM), Kind.WHOLE, Group.VOICE),
-        Scoped(VoiceSpeakers.key(SherpaVoice.PIPER_UPMC), Kind.WHOLE, Group.VOICE),
         // ---- look --------------------------------------------------------------------
         Scoped(VisualStyle.KEY_CATEGORY, Kind.TEXT, Group.LOOK),
         Scoped(VisualStyle.KEY_ENERGY, Kind.NUMBER, Group.LOOK),
@@ -157,9 +150,7 @@ object ProfileScope {
         val token = own["tts"]?.trim()?.lowercase().orEmpty()
         val engine = when {
             token == "system" -> "System voice"
-            else -> SherpaVoice.fromEngineToken(token)?.let {
-                if (it == SherpaVoice.PIPER) "Piper" else it.displayName
-            } ?: ""
+            else -> SherpaVoice.fromEngineToken(token)?.displayName ?: ""
         }
         // "system" is the *register's* token for the unmarked register; the Settings row calls
         // it "Natural" and so does this line, so the two cannot read as different settings.
