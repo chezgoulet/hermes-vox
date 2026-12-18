@@ -29,7 +29,7 @@ skill would be fetched as a support file on install and then drift.
 
 **One rule for answering.** Never tell a person a feature exists because this file mentions a
 setting; read the row's reference. The most useful answers this file makes possible are the ones
-that say what is absent (section 3) or merely a preview (the wake word).
+that say what is absent (section 3) or what has been removed (the wake word preview).
 
 ---
 
@@ -70,7 +70,7 @@ this file uses, and what each one is in this app:
 | **Presence** | The optional on-device layer that gives the agent a body and asides on this phone. Expression only | (docs/ARCHITECTURE.md `It is expression, never authority`) |
 | **Being** | What is drawn on screen: the particle figure and its motion, driven by the call's state | (docs/ARCHITECTURE.md `6,000 stateless particles`) |
 | **Alpha features** | The one master switch that lets unfinished subsystems run at all. Off on a fresh install | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `DEFAULT_MASTER = false`) |
-| **Set** | One named group inside Alpha (Presence, Continuous listening, Phone tools, …) that switches one unfinished subsystem on | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_presence"`) |
+| **Set** | One named group inside Alpha (Presence, Continuous listening, Turn-taking, Phone tools) that switches one unfinished subsystem on | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_presence"`) |
 | **Tailnet** | The owner's private Tailscale network — the only network the phone's MCP listener binds | (android/app/src/main/java/com/hermesvox/Tailnet.kt `object Tailnet`) |
 | **MCP**, the **phone tool** | Model Context Protocol: the wire the gateway's agent uses to call the one tool named `phone` on this device | (android/app/src/main/java/com/hermesvox/PhoneMcp.kt `event=phone-mcp start`) |
 | **Session** | A conversation thread the gateway keeps. Picking one continues that thread instead of starting a new one | (android/app/src/main/java/com/hermesvox/Sessions.kt `fun commandFor`) |
@@ -128,11 +128,11 @@ answer. State it plainly, in these words; none of them is a bug report.
   Obtainium and F-Droid, always with our own signature (docs/DECISIONS.md `Google Play is dropped`).
 - **No iOS, no desktop.** Android only; the reusable core that a port would have needed was
   removed (docs/DECISIONS.md `Desktop and iOS are out of scope`).
-- **No wake word that listens.** The wake word is a **preview**: an engine seam whose only
-  implementation never detects anything, plus an enrolment screen that records takes into an
-  encrypted store. Nothing is trained and nothing listens in the background
-  (docs/WAKE-WORD.md `Nothing is trained and nothing listens`) (android/app/src/main/java/com/hermesvox/wake/WakeWordEngine.kt `available = false`). If a
-  user says "it doesn't wake on Hey Hermes", the answer is "it cannot, by design yet".
+- **No wake word that listens.** The wake-word preview and its enrolment screen were **removed in
+  0.10.0**: there is no Wake word set, no Settings row, no enrolment and no detector
+  (docs/WAKE-WORD.md `The wake-word preview was **removed in 0.10.0** (R1.1).`) (android/app/src/main/java/com/hermesvox/AlphaGate.kt `PHONE_TOOLS(`). If a
+  user says "it doesn't wake on Hey Hermes", the answer is "it cannot; the preview was removed in
+  0.10.0 and no detector ships".
 - **No local mind.** The app never reasons, calls tools or stores long-term memory; Gemma
   only expresses (android/app/src/main/java/com/hermesvox/VoxExpress.kt `Gemma NEVER runs the agentic stream`).
 - **No consequential action the owner has not allowed.** The phone's MCP tool offers only the
@@ -326,14 +326,14 @@ the new model (android/app/src/main/java/com/hermesvox/MainActivity.kt `private 
 **Alpha gate** (it is about the build, not the agent); **Presence's own switches** (its on/off, its
 cadence, its asides, its narration voice, its reasoning effort — the layer belongs to the phone the
 agent is on); and **anything about the phone itself** — theme, screen layout, keep-screen-on, the
-microphone and hearing, the sound cues, the wake word. `docs/PRESENCE.md` states the same list.
+microphone and hearing, and the sound cues. `docs/PRESENCE.md` states the same list.
 
 **The home list, in order**: the ordinary sections first — Entity & Connection; **Hearing**,
 whose *Recognition* block holds the recogniser; **Voice models**, whose row opens the model store
 itself; **Voice & sounds**, the voice followed by the *Sound cues* block; **Appearance**, the
-*Screen* rows and then the *Being* block — then the alpha block, with the Alpha features switch
-immediately above it: Presence, Phone Tools, Wake word, Set Digital Assistant to Hermes Vox; then
-About & Diagnostics last. Each section has one restore row, and restoring asks first. A section's title is read from the home row that opened it
+*Screen* rows and then the *Being* block; **Set Digital Assistant to Hermes Vox** is an ordinary
+row before the gate — then the alpha block, with the Alpha features switch immediately above it:
+Presence, Phone Tools; then About & Diagnostics last. Each section has one restore row, and restoring asks first. A section's title is read from the home row that opened it
 (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `findViewById<TextView>(R.id.set_title).text = sectionTitle(target)`).
 
 ### Alpha features (one block near the end of Settings)
@@ -342,16 +342,15 @@ About & Diagnostics last. Each section has one restore row, and restoring asks f
 |---|---|---|---|---|
 | Alpha features | `alpha_features` | false | The master gate for everything unfinished. Off: every alpha row is dimmed and takes no tap, and nothing alpha runs. Turning it on slides out the panel of feature sets | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `KEY_MASTER = "alpha_features"`) |
 | Presence (set) | `alpha_set_presence` | false | Listed first in the panel. Lets Presence run (its own switch then applies). Its description states the cost: about 3 GB of memory while a call is live | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_presence"`) |
-| Continuous listening (set) | `alpha_set_continuous_listening` | false | Lets continuous capture and semantic endpointing run; both of their own switches default on. Requires Presence, because it is how the being hears: selected without Presence it is inert, and the picker refuses the tap with that line. Its description states about 300 MB more memory during a call | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_continuous_listening"`) |
+| Continuous listening (set) | `alpha_set_continuous_listening` | false | Lets continuous capture (default on) and semantic endpointing (opt-in, default off) run. Requires Presence, because it is how the being hears: selected without Presence it is inert, and the picker refuses the tap with that line. Its description states about 300 MB more memory during a call | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_continuous_listening"`) |
 | Turn-taking (set) | `alpha_set_turn_taking` | false | The being keeps up mid-conversation: a soft acknowledgement while you talk at length, a quick word to stop it told apart from a new question, and the thread picked up after you cut in. Its acknowledgements need continuous listening; the set itself adds no second gate dependency | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_turn_taking"`) |
 | Phone tools (set) | `alpha_set_phone_tools` | false | The mind acting on the phone: the MCP `phone` tool, its tailnet server and its grants. Independent of Presence — either can be taken without the other | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_phone_tools"`) |
-| Wake word (set) | `alpha_set_wake_word` | false | Saying the wake phrase wakes the app hands-free. Enrolment records the owner's takes into an encrypted store; nothing is trained yet and the detector is a preview. With the set off the row is dimmed and the capture path opens no microphone — off stops it listening, not just the row | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_wake_word"`) |
-| Digital assistant (set) | `alpha_set_digital_assistant` | false | Asks Android for the digital-assistant role, so the assistant gesture opens Vox. Android owns the role and the maker owns the button, so the row asks and points at Android's settings; it grants nothing by itself | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_digital_assistant"`) |
 
 Turning the master off keeps the selections, so turning it back on restores the same sets. The
 master switch is the row immediately above the alpha block, the block holds every gated section
-(Presence, Phone Tools, Wake word, Set Digital Assistant to Hermes Vox) contiguously before
-About, and in Hearing the tone, continuous-capture and semantic-endpointing rows are dimmed too.
+(Presence, Phone Tools) contiguously before About, and in Hearing the tone, continuous-capture and
+semantic-endpointing rows are dimmed too. The wake word preview and its set were removed in 0.10.0;
+Set Digital Assistant to Hermes Vox is an ordinary Settings row, reachable with the master off.
 The block's rows, their sections and their sets are one table
 (android/app/src/main/java/com/hermesvox/AlphaBlock.kt `val ROWS`), so the list, the dimming and
 the section's own refusal cannot disagree.
@@ -385,7 +384,7 @@ the section's own refusal cannot disagree.
 | Streaming partial transcripts | `partial_stt` | true | Runs partial decoding to end a turn early on a finished-sounding pause | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `set_partial_stt`) |
 | Voice-call echo routing | `tts_voice_usage` | **false** | On: playback uses the voice-communication usage so the platform AEC gets an echo reference; off (the field-A/B default) plays on the media stream and measured louder | (android/app/src/main/java/com/hermesvox/SherpaTts.kt `kill-switch`) |
 | Continuous capture (alpha) | `continuous_capture` | true, behind Alpha | Keeps the mic open and reads the recogniser every 100 ms; runs only with the continuous-listening set selected | (android/app/src/main/java/com/hermesvox/VoiceController.kt `listeningAlpha && micBool(ContinuousCapture.KEY`) |
-| Judge when you finish (alpha) | `semantic_endpoint` | true, behind Alpha | Ends the turn on a judgement of the partial instead of a fixed silence; needs continuous capture | (android/app/src/main/java/com/hermesvox/VoiceController.kt `listeningAlpha && micBool(SemanticEndpoint.KEY`) |
+| Judge when you finish (alpha) | `semantic_endpoint` | false, behind Alpha | Ends the turn on a judgement of the partial instead of a fixed silence; opt-in and needs continuous capture | (android/app/src/main/java/com/hermesvox/VoiceController.kt `listeningAlpha && micBool(SemanticEndpoint.KEY`) |
 | The soul hears your tone | `er_soul_hears` | true | Gemma's audio encoder reads the caller's tone; audio never leaves the phone. A hearing setting, not a Presence-behaviour one | (android/app/src/main/java/com/hermesvox/SoulAudio.kt `"er_soul_hears"`) |
 | Mic sensitivity (VAD) | `vad_threshold` | 0.50 | How sure Silero must be before a sound counts as speech | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `bindFloatSeekBar(R.id.set_seek_vad, R.id.set_mic_vad_val, "vad_threshold",`) |
 | Pause to end your turn | `vad_silence_ms` | 800 ms | Silence that closes an utterance | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `bindIntSeekBar(R.id.set_seek_silence, R.id.set_mic_silence_val, "vad_silence_ms",`) |
@@ -438,15 +437,6 @@ voice replies at all) stays device-wide: it is about how you use the phone, not 
 | Echo guard | `er_echo_skip_ms` | 700 ms | Silences barge capture for this long after Presence speaks, so the phone does not hear itself | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `val curEcho = prefs.getFloat("er_echo_skip_ms", 700f).toInt()`) |
 | Copy diagnostic summary | — | — | Puts the `vox-diag` block on the clipboard for a `presence-report`: build, preset, device, mind side, e2, session counters, on-device model. No transcript, key, URL or hostname. A metric the build cannot measure is omitted, never printed as zero; docs/PRESENCE-REPORTS.md lists what is excluded. This row is the one door to those bytes (`DiagnosticClipboard` copies one block from one collector) | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `row_presence_diag`) |
 | Resync VOX.md | (file, not pref) | not mirrored | Pulls the agent-authored voice-export and mirrors it read-only | (android/app/src/main/java/com/hermesvox/VoxSync.kt `event=vox-resync profile=`) |
-
-### Wake word (preview)
-
-| UI | Key | Default | What it changes | Reference |
-|---|---|---|---|---|
-| Wake word | (no pref) | "0 of 8 takes · not listening" | Records enrolment takes into an encrypted store; nothing is trained and nothing listens | (android/app/src/main/res/layout/activity_settings.xml `Wake word (preview`)`) |
-
-The row's subtitle is computed from the take count and the words "not listening"
-(android/app/src/main/java/com/hermesvox/SettingsActivity.kt `not listening`).
 
 ### Phone tools (the sheet behind the set)
 
@@ -504,9 +494,11 @@ layout and keep-screen-on stay device-wide: they are about the phone the agent i
 
 ### The phone's assistant
 
-The Settings home has one more row, in the alpha block: **Set Digital Assistant to Hermes Vox**
-(android/app/src/main/res/layout/activity_settings.xml `row_grp_assistant`). It is the only
-place the app ever asks for the role, and it asks nothing at first launch.
+The Settings home has one ordinary row before the alpha block: **Set Digital Assistant to Hermes
+Vox** (android/app/src/main/res/layout/activity_settings.xml `row_grp_assistant`). It is not an
+Alpha set: the row and its section are reachable with the Alpha master off. It is the only place
+the app ever asks for the role, it asks Android (never granting the role itself), and it asks
+nothing at first launch.
 
 | UI | Key | Default | What it changes | Reference |
 |---|---|---|---|---|

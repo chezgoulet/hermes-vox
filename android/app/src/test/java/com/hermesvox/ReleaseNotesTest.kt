@@ -78,4 +78,14 @@ class ReleaseNotesTest {
         assertEquals("0.9.0", note!!.versionName)
         assertTrue(note.alerts.any { it.id == "https-only" && it.action == AlertAction.ENTITY })
     }
+
+    @Test
+    fun `the 0_10_0 candidate entry is present and carries the required sentence`() {
+        val note = ReleaseNotes.forVersion(152)
+        assertNotNull("versionCode 152 must have a note", note)
+        assertEquals("0.10.0", note!!.versionName)
+        assertTrue(note.bullets.any {
+            it == "Nothing on the alpha panel is a switch that does nothing, and it answers me when it acknowledges."
+        })
+    }
 }

@@ -1190,8 +1190,8 @@ class VoiceController(private val context: Context, private val session: HermesS
                             if (Backchannel.tryFire(moment, ackRate, ackLedger)) {
                                 val clip = ErClips.clipFor("warm", ackRotate++)
                                 val played = ErClips.play(context, clip)
-                                VoxLog.d("event=backchannel fired=$played clip=$clip rate=${ackRate.key} " +
-                                    "talkMs=${at - speechStartAt} pauseMs=$silentMs recent=${ackLedger.recent(at)}")
+                                VoxLog.d(Backchannel.fireLog(played, clip, ackRate.key,
+                                    at - speechStartAt, silentMs.toLong(), ackLedger.recent(at)))
                             }
                         }
                         // B2 (revised): the old maxMs break chopped a long continuous

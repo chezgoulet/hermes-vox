@@ -47,6 +47,20 @@ internal object ReleaseNotes {
 
     val ENTRIES: List<ReleaseNote> = listOf(
         ReleaseNote(
+            versionCode = 152,
+            versionName = "0.10.0",
+            title = "The honest panel release",
+            bullets = listOf(
+                "Nothing on the alpha panel is a switch that does nothing, and it answers me when it acknowledges.",
+                "The wake word preview and its enrolment screen are gone: there was no detector behind them. A future wake word will return with one.",
+                "Set Digital Assistant to Hermes Vox is no longer an alpha experiment. It sits in Settings and works with Alpha features off; Android grants the role, never Vox itself.",
+                "Judge when you finish (semantic endpointing) now defaults off and stays available as an opt-in switch in Hearing.",
+                "Acknowledgement sounds use only clips that are installed; a missing clip is logged as reason=clip-missing with its name instead of failing silently.",
+                "The on-device voice is Supertonic, with the system voice as the fallback; the Piper voices were removed.",
+            ),
+        ),
+
+        ReleaseNote(
             versionCode = 142,
             versionName = "0.8.1",
             title = "The headset release",

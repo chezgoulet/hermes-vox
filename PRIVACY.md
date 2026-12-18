@@ -86,7 +86,7 @@ installed, and the phone's system TTS engine speaks when it is not.
 | The debug log | `filesDir/logs/hermes-vox.log`, capped at 5 MB with one rotated copy | the most recent 5 MB in each of two files, unless you turn on the verbose log, which never prunes |
 | The crash log | `filesDir/vox_crash.log` | the last 9,000 characters |
 | The phone tool audit ("Recent actions") | the `hv` preferences | the last 50 calls, including refusals |
-| Wake-word enrolment takes, if you record any | `noBackupFilesDir/wake/enrol/`, encrypted with an AES-GCM key held in the Android Keystore, plus a consent record | until you use "Delete all my recordings", clear the app's data, or uninstall |
+| Wake-word enrolment takes from the 0.9.x preview, if any were recorded | `noBackupFilesDir/wake/enrol/`, encrypted with an AES-GCM key held in the Android Keystore, plus a consent record | until you clear the app's data or uninstall; the preview was removed in 0.10.0 and this version records none |
 | A file being offered to the agent | `filesDir/file-offer/` | deleted after the single transfer, or when the five-minute offer expires |
 
 **The logs.** The app writes diagnostics to the local log and to logcat: event
@@ -97,12 +97,11 @@ heard and the reply text are written to the local log. The phone tool audit is
 separate and summarised: a note's text is stored as a character count, and a
 notification, contact or app listing stores a count rather than the contents.
 
-**The wake word.** Enrolment records short takes of your voice only after you agree
-to the consent text on the screen. The recordings are encrypted, kept outside
-Android backup, and are never uploaded. Nothing in this build listens for the wake
-word: the only detector implementation is inert, and the enrolment screen says
-"not listening". Deleting the recordings removes them and destroys their key, so any
-copy left behind cannot be read.
+**The wake word.** The wake-word preview and its enrolment screen were removed in 0.10.0; this
+version records no wake-word takes and nothing listens for a phrase. Earlier preview releases
+recorded short takes of your voice only after you agreed to the consent text on the screen. Those
+recordings were encrypted, kept outside Android backup, and never uploaded; this version has no
+code that reads or records them. Clearing the app's data or uninstalling removes them.
 
 **Android backup is off.** The manifest sets `allowBackup="false"`, so the app's
 private storage is not copied to Android's cloud backup. The manifest declares no

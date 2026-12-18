@@ -208,12 +208,6 @@
             android:name=".PhoneApprovalReceiver"
             android:exported="false" />
 
-        <!-- #45: wake-word enrolment (preview) — records takes only; no service. -->
-        <activity
-            android:name=".WakeEnrolActivity"
-            android:exported="false"
-            android:screenOrientation="portrait" />
-
         <!-- #429 media: the notification-listener access `now_playing` uses to name the active
              session. This is a SPECIAL access: the service declaration is what makes the app
              appear in Settings → Notification access, and only the owner can enable it there.
