@@ -1,400 +1,318 @@
 # Hermes Vox — Roadmap
 
-> Historical record. This describes the state and reasoning at the time it was written; it is not
-> maintained and may describe behaviour that has since changed.
+**Rebuilt 2026-11-19** after the owner's rulings on the three-lens review (D49–D54). It replaces the
+M0–M5 series of 2026-11-13. The old series is not deleted from history: it is in git, and the diff is
+in the pull request that landed this file.
 
-Hermes Vox is an open-source **voice client for the Hermes agent**: a GPU-drawn being
-you talk to on your phone, with on-device speech processing and a hands-free,
-barge-in conversation line. It is a work in progress: installable and useful today,
-with the items below still open.
+Two things the owner asked for, and this document obeys them:
 
-**Status keys:** `[x]` shipped · `[ ]` in progress / planned · `[?]` open question · `[-]` deferred.
+- **Promotions happen as part of the series, not after it.** Every release names the set it promotes
+  or the row it removes, and the alpha panel shrinks as the series goes.
+- **Polish rides along.** A rough edge found in use ships in the next cut. Polish is not a theme, does
+  not need a version, and is never deferred to keep a milestone tidy.
 
-## Milestones
+And one thing the review established, which changes the shape: **a gate is not a release.** A gate has
+an exit a script prints. A release has a sentence a user could say. The old series had two gates
+wearing version numbers. They are separated here.
 
-**The map lives in [`docs/MILESTONES.md`](docs/MILESTONES.md) and decision D28 (2026-11-03).**
-In short: `0.9.x` is beta, `0.9.1` stays open until the owner signs it, `0.9.2`/`0.9.3` are the
-next beta milestones, and `1.0` is GA when the owner says so. 0.9.1 ships the **Presence layer**
-behind the Alpha gate; 0.9.2 makes it the **product**. Sections below are kept as the working
-record for each release's content and are subordinate to that map.
-
-## Direction (set 2026-10-19; release shape amended 2026-10-21)
-
-- **Android only.** Desktop and iOS are out of scope; the Go core that a desktop
-  client would have reused was removed in #126.
-- **No Google Play.** Distribution is GitHub Releases, Obtainium and F-Droid.
-  F-Droid is the store, and we always ship our own signature — so reproducible
-  builds are a release requirement, not polish.
-- **Three releases, then a declaration (D21).** `0.9.1` makes the mechanics excellent, judged with
-  Presence off as readily as with it; `0.9.2` makes Presence the product — one mode, with the
-  two-mode distinction retired; `1.0` is the horizon, carrying nothing of its own, and it is cut
-  when the features are complete and stable in the community's hands, not when a calendar says so
-  (D22).
-- **Presence is the product, not a mode (D16).** Realtime is what the app does; Presence is the
-  layer that makes it a being. It is on by default, it is named Presence, and by the end of `0.9.2`
-  no selector asks a user to choose between two names for the same call.
-- **What Presence is, where it came from, and what it is for:** [`docs/PRESENCE.md`](docs/PRESENCE.md).
-- **The unnumbered work is community-led.** Continuity, the household, entity calls, remote control
-  of the interface, the wake word and the watch items are recorded, not scheduled. What moves out of
-  that list moves because the community asked for it (#268) — and new proposals join it by the same
-  door.
-- The full records are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+`docs/PLAN-MVP.md` holds the reasoning behind the MVP and the two app-owned latency rows. This document
+holds the order. Where the two disagree, this document wins and `PLAN-MVP.md` is amended in the same
+pull request.
 
 ---
 
-## Shipped (`[x]`)
+## What MVP is, and the gap to it
 
-**0.3 → 0.5.6.x — the MVP + hardening line.**
+**MVP is a call you would keep having, on the default path, with the alpha gate off.**
+(`docs/PLAN-MVP.md:45-46`.)
 
-- **M1 — Core completeness.** A working end-to-end voice loop: STT/VAD/TTS on-device,
-  streaming to the Hermes gateway, barge-in, and the particle-being rendered on OLED black.
-- **M2 — Modern sci-fi UI overhaul.** A designed interface on true OLED black, the
-  particle-being as the central "presence."
-- **M3 — SSE + streaming.** The entity's stream consumed as a live SSE push, and the reply
-  rendered in real time.
-- **M4 — Voice pipeline (sherpa-onnx).** The sherpa-onnx runtime bundled (pinned k2-fsa AAR);
-  Silero VAD, Whisper STT, Piper TTS.
-- **M5 — In-app model downloader.** Blessed models download inside the app; only the Gemma
-  expression model needs a separate license acknowledgement.
-- **M6 — Realtime + Enhanced Realtime (alpha).** Two hands-free modes; ER adds the on-device
-  Gemma expression layer.
-- **0.5.x hardening.** Crash-guard, wall-clock streaming deadline, barge-in leak fixes,
-  `/compress` chain unify, Kotlin 2.2.21, seven new visual archetypes, settings-UX pass.
-- **0.6.x — the being.** Identity/glyph work, the archetype vocabulary, interface aliveness.
-- **0.7.x — the aura arc.** `0.7.2` shipped the halo bake — the emitter's near-black rim baked
-  to true transparent at ~0.66 radius; the hardware-layer theory was falsified in field and the
-  layer removed. Field-verified on both Natural and Adaptive colour profiles.
-- **0.8.0 — the accelerator release** (released 2026-09-30, `docs/RELEASE-0.8.0.md`). Gemma on
-  the GPU; Enhanced Realtime complete (the warm soul, the beat, `<<SKIP>>`); Supertonic TTS by
-  bake-off; the soul hears the caller's tone; whole-utterance STT with a transcript validator,
-  the "heard" line and optional Parakeet; the mic stays open after a reply; background,
-  resumable model downloads; int8 Whisper; the being rebuilt on OpenGL ES 3 with 27 shapes;
-  keep-screen-on during calls; an icon rendered from the being's own shaders. The series log
-  is below.
+Four promises make that sentence true. Measured against the code at `ecd7ffc3`:
 
-- **0.8.1 — the headset release** (released 2026-10-19, `docs/RELEASE-0.8.1.md`). An attached
-  Bluetooth, wired or USB headset becomes the call's route (#149); the README, roadmap, device
-  guide and policies that had only reached `testing` land on `main`; and the nightlies are
-  tagged at the commit they were built from and carry a version code that installs over the
-  release.
+| Promise | State on the default path | What closes it |
+|---|---|---|
+| One reply that starts within the bar and ends promptly | **partly met** | `app-first-sound` and `app-gap` judged per cut (G0.2), then R2 |
+| An interruption that keeps the work | **architecturally unmet** — a barge posts `/stop`, and a stopped run cannot be steered | R3 |
+| Durability: an hour of use does not degrade | **unmeasured** — no soak artefact exists | F5 (`scripts/soak.sh`), first real run |
+| A voice that is pleasant to be interrupted by | **behind the alpha switch** | P (Presence programme), R2 |
+
+**The gap is not a version number.** It closes when those four are true with the gate off, and each
+release says which promise it moved. Anything that does not move one of the four is polish, an
+instrument, or future work — and is labelled as such.
 
 ---
 
-## `0.8` — the accelerator series (released as 0.8.0; field verification open)
+## The rules every release obeys
 
-Shipped as **one 0.8.0** on 2026-09-30. Every increment landed on `testing` as a nightly first.
-The one fix release cut inside the series was **0.7.3** (vc115), the first-run block from #130
-(`docs/RELEASE-0.7.3.md`). The `[ ]` items below are the field work still open after the release.
+From `docs/GOVERNANCE.md`, not negotiable per release:
 
-**The hallmark: acceleration, provable and perceptible.**
+- **No date.** A release ships when its gates are green. The series is an order, not a calendar.
+- **One theme, one sentence, one device pass.** A release is one sentence a user could say, and at most
+  one sitting on the phone. A second theme is the next release.
+- **Every release says what it promotes.** A promotion is a line in the release, with the bar that
+  justified it quoted. A set that fails its bar stays gated and gets a card — that is a result, not a
+  failure.
+- **Nothing graduates on an instrument that does not exist.** If the bar is not in the tree and
+  runnable, the promotion is not scheduled.
+- **A promotion changes no default** unless the release flips that default in the same change, or the
+  promotion is a major (D45) with a design note and a call.
+- **One human run** of the candidate before the tag, by someone other than the cutter wherever a
+  volunteer exists, recorded in the release document.
+- **Twelve regression paths**, the closed tracker read by `scripts/check-cut.py`, and the evidence
+  rule: no claim in a note that was not measured on that build, and no number without the file, the
+  rule and the script behind it.
+- **No release waits on a person** (D47). What cannot be verified before the cut ships marked
+  *pending*, with a card queued and the release note saying so.
 
-- `[x]` **Gemma on the GPU** (was labelled `0.7.3`; that number became the first-run fix).
-  `Backend.CPU()` was an untouched default; the manifest had
-  zero `<uses-native-library>` grants. GPU-first with CPU fallback, plus the `VoxThreads` policy.
-- `[x]` **M1 — ER instrumentation.** The counters, `gemma-render` percentiles, `should_emit`.
-  Before this, "no perceptible difference" was only an impression.
-- `[x]` **M2 — the presence ladder un-collapsed.** `SILENCE_FIRST_MS == LAG_AFTER_MS == 4000`
-  made the middle rung unreachable. One nonverbal cue at 900 ms; the dead sentence inventory
-  and the literal-`false` `warm` parameter deleted.
-- `[x]` **M2.1 / M2.2 — the double-load fixes.** `dialGateway()` was constructing a throwaway
-  full pipeline; `EngineConfig.cacheDir` took cold load 24.3 s → 1.29 s; one-render-in-flight.
-- `[x]` **M3a — the express knobs.** `maxNumTokens=8192`, `maxOutputToken=256`, speculative
-  decoding on the `ExperimentalFlags` singleton (correctly, for the pinned 0.16.1), character
-  guard 600 → 1000, mode-aware init gate.
-- `[x]` **M3 — the lists stop routing.** `ErIntent` is a safety classifier and nothing else.
-  The pattern lists are gone from the decision path entirely.
-- `[x]` **M3 — the soul decides.** One render per turn carries the caller's line; its *output*
-  is the decision — a line to speak, or `<<ESCALATE>>`. The mind runs in parallel on every turn.
-- `[x]` **M3c — the prompt remade for a decider,** not a renderer. The prelude was describing
-  a renderer while the router was asking for a decision; the persona was fighting the directive.
-- `[x]` **M3c — the soul opens the call.** In ER the entity greets you first, in its own voice,
-  rendered against its own VOX.md — so turn one is the soul's by construction.
-- `[x]` **M3c — the router's numbers.** `soul(answer=N escalate=N nothing=N)` in the per-call
-  line, so the router's invisible failure mode is visible.
-- `[x]` **The beat, built (vc133).** The soul keeps ONE warm LiteRT-LM conversation (persona
-  prefilled once, rotated by `SoulBudget`), so a render only prefills its directive. On the
-  mind's turns the same render returns a generated two-to-six-word opener (`Outcome.Beat`), the
-  soul decides *before* the mind's submit (`SoulGate`, bounded + adaptive), and the mind is told
-  what the voice did — including that it already answered, when it may reply `<<SKIP>>`
-  (`MindSkip`) and stay silent. The beat→reply audio handoff is explicit. See
-  `docs/DESIGN-enhanced-realtime-voice.md` §DECISION (the warm soul).
-- `[x]` **The voice + the soul's ears (vc134).** Supertonic by measured bake-off
-  (`docs/VOICE-BAKEOFF.md`); Gemma 4 E2B audio input so the soul hears the caller's tone
-  (`VoiceMood` → delivery + the vibe Hermes is told).
-- `[ ]` **Field session on the beat** — the `express-probe … warm=` line and
-  `soul(beat= … mind-skip=)` are the numbers that prove it on a real device.
-- `[ ]` **Community PRs #128 / #129** — merged, gated, field-tested alongside our own changes.
-- `[ ]` **Field session on the router** — the open question the numbers exist to answer.
-- `[ ]` **G2 — render latency** — warm render ~2.2 s against a ≲500 ms target. Reframed rather
-  than abandoned: the soul must beat the *mind*, and on the turns that matter it already does by
-  an order of magnitude. The structural fix is the beat (below), not a faster render.
-
-**Close-out for the series:** the ER state doc and the field checklist are in
-`.hermes/reviews/vox-er-*.md`; the plan and its statuses live in `docs/PLAN-0.8-accelerator.md`.
+**Effort classes** (relative size, never duration): **XS** one edit, no design · **S** contained change
+with a test · **M** a component or behaviour change with a design note · **L** architectural,
+cross-file, a decision and a device pass · **XL** a codebase sweep that ratchets down rather than
+finishing in one go.
 
 ---
 
-## The ER direction — the beat (decision, 2026-09-10)
+## The polish lane
 
-**The finding that set the direction.** ER was functional but inaudible on a healthy gateway:
-the mind's first token lands in ~1.8 s, the soul's render takes ~2.5 s, and the delivery guard
-correctly drops the soul line once the reply has begun flowing. So on a *good* connection ER
-looked inert — for a brand-new reason.
+Polish is **continuous and belongs to no milestone** (D31). A wording, a colour, a timing, a rough edge
+found in use is fixed when it is found and ships in the next cut, listed under *Also in this release* in
+the note. The lane is exempt from the one-theme rule for the same reason the extraction lane is: a rule
+that forced polish into a release would either delay the release or inflate the theme.
 
-**What the field does about it** (primary sources, in `.hermes/reviews/vox-er-turn-taking-field-research-2026-09-10.md`):
-
-- **Sesame** — one model over interleaved text and audio, and in their own words CSM "can only
-  model the text and speech content in a conversation—not the structure of the conversation
-  itself… turn taking, pauses, pacing." The best voice in the business explicitly excludes
-  turn-taking from what its model does.
-- **OpenAI** — turn detection is a *classifier*: "scores the input audio based on the probability
-  that the user is done speaking", plus an `eagerness` preset. Not a silence threshold.
-- **ElevenLabs** — the most deployed conversational stack is **cascaded**, not end-to-end, with a
-  dedicated turn-taking model and inline expressive tags (`[laughs]`, `[sighs]`).
-- **Full-Duplex-Bench** — measures *stop latency* and *response latency*; re-entry delay should
-  depend on intent; **a single static policy is the wrong shape.**
-
-**Nobody settles who owns a turn by routing it to one of two generators. The floor is taken in
-beats.**
-
-`[x]` **The beat (A′)** — built in 0.8.0 (vc133) as a *generated* beat from the warm soul. The soul takes the *opening beat of every turn*, instantly; the mind
-preempts exactly as it does now; escalation decides only whether the soul *continues*. This kills
-the race without discarding anyone's work, and it makes ER audible on every turn rather than only
-the turns the router hands over.
-
-`[ ]` **Pre-rendered personality stems.** The beat must be instant, so it cannot be a live render.
-The VOX.md pipeline emits the entity's own **stem vocabulary** — its actual backchannel register,
-authored by the soul, not a generic clip library — synthesised once at init, in the same voice as
-everything else. This is a change to the VOX.md pipeline's contract, and it is the piece that makes
-the beat free.
+Two constraints keep it honest: polish changes no claim and promotes nothing, and it still needs its
+catcher if it fixes a defect. A defect is never "polish".
 
 ---
 
-## The remaining ER findings (`[ ]`)
+## How a set leaves the gate
 
-Ranked by what will actually bite. Detail in `.hermes/reviews/vox-er-remaining-plans-2026-09-10.md`.
+A set is **stabilised** by being measured with the instruments and judged against its own bar, and
+**promoted** by a device pass: it is removed from `AlphaGate.FeatureSet`, its settings stop being
+dimmed, the app skill and the docs lose their "behind the gate" language, and the pass is recorded in
+the release document.
 
-- `[x]` **F3a — the vanish bug.** Mic light on while interrupted words disappear. Fixed in 0.8.0
-  (`BargeCarry`, #12): the interrupting words are kept from their onset and become the next
-  turn. Field witness: `event=barge-carry`.
-- `[ ]` **F3b — real-world turn-taking.** The in-cabin endpointer A/B (open since 0.6.8) and the
-  **adaptive barge floor** — near-misses cluster at 0.10–0.13 on a 0.10 floor in a noisy room;
-  sample ambient at call start rather than using an absolute threshold.
-- `[ ]` **F5 — memory and thermal.** Release the express engine on call teardown (the init gate
-  makes this safe), then a thirty-minute soak watching RSS.
-- `[ ]` **F6a — narration into the presence loop.** The directive already takes the tool context;
-  route the tool event through the loop so the line is topical and density-governed.
-- `[ ]` **F4 — GPU contention.** Per-frame timing idle versus during a render. The maintainer's
-  inclination, to be confirmed by measurement: sacrifice frame rate, not the soul.
-- `[ ]` **F8 — a verdict mechanism.** A fixed ten-utterance script run per candidate build, so
-  "this build is better" stops being an impression. Adopt the benchmark's scenario taxonomy:
-  user interruption, backchannel, side conversation, ambient speech.
-- `[ ]` **Truncation after a barge** — check whether session history keeps the whole reply or only
-  what was heard. The reference implementation truncates, so the model doesn't believe it said
-  things the caller never heard.
-- `[ ]` **Semantic endpointing** — probability plus timeout, with an `eagerness` preset instead of
-  hand-tuned constants. **Blocked** until the listening half is streaming (see 0.9).
+**The panel census, stated once.** Six sets today. **Four after R1** (Wake word removed, Digital
+assistant promoted). **Three after R3** (Turn-taking). **Two after R4** (Phone tools). The two that
+remain — **Presence** and **Continuous listening** — are decided by the two programmes below, not by a
+release number, and the panel empties when they are decided rather than at a fixed version.
+`docs/MILESTONES.md` is amended in the same pull request; its "three after 0.9.3 … none after 0.9.6"
+contradicted this document before this rebuild.
 
 ---
 
-## `0.9.1` — mechanics
+## G0 — the instruments, finished (a gate; no version, no release note)
 
-**The complete, status-bearing list is [`docs/0.9.1-SCOPE.md`](docs/0.9.1-SCOPE.md); this section is
-the narrative.** Since D28/D29 this release carries more than mechanics: it ships the Presence layer
-and its behaviours behind one Alpha gate, the approvals route flip, profiles from the host, share
-with agent, and the F-Droid rail. It stays open until the owner signs it.
+**No user-visible change. Nothing below it ships if the instruments fail.** The exit is four commands,
+and **none of them depends on the owner**.
 
-Items added on 2026-11-03 and **not yet built**, each with its own issue:
+| # | Unit | Claim it earns | Exact evidence | Instrument | Effort | Depends on | Not included |
+|---|---|---|---|---|---|---|---|
+| G0.1 | `event=turn` gains `route`, `segs`, `lastSound` | The log can say which route a turn took and how many speech segments it played | One gate-off log line reading `… route=runs segs=<n> lastSound=<ms>`, field order pinned | `LatencyStatsTest` + `grep 'event=turn'` | S | — | `gapP95` as a raw field (derived in G0.2) |
+| G0.2 | `app-gap` row: p95 of the gap between consecutive speech segments | The app's stutter between phrases is a judged row, not an impression | `baseline-diff.py` prints an `appGap` row at n≥20 with a verdict, and its test fails on a synthetic regression in it | `baseline-report.py`, `baseline-diff.py`, `test_baseline_diff.py` | S | G0.1 | A new tolerance value (the table default holds until a corpus exists) |
+| G0.3 | Success sampler (`#596`): every fifth call and first-after-install, ten kept, stamped `build=` and `gate=` | The project keeps good runs, not only failures | A unit test rotates ten and evicts the eleventh; one real sample on the device carries its build and gate | new `SampleStoreTest` + one device call | S | — | Ten real calls from three installs (a card); **any upload — see D54** |
+| G0.4 | The docs count is enforced, not printed | "≤60 current files" is a gate, not a habit | `check-docs-tree.py` exits 1 above 60 and `gate.sh` runs it | `check-docs-tree.py` in `gate.sh` | XS | — | Further archiving |
+| G0.5 | A literal counter for the three families, in the gate | The localisation number is counted, not remembered | The script prints Kotlin sentence literals, layout `android:text` literals and `<string>` count, with its rule named | new `scripts/count-literals.py` | S | — | Fixing any literal; the "840" |
 
-- `[ ]` **The Alpha gate (#402)** — a master toggle at the top of Settings, off by default; enabling it
-  slides out the feature sets we have marked alpha, Presence first; with it off, everything alpha is
-  dimmed and unreachable.
-- `[ ]` **The first-run hardware check (#403)** — 8 GB and a free-memory floor, then a real load
-  attempt that can demote; advises, never enables.
-- `[ ]` **The route flip (#404)** — \`/v1/runs\` as the default, with the device pass. **The cut waits.**
-- `[ ]` **Budgets re-measured with continuous capture on (#405)** — the cut holds to those numbers.
-- `[ ]` **The no-new-numbers rule is dropped (#406)** — the false-action-claim guard stays.
-- `[~]` **Presence behaviours** — asides and backchannels (#245), resume (#243), overlap
-  classification (#242), the tuning bar (#217), the Presence transcript (#223), the invention
-  measurement (#256), and a fresh pass on the directive and rails (#257). Moved from 0.9.2 to 0.9.1.
-- `[ ]` **The store rail (#165)** — now in scope, and **the release waits until the app is listed in
-  F-Droid** (D29). External review, so no date.
-
-
-**The claim:** the loop closes. A stranger gives a real command by voice, sees what the agent is
-doing, gets a clean result, and discovers the next thing without being taught. The app is also fast,
-correct and navigable with Presence **off** — a property this release must have, not its purpose.
-
-**The gate (#279):** one person who has never used the app completes the calendar run by voice, with
-no tutorial — read the day, decline a meeting, draft the email, edit a part by voice, send it, clear
-the time, then check trail conditions. A demo can be scripted; this cannot.
-
-Plan: [`docs/PLAN-0.9.1.md`](docs/PLAN-0.9.1.md). Milestone label: `milestone/0.9.1`.
-
-**Already in hand, not to be rebuilt.** The streaming arm is in the app (#207, closed 2026-10-20):
-`StreamingStt.kt` and `OnlineNemotronStt`, a catalogue entry at the 160 ms chunk, and a Settings
-chooser that falls back to the Apache-2.0 Zipformer while the streaming model is absent,
-downloading, or will not load. The A/B that chose it — Nemotron 0.6B at 11.9 % WER on accented
-speech against 38.8 %, at 3.1× the CPU and memory — is `docs/STT-AB.md`, D5. The live gateway suite
-(#167) runs in CI and fails the build if any of its six cases skip.
-
-**The work, in dependency order:**
-
-Status is stated, not implied: `[ ]` not built · `[~]` built and merged on `testing`, awaiting
-field verification on a device · `[x]` verified on a device and closed. A merged pull request is
-not a tick; the owner's session is.
-- `[~]` **States and surfaces (#280, #281).** Audit what each state is — listening, thinking, a tool
-  running, waiting, failed, done — and decide whether the being or explicit UI carries it. Then show
-  what is running and on what, and what failed and why. No log viewer; one line of plain language and
-  a state. **Built** — the state audit is committed as `docs/STATE-AUDIT.md` and the operations line ships (#281).
-- `[~]` **Approvals on the phone (#282).** When Hermes stops for a sign-off, surface what is being
-  approved, why, and what yes and no do — answerable by voice or touch, timing out to *no*. The
-  loop is not closed if the barricade is invisible. **Built** — `approval.request` is surfaced, answered by voice or touch, timing out to *no*.
-- `[~]` **Discovery (#284, #285).** Three mechanisms as one system — the being suggests in context,
-  the interface reveals what is relevant, a searchable surface teaches by use — plus the app skill
-  bundled and enabled, so the agent itself can answer "where is that setting". **Built** — `Discovery.kt` with the stuck hint and catalog suggestions, and the app skill is offered at first run.
-- `[ ]` **Co-residency (#179) — the gate.** One live call with VAD + the streaming arm + TTS +
-  presence resident: RTF, peak RSS, worst `MemAvailable`, presence first token, stutter, thermal.
-  Then the default arm is decided and written into `DECISIONS.md` with the numbers.
-- `[~]` **The listening half, continuous (#228, #235, #229).** The mic stays open for the call, the
-  partial worker stops re-decoding from scratch, and endpointing becomes a probability with a
-  timeout and an `eagerness` preset rather than a silence constant. This is the substrate 0.9.2's
-  behaviours need; building it is 0.9.1's work because a call is better with it either way. **Built, default off** — `ContinuousCapture`, `SemanticEndpoint` and the partial worker are wired behind prefs.
-- `[~]` **The reply lifecycle under interruption (#240, #202).** One end event per request, audio
-  already in flight attributable to its reply, and the truncation channel either producing a named
-  cause or closed with the evidence that narrowed it. **Half built** — #240 shipped (one end event per reply id); #202 is fixed but unconfirmed until a human ear says so.
-- `[~]` **Profiles (#174).** A registry of saved connections and a switcher — endpoint, key, agent
-  name, session scope. Client-side only: `GET /v1/models` returns one entity name, so discovery is a
-  gateway contract. Switching ends the live call; one line at a time is an invariant. **Built** — `Profiles.kt`, `ProfileDialogs.kt` and the header switcher; #174 stays open until the switch is verified on a device, including that switching ends a live call.
-- `[~]` **The commands surface (#226, #227, #252).** A themed sub-UI instead of the stock list, a
-  six-verb animation grammar instead of per-command art, and the open question in #252 settled: does
-  the app keep full command parity in-app, or lean into the phone-call identity and make hanging up
-  and calling back the normal way to start a new session? **Built** — the commands screen (#226) and the six-verb motion grammar (#227); the #252 design question is still open.
-- `[~]` **The settings and the look (#224, #225, #275).** Split Visuals by what the user is changing —
-  Being, Hearing, Voice, Presence — and give the look real controls with a preview that runs in the
-  screen where the change is made. Light mode gets its own set of being animations; a black box on a
-  white screen is not a theme. The Presence section carries today's controls until #222 trims it. **Built** — four sections, look controls with an in-screen preview, and an authored light ground with measured contrast floors.
-- `[ ]` **The regression that stops the product (#191).** Presence hangs on initialising after the
-  Gemma download and the process dies. The load path is supposed to degrade gracefully, so the cause
-  is below it — most likely memory. It cannot wait a release, and the co-residency run is where the
-  memory picture becomes legible.
-- `[ ]` **Ambient cues (#251).** A thinking ping and an idle-timeout cue — the ambient channel while
-  Presence is off, and explicitly not layered on top of asides when it is on.
-- `[~]` **The instruments (#209, #208, F4, F5, F8).** The performance baseline and behaviour matrix
-  recorded per release; GPU contention and the thirty-minute thermal soak measured; a fixed
-  ten-utterance verdict script so "this build is better" stops being an impression. **Partly** — #209 has a one-device baseline on the 0.9.1 build (median 161 ms cold start, 640 MB in call) and F8 ships as `scripts/verdict-f8.sh` with the budgets in `docs/BUDGETS-0.9.1.md`; #208, F4 and F5 are measured on one handset only.
-- `[ ]` **The store rail (#165).** F-Droid path B: sherpa-onnx and onnxruntime built from source,
-  `Binaries:` + `AllowedAPKSigningKeys`, submission against the released tag. It runs alongside this
-  release and **does not gate its cut** — if the recipe is not ready, 0.9.1 still ships.
-
-**The bar for the cut:** the acceptance run passes on a device, by voice, with no tutorial (#279);
-no regression and no screen that needs explaining; a stranger installs, connects a gateway, places a
-call and switches profile without help; speech-end to first audio holds D17's budget on the release APK;
-the streaming arm is co-resident or the default is the fallback, with the numbers that decided it;
-no truncation report without a named cause; matrix and baseline recorded on both devices.
+**G0 exit:** `bash scripts/gate.sh` prints `GATE-GREEN` and its output contains the docs count and the
+literal count; `baseline-diff.py` prints a verdict on both app-owned rows at n≥20; `soak.sh` reports;
+the sampler's test passes. **If any of the four is UNKNOWN, G0 is not closed**, and no release is cut
+until it is.
 
 ---
 
-## `0.9.2` — Presence as the product
+## R1 — 0.9.2 · *"Nothing on the alpha panel is a switch that does nothing."*
 
-**The claim:** the layer shipped in 0.9.1 behind the Alpha gate; this release makes it the
-product — on by default, the selector gone, the behaviours designed. One selector retired, one name, on by default —
-and the conversation behaves: it acknowledges while you speak, it yields when you interrupt, it
-resumes where it was, and it does not say a thing nobody asked for.
+**Theme:** the panel and its switches tell the truth. **Promotes:** Digital assistant. **Removes:** Wake
+word, its enrolment screen and its false opening sentence. **Also folds in** the three XS defects found
+in the review (D53).
 
-Plan: [`docs/PLAN-0.9.2.md`](docs/PLAN-0.9.2.md). Milestone label: `milestone/0.9.2`.
+| # | Unit | Claim it earns | Exact evidence | Instrument | Effort | Depends on | Not included |
+|---|---|---|---|---|---|---|---|
+| R1.1 | Wake word leaves: `WAKE_WORD` out of `FeatureSet`, `WakeEnrolActivity` deleted, its settings row gone, the "wakes the app hands-free" sentence deleted | There is no row that records your voice for a detector that does not exist | `FeatureSet` has five members; `grep -rn WakeEnrolActivity` → 0; a fresh-install screenshot shows five rows | `AlphaGateTest` + one device screenshot | XS | — | A detector (`#45`, future); keeping enrolment for later |
+| R1.2 | Digital assistant graduates: `DIGITAL_ASSISTANT` out of `FeatureSet`; the row reachable with the master off | The gesture works or it does not — it is not an alpha experiment | Enum has four members; the row opens the system assistant settings with the master off | `AlphaGateTest` + one device tap | XS | — | Proving the gesture on every OEM (a card) |
+| R1.3 | `SemanticEndpoint.DEFAULT_ON = false`, and the test that pins `true` updated | The shipped default matches the decision, on the one switch where they disagreed | `grep DEFAULT_ON SemanticEndpoint.kt` → `false`; the test asserts `false` | `SemanticEndpointTest` + one gate-on log | XS | — | Deleting semantic endpointing (`#229`, 0.10) |
+| R1.4 | `mm_warm.pcm` and `mhm_warm.pcm` exist, **or** the rotation names clips that do | An acknowledgement is audible two turns in three | `ls assets/clips` shows both, or `ErClips.kt` names three that exist; a test asserts every name in `clipFor` is on disk | new `ErClipsTest` | XS | — | New recordings beyond the three names |
+| R1.5 | `ErClips.play`'s result is checked by its caller | A missing clip is a logged failure, not silence | A test removes one asset and the caller reports `reason=clip-missing` | unit | XS | — | A fallback voice |
 
-- `[ ]` **The selector goes (#222 — D16 completes here).** `presence_enabled`, default on;
-  `voice_mode` migrated rather than dropped, so no existing install has its choice reversed. No mode
-  label, no degraded-mode pill; the Settings row reports the absence, and only when it is absent.
-- `[ ]` **The transcript (#223).** A Presence transcript that is not empty — the option exists for
-  people who cannot read a fading crawl.
-- `[ ]` **First run (#230).** The onboarding path written against the names the app keeps.
-- `[ ]` **The aside: a minimal directive and a guard that repairs (#257, #256).** Content is what
-  the code polices; format is what it repairs (D20). Every remaining bound cites a documented
-  failure, and the measured ones retire.
-- `[ ]` **The render budget (#249).** ~2.5 s against a 900 ms gate is a lost race, not an ordering
-  bug. Move the gate, shrink the render, or let the beat carry the turn — decided by field numbers.
-- `[ ]` **The conversation behaviours (#245, #243, #242).** Backchannels while listening; resume the
-  step after an interruption instead of repeating it; classify an overlap — interruption,
-  backchannel, third party, background — rather than measuring its level.
-- `[ ]` **The instrument and the bar (#217).** A per-session summary from the log: slots offered,
-  lines spoken, skips by reason, repeats, render p50/p95, anything that landed after the reply. The
-  bar: at Conversational, over a long run, two thirds of offered slots speak, nothing repeats,
-  nothing lands after the first text, p95 under three seconds.
-- `[ ]` **What the conversation still owes.** F3b's adaptive barge floor and real-room turn-taking;
-  F6a's narration into the loop; truncation after a barge in session history.
+**Sentence after updating:** *"Nothing on the alpha panel is a switch that does nothing, and it answers
+me when it acknowledges."*
+**Release evidence:** three screenshots, five unit tests, twelve paths, one human run.
+**Not in this release:** phone tools, continuous listening, Presence.
 
 ---
 
-## Future — community-led and unnumbered
+## R2 — 0.9.3 · *"It starts talking sooner, and it stops dropping words mid-sentence."*
 
-Recorded, not scheduled, and decided by want rather than by sequence. Every item here is a real idea;
-none is promised. What moves out of this list moves because the community asked for it (#268), and
-new features or workflows proposed by people using the app join the same list.
+**Theme:** the app's own share of the turn. One media change, declared in the note's first paragraph per
+the cut template's own rule. **Promotes:** nothing.
 
-- `[ ]` **The household (#234, #46).** Per-person identity and relationships. Speaker ID stops being
-  `sev/low` and becomes a security property, because any detected voice currently triggers the agent.
-- `[ ]` **Entity calls (#232).** Per-event-class routing and a bring-your-own push endpoint, with a
-  ceiling and a visible stop. The entity may only initiate on an arm the user set.
-- `[ ]` **Remote control of the interface (#233).** An MCP surface and a closed scene vocabulary, with
-  per-tool grants, a visible control state, an audit log and a dead-man switch.
-- `[ ]` **Wake word (#45).** D6 step one needs training compute the House does not have, and the
-  always-on question is not settled either.
-- `[ ]` **Watch items (#237, #238, #292, #293).** Prior art worth reading, not dependencies: Ming's
-tag vocabulary, the VoiceManager protocol, KittenTTS's ONNX voices, and gradium's streaming Phonon.
+| # | Unit | Claim it earns | Exact evidence | Instrument | Effort | Depends on | Not included |
+|---|---|---|---|---|---|---|---|
+| R2.1 | Supertonic 3 bundle (`#589`): `ModelSpec`, checksum, URL, label | The second voice no longer loses words at chunk seams | Words-lost on the ten committed sentences ≤ v1.6 and ≤ Piper; `verify-model-checksums.py` passes | `scripts/tts-fidelity.py` | XS | D48 | Changing the default voice (Piper stays recommended) |
+| R2.2 | Synthesis ahead: render clip N+1 while N plays, player decoupled | The first sound does not wait for the whole first sentence | `app-first-sound` p50/p95 before/after, same device, same ten utterances, with n and build | `baseline-report.py` + `verdict-f8.sh` | M | G0.2 | A new audio stack |
+| R2.3 | First-piece shaping: 20–30 chars, growing, **capped at 45** | The phrase boundary stops resetting prosody every two seconds | Chunk distribution printed (median, p95 chars); `app-gap` p95 down; `event=tts-retire full=true` still | `StreamTextChunkerTest` + G0 rows | S | G0.1, G0.2 | Any cap above 45 (needs a larger track, D48) |
 
-Detail and constraints: [`docs/PLAN-FUTURE.md`](docs/PLAN-FUTURE.md).
+**Sentence:** *"It starts talking sooner, and it stops dropping words mid-sentence."*
+**Release evidence:** two distributions with build and n; the words-lost table; twelve paths; both
+app-owned rows judged (exit 0, not 3).
 
 ---
 
-## `1.0` — the horizon
+## R3 — 0.9.4 · *"If I talk over it, it stops talking and keeps the work."*
 
-1.0 is the last thing in the sequence and carries nothing of its own. It is cut when the feature set
-is complete and stable in the community's hands (D22), not when a bucket empties — so no issue carries
-this label. F-Droid is not a 1.0 gate: the store rail runs alongside whichever release's recipe is
-ready (#165), because distribution is not a statement about completeness.
+**Theme:** interruption. **Promotes:** Turn-taking — this is the release that exercises it. **Also
+builds** the recorded stimulus corpus, because barge and echo are its only readers.
 
-Plan: [`docs/PLAN-1.0.md`](docs/PLAN-1.0.md). The candidate work lives in
-[`docs/PLAN-FUTURE.md`](docs/PLAN-FUTURE.md) and is decided in #268.
+| # | Unit | Claim it earns | Exact evidence | Instrument | Effort | Depends on | Not included |
+|---|---|---|---|---|---|---|---|
+| R3.0 | Recorded stimulus corpus + replay bench: fixed utterances in three environments, replayed into the real mic through the real pipeline | Barge and echo can be measured without a person in the room every time | The same replay produces the same `event=turn` rows twice; the corpus README names consent and each environment; the bench runs against synthetic audio before any human recording | new `scripts/replay-bench.sh` | M | G0.1 | Whether a conversation was *good*; driving recordings as a blocker (a card) |
+| R3.1 | Cut locally → classify → steer the live run, stop only on an explicit abort | A cough no longer ends the work | Log shows `POST /v1/runs/{id}/steer` and **no** `/stop` on a barge; the run is still `running`; `run.steered` received | replay bench + log assertions | L | R3.0; gateway `steer` | The amend path (R3.2); the feel of it (a card) |
+| R3.2 | Amend path: commit on `PROVISIONAL`, extend and re-send if speech resumes inside the window | An early endpoint costs a moment, not a turn | One `event=turn` per utterance, no second reply, no dropped phrase, in a replay that pauses mid-sentence | replay bench | L | R3.1 | Endpoint tuning |
+| R3.3 | Echo rejection by transcript similarity, and true pause-not-stop | A false trip costs nothing | A replay with TTS playing shows `reason=self-echo` rejections and no dropped reply | replay bench | M | R3.0 | Level-threshold changes |
+| R3.4 | `run.steered` gets a surface | When the agent takes new guidance, you can see it took it | The acknowledgement appears once on screen and once in the transcript | unit + device | S | R3.1 | A new screen |
+| R3.5 | Turn-taking graduates (promotion only) | Backchannel, barge classification and resume are normal app behaviour | `TURN_TAKING` out of `FeatureSet`; a replay shows a backchannel that does not cancel and a resume that does not repeat, with the master off | `AlphaGateTest` + replay + twelve paths | S | R3.1–R3.3 | Changing capture or endpoint defaults |
 
-## Distribution
-
-- `[x]` **GitHub releases + Obtainium.** Signed APKs on every release; nightly pre-releases from
-  `testing`. Obtainium tracks the repo directly.
-- `[x]` **Project site** — [hermesvox.org](https://hermesvox.org).
-- `[ ]` **F-Droid** — the store rail. sherpa-onnx and onnxruntime built from
-  source in the recipe (path B in `docs/DECISIONS.md`), with `Binaries:` +
-  `AllowedAPKSigningKeys` so users get our signature. Google Play is dropped.
-
----
-
-## Open questions (`[?]`)
-
-- **Desktop / cross-platform — answered, out of scope (2026-10-19).** The Go core
-  was removed in #126, and a desktop renderer would be a new product rather than a
-  port. Android only.
-- **In-app model downloads vs bundling** for the 0.9 model set — the APK-size tradeoff returns
-  when Kokoro and a streaming ASR join Whisper and Piper in the catalog.
+**Sentence:** *"If I talk over it, it stops talking and keeps the work."*
+**Release evidence:** the replay run and its log assertions; whether it *felt* right is a card, and the
+note says **pending** in those words. **This release may not claim "interruption is understood" — only
+"the mechanism steers, and nothing is double-spoken".**
 
 ---
 
-## Deferred (`[-]`)
+## R4 — 0.9.5 · *"I can set a timer by voice, and it reads it back before it does it."*
 
-- **Bundling the voice models** — kept in-app downloadable (Play-friendly; Gemma stays a separate
-  license download). A future "offline out of the box" could bundle the required set, but it's a
-  deliberate APK-size tradeoff.
-- **Walkie Talkie / PTT** — removed in C2 (0.4.0). Every mode is hands-free; there is no
-  push-to-talk button. (Stripped deliberately — see docs/PLAN-c2-walkie-strip.md.)
-- **Cloud voice processing + full-duplex realtime** — the app is local / self-hosted (you vs. your
-  own Hermes gateway); cloud is not a mode today. Note that the *arrangement* work in 0.9 moves us
-  toward full-duplex behaviour without a cloud dependency.
+**Theme:** one real action with consent, on the default path. **Promotes:** Phone tools.
+
+| # | Unit | Claim it earns | Exact evidence | Instrument | Effort | Depends on | Not included |
+|---|---|---|---|---|---|---|---|
+| R4.1 | The House `vox` entry names this handset; phone tools passes: a timer set by voice, spoken back before it runs, and one refusal | The agent can act on the phone once, end to end | A timer set by voice; one refusal quoted; an audit line per action | `approval-harness.py` + device pass | S | `#578`'s host fix | Any group above Tier 1; any Allow-by-default |
+| R4.2 | Phone tools graduates (promotion only) | Granting a group is a setting, not an experiment | `PHONE_TOOLS` out of `FeatureSet`; a fresh install with the master off can reach the screen; every group still defaults Off | `AlphaGateTest` + screenshot | XS | R4.1 | Changing any group's default |
+| R4.3 | Locked-device refusal applies to **upstream** approvals, not just phone ones | A yes on the lock screen is not a yes | A locked phone answers an `approval.request` and gets `approval_locked`, spoken; one guard, called from both paths | unit + locked device | S | — | The timeout or the card's two words |
+| R4.4 | Clarify surface: one card, one spoken question, the answer continues the run | When the agent needs to ask, it asks instead of going quiet | A `clarify.request` mid-run produces one card and one spoken question; the answer resumes the same run | gateway fixture + device | M | R4.1 | New layout; a second surface |
+
+**Sentence:** *"I can set a timer by voice, and it reads it back before it does it."*
+**Release evidence:** one recorded session containing all four lines, quoted in the note.
 
 ---
 
-## The being
+## R5 — 0.9.6 · *"When something fails, it tells me which part failed."*
 
-The identity the whole thing is built around: the particle-being — a luminous swarm that
-*is* the agent, present and alive. The shapes it can be are one of its defining features
-(the 20-archetype vocabulary from the visual passes). Design north star: "the AI agent exists
-within the forms and likes to play with them."
+**Theme:** the failure path speaks. Not a new capability. **Promotes:** nothing.
+
+| # | Unit | Claim it earns | Exact evidence | Instrument | Effort | Depends on | Not included |
+|---|---|---|---|---|---|---|---|
+| R5.1 | Error separation: a refused key, no transport and a gateway 5xx are three spoken sentences and three `reason=` values | You stop debugging settings that were never the cause | Three induced failures produce three distinct sentences and log reasons; a unit test pins the mapping | unit + `#376`'s arm | S | — | A retry policy; a dashboard |
+| R5.2 | Persist the last N turns read-only, marked unchecked | An answer that never arrived does not look like silence | After a failed turn the previous N are readable and marked; survives process death; never reused as context | unit + device | S | — | Any write-back; exporting off the device |
+| R5.3 | `#202` closed or re-scoped against **three** named lines in the merged field log | The report that spawned the whole regression set gets read | A table naming the three lines, the rule that counted them and the verdict | `field-log-turns.py --since-field` | XS | — | "Nineteen candidates" (no source) |
+
+**Sentence:** *"When something fails, it tells me which part failed."*
+**Release evidence:** the three induced failures, the N-turn surface, the `#202` table.
+
+---
+
+## P — the Presence programme (the differentiator, and its own order)
+
+Presence is the feature the owner named as the product's differentiator (D51). It is therefore not a
+promotion to be squeezed between releases and not something to retire by default: it gets a programme
+with its own decision gate, and it enters the series when its bar is met.
+
+**What is true today.** The renderer is a 2.6 GB model producing eleven to thirty-one character lines,
+measured at **2,646 MB idle PSS** and **27,505 ms to warm**, against a 220 MB idle budget and a 1.5 GB
+process ceiling (`docs/BUDGETS-0.9.1.md`). Every word it says costs that. The "13-stem catalogue" one
+document calls presence is the interjection library; the words still come from the renderer.
+
+| # | Unit | Claim it earns | Exact evidence | Instrument | Effort | Depends on | Not included |
+|---|---|---|---|---|---|---|---|
+| P.1 | The model decision (`#562`): bench a smaller renderer, or no model for most lines | The being speaks without a 2.6 GB resident cost | A written comparison of at least two options against the idle and process budgets, with the number each one lands on | presence bench scripts + `dumpsys meminfo` | M | — | Buying a model; training |
+| P.2 | Authored line catalogue: the lines it may say, how a line is chosen, what happens when the catalogue misses | The wait has a voice that was written, not sampled | The catalogue committed as data; a miss falls back to silence **and says so in the log**; every line traceable to its source | new `CatalogueTest` + one device call | L | P.1 | Improvisation; a second persona |
+| P.3 | Budget ceiling enforced: presence-on idle and peak PSS asserted per cut | Presence cannot quietly become the reason a phone swaps | `baseline-diff.py` carries the presence rows for gate-on runs; a cut over the ceiling fails | comparator + soak | S | P.1 | Changing the 220 MB budget |
+| P.4 | Measure against `#217`'s bar, then promote or record the failure | The being is judged by a bar, not by affection | `#217`'s bar quoted with the measured value; the promotion line names it; if it fails, the card and the reason | `#217` instrument | S | P.2, P.3 | A simultaneous redesign of turn-taking |
+
+**P exit:** either a promotion with `#217`'s bar quoted and the budget held, or a written retirement with
+the panel row removed. **What may not happen is what the old series proposed:** promoting the current
+implementation while calling it a rebuild, on a call the same document says is not yet good.
+
+---
+
+## C — continuous listening (a condition, not a release)
+
+Promotes when `#569` shows the recogniser keeping up on the field device (RTF at or below real time on a
+recorded run) **and** `#405`'s budgets are re-measured with it on. The release that promotes it sets
+`ContinuousCapture.DEFAULT_ON = false` in the same change. Claim: *"the mic stays open and the words
+still arrive on time."* The `#569` A/B (`scripts/stt-ab.sh`) is the instrument — it exists; it has not
+been run. For whoever runs it: `stt=` is the microphone being open, not the recogniser; read
+`sttDecodeMs` and `event=stt-rtf`.
+
+---
+
+## 0.10 — the series after 0.9.6
+
+A milestone, not a single release: it carries one user-facing mode and the translation gate.
+
+### The immersive display (#608) — recorded 2026-11-20
+
+A reporter asked for a mode where the being fills the screen and nothing else is drawn except the
+presence icons. The owner's answer: *"I really like this idea. Seems like an obvious mode to include."*
+It is slated here and not earlier because it changes a surface, and the 0.9.x series is closing
+behaviour first.
+
+| # | Unit | Claim it earns | Exact evidence | Instrument | Effort | Depends on | Not included |
+|---|---|---|---|---|---|---|---|
+| 0.10.1 | Immersive mode: the being full-screen, no text or chrome, presence icons only | *"I can have the being and nothing else."* | A screenshot in a call with the mode on; the twelve paths walked with it on; the toggle's state surviving a process death **if** it is made persistent | device pass + screenshots in the release document | M | — | A second renderer; changes to the call's own controls |
+
+**Open question, held by the reporter** (`awaiting-reporter`): is it a toggle *inside* an active call, or
+a mode that persists across calls? The answer decides whether the state lives on the call or in settings,
+and the issue is the record until it is answered. Nothing is built before that answer.
+
+### The translation gate
+
+Not a theme: packs beyond French, plural and gender rules, RTL, the contract's first translator feedback.
+**No behaviour change on the default path.** Its gate list: a pseudo-locale build runs the twelve paths;
+`count-literals.py` reports zero literals outside resources; RTL unclipped; one language's strings handed
+over.
+
+---
+
+## Standing instruments — not release content
+
+`#208` (single-device), `#209` (closed; the comparator now carries it), F4, F5 and F8 run on every
+release and belong in the cut checklist. An instrument with a milestone label hides that it is not
+running, which is what happened to the last three.
+
+`#279` is **not** a standing instrument. It needs a stranger, calendar and mail tools, and an approval;
+it is acceptance at the freeze, run once, with the result recorded.
+
+---
+
+## The extraction lane
+
+String extraction is a **lane, not a theme**: it runs beside every release from R1 until the freeze, and
+it is exempt from the one-theme rule precisely because a rule that forced it into one release would make
+the freeze a big-bang. Each release extracts its own strings as it goes; the freeze release carries the
+coverage checks.
+
+---
+
+## The freeze
+
+Begins at the tag the owner names. Terms: layout, navigation, settings structure and user-visible strings
+frozen; bug fixes, themes, translations and behaviour tuning that adds no screen are not.
+
+---
+
+## How a contributor plugs in
+
+- **Every open issue is in a release or in `future`, and `future` says why.** An issue with neither is a
+  bug in the tracker, not a backlog.
+- **A release's issues are its scope.** Work outside the theme belongs on the next one; say so on the
+  issue rather than opening a pull request.
+- **Lanes:** hearing, conversation, surfaces, translation. A lane has no owner; it has a reviewer, and
+  that is whoever last landed a change in it.
+- **Definition of done:** the change, the catcher that would have caught its defect, and the evidence
+  line that shows it worked on a device if it touches one.
+
+---
+
+## What this roadmap does not carry
+
+The shipped history and the long ER research sections are records, not plans. They live in
+`docs/PLAN-0.8-accelerator.md`, `docs/DESIGN-enhanced-realtime-voice.md` and `docs/DECISIONS.md`, and
+this document does not repeat them.

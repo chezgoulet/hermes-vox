@@ -45,6 +45,8 @@ build.
 | Document | What it answers |
 |---|---|
 | [`CONTRIBUTING.md`](../CONTRIBUTING.md) | What a change needs to be reviewable. |
+| [`docs/GOVERNANCE.md`](GOVERNANCE.md) | The standing agreement on the release: where authority sits, the veto and its clock, cadence by readiness, and what is adopted versus recommended. |
+| [`docs/COMMUNITY.md`](COMMUNITY.md) | The community space and its code of conduct. |
 | [`docs/RELEASE-PROCESS.md`](RELEASE-PROCESS.md) | How a release is cut, gated, signed and verified. |
 | [`docs/REPRODUCIBLE.md`](REPRODUCIBLE.md) | The reproducible-build status and the commands that prove it. |
 | [`docs/REGRESSION.md`](REGRESSION.md) | The per-cut regression set, the witness lines, and what CI cannot see. |
@@ -87,7 +89,8 @@ build.
 ### Decisions and project records
 
 [`docs/DECISIONS.md`](DECISIONS.md) — the numbered decision log, with dated amendments where a
-later decision changed an earlier one · [`docs/BASELINE.md`](BASELINE.md) — the per-release
+later decision changed an earlier one (includes D41–D47 and D49–D56: the adopted governance, the
+re-cut series, and the MIT move) · `docs/templates/` — the cut-tracker and veto-notice templates · [`docs/BASELINE.md`](BASELINE.md) — the per-release
 performance baseline instrument and the numbers recorded for each cut · [`ROADMAP.md`](../ROADMAP.md)
 — the project roadmap as it stood · [`TODO.md`](../TODO.md) — the old open-work list ·
 [`WIRING.md`](../WIRING.md) — the branch note for the notification-dismiss and apps lane.

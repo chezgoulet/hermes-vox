@@ -44,10 +44,12 @@ Two long-lived branches:
   `main`, and the release is cut from `main`. `docs/RELEASE-PROCESS.md` is the
   step-by-step version of that cut.
 
-Every push to `testing` builds a **nightly**: a prerelease tagged
-`nightly-<date>-<time>-<sha>` with the signed APK attached
-(`.github/workflows/nightly.yml`). A nightly never becomes the repository's latest
-release, and a red gate publishes nothing.
+Every push to `testing` builds a **testing release**: the rolling pre-release of active
+development, tagged `nightly-<date>-<time>-<sha>` with the signed APK attached. It is
+built unsigned by `.github/workflows/nightly-unsigned-build.yml` (no secrets in that
+job) and signed by `.github/workflows/nightly-sign.yml`, which runs from `main` so a
+push to `testing` cannot reach the signing key. It never becomes the repository's
+latest release, and a red gate publishes nothing.
 
 A hotfix for a broken release branches from `main`, merges there, and is
 cherry-picked back to `testing`.
@@ -58,15 +60,18 @@ one coherent change at a time, with an imperative subject and a conventional pre
 
 ## The licence and the CLA
 
-The project is GPL-3.0 ([`LICENSE`](LICENSE)). The GPL covers what anyone may do with the
-code; it does not cover your permission to put your work into it. That is what the
-contributor licence agreement in [`CLA.md`](CLA.md) is for, and every contribution needs it.
+The project is GPL-3.0 ([`LICENSE`](LICENSE)) today; it moves to the MIT licence from the
+first release cut after the MIT migration (D55). The licence covers what anyone may do with
+the code; it does not cover your permission to put your work into it. That is what the
+contributor licence agreement in [`CLA.md`](CLA.md) (v2) is for, and every contribution
+needs it.
 
-You keep your copyright. You grant Christopher Goulet a perpetual, worldwide,
-non-exclusive, royalty-free and irrevocable licence to use, reproduce, modify and
-distribute your contribution as part of the project under GPL-3.0. There is no copyright
-assignment, and no relicensing under other terms: the project is copyleft and stays that
-way.
+You keep your copyright. You grant Christopher Goulet and Chez Goulet LLC a perpetual,
+worldwide, non-exclusive, royalty-free and irrevocable licence to use, reproduce, modify and
+distribute your contribution as part of the project under GPL-3.0 and, once the project
+moves, under the MIT licence — those two licences only. There is no copyright assignment,
+and no relicensing under any other terms. The CLA is a bridge: it is retired in favour of a
+Developer Certificate of Origin (`Signed-off-by`) at the migration's contributor-terms step.
 
 **How to sign.** On your first pull request, comment with:
 
@@ -221,8 +226,8 @@ read.
 - **Your signature on record.** The comment you post is the record — it stays in the
   pull request thread, with its date and your handle beside it.
 - **Authorship of your commits**, which the history keeps.
-- **The change itself**, under GPL-3.0, in the repository and in the APKs built
-  from it.
+- **The change itself**, under the project's licence (GPL-3.0 today, MIT after the
+  migration), in the repository and in the APKs built from it.
 
 ## What a contribution writes and changes
 
@@ -230,7 +235,7 @@ read.
   the change.
 - Nothing else on your first pull request: signing writes no file and changes no
   configuration. The CLA workflow reads your comment and turns a check green.
-- A nightly prerelease on `testing` after the merge, signed with the release key,
+- A testing release on `testing` after the merge, signed with the release key,
   with the APK attached.
 - Local build output under `android/app/build/` and the fetched runtime under
   `android/app/libs/`. Both are gitignored.
