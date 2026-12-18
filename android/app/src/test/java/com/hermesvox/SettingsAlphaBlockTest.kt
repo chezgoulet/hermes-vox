@@ -47,11 +47,12 @@ class SettingsAlphaBlockTest {
 
     private val ordinary = listOf(
         "row_grp_entity", "row_grp_speech", "row_grp_models", "row_grp_tts", "row_grp_visuals",
+        "row_grp_assistant",
     )
 
     /** Every row between the master switch and About: the alpha block. */
     private val blockRows = listOf(
-        "row_grp_presence", "row_grp_phone", "row_grp_wake", "row_grp_assistant",
+        "row_grp_presence", "row_grp_phone",
     )
 
     @Test
@@ -83,9 +84,29 @@ class SettingsAlphaBlockTest {
             assertEquals("the row opens its own section", row.section, row.section.trim())
         }
         assertEquals(
-            listOf("presence", "phone", "wake", "assistant"),
+            listOf("presence", "phone"),
             AlphaBlock.ROWS.map { it.section },
         )
+    }
+
+    /** R1.2: the assistant row is no longer a set; it opens with the Alpha master off. */
+    @Test
+    fun theAssistantRowWorksWithTheMasterOff() {
+        val off = AlphaGate.Reader { _, default -> default }   // fresh install, master off
+        assertTrue("assistant section still opens", AlphaBlock.canOpen(off, "assistant"))
+        assertFalse("assistant is not in the alpha block", blockRows.contains("row_grp_assistant"))
+        assertTrue("the row exists in the layout",
+            elements().any { it.id() == "row_grp_assistant" })
+        val assistant = settings.substringAfter("private fun refreshAssistant() {")
+            .substringBefore("private fun requestAssistantRole()")
+        assertFalse("no alpha fallback copy", assistant.contains("in Alpha features above"))
+        assertFalse(assistant.contains("select Digital assistant"))
+        assertFalse(assistant.contains("DIGITAL_ASSISTANT"))
+        assertTrue("the row still opens Android's assistant settings",
+            settings.contains("R.id.row_assistant_settings)?.setOnClickListener") &&
+                settings.contains("AssistantRole.systemSettingsIntent(this)"))
+        assertTrue("the row still opens its section",
+            settings.contains("R.id.row_grp_assistant)?.setOnClickListener { showSection(SECTION_ASSISTANT) }"))
     }
 
     /** With the gate off every gated row is inert: no tap, and no section opens behind it. */
@@ -115,7 +136,7 @@ class SettingsAlphaBlockTest {
     @Test
     fun anOrdinarySectionAlwaysOpens() {
         val off = AlphaGate.Reader { _, default -> default }
-        for (section in listOf("entity", "speech", "tts", "visuals", "about")) {
+        for (section in listOf("entity", "speech", "tts", "visuals", "assistant", "about")) {
             assertTrue(section, AlphaBlock.canOpen(off, section))
         }
     }

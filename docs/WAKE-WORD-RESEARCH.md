@@ -320,7 +320,7 @@ All seven go in a release note's evidence section before the toggle exists.
 Built: `com.hermesvox.wake` — `WakeWordEngine` + `InertWakeWordEngine`,
 `EnrolmentPrompts` (eight phrase prompts + the free-speech and room steps), `TakeKind`,
 `TakeMeasure` (per-kind rules), `EnrolmentStore` (+ `TakeCipher`, `KeystoreTakeCipher`);
-`WakeEnrolActivity` reached from Settings → *Wake word (preview)*; the `PRIVACY.md`
+The wake-word preview screen (removed in 0.10.0) reached from Settings → *Wake word (preview)*; the `PRIVACY.md`
 paragraph. 33 unit tests (`EnrolmentStoreTest`, `EnrolmentTest`) covering consent
 refusal, per-kind measurement, replace-on-redo, encryption at rest for every kind, kind
 labels, key destruction, versioned consent, verifier-material completeness, delete-all

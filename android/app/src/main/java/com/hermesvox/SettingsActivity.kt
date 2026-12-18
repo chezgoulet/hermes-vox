@@ -188,12 +188,6 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<android.view.View>(R.id.row_grp_speech)?.setOnClickListener { showSection(SECTION_SPEECH) }
         findViewById<android.view.View>(R.id.row_grp_tts)?.setOnClickListener { showSection(SECTION_TTS) }
         findViewById<android.view.View>(R.id.row_grp_presence)?.setOnClickListener { showSection(SECTION_PRESENCE) }
-        findViewById<android.view.View>(R.id.row_grp_wake)?.setOnClickListener {
-            // The row is dimmed and takes no tap when its set is off; the door asks the same
-            // question anyway, so a stale tap (or a future caller) cannot start the screen.
-            if (!AlphaBlock.canOpen(prefs, "wake")) return@setOnClickListener
-            startActivity(android.content.Intent(this, WakeEnrolActivity::class.java))
-        }
         findViewById<android.view.View>(R.id.row_grp_visuals)?.setOnClickListener { showSection(SECTION_VISUALS) }
         findViewById<android.view.View>(R.id.row_grp_assistant)?.setOnClickListener { showSection(SECTION_ASSISTANT) }
         findViewById<android.view.View>(R.id.row_grp_phone)?.setOnClickListener { showSection(SECTION_PHONE) }
@@ -332,11 +326,9 @@ class SettingsActivity : AppCompatActivity() {
         val state = AssistantRole.state(this)
         val summary = AssistantRole.summary(state, AssistantRole.otherHolderLabel(this))
         findViewById<TextView>(R.id.set_assistant_status)?.text = summary
-        // The row is in the alpha block, so off the gate it says why it is dimmed instead of
-        // reporting a role nobody can ask for yet.
-        findViewById<TextView>(R.id.set_assistant_grpval)?.text =
-            if (AlphaGate.allows(prefs, AlphaGate.FeatureSet.DIGITAL_ASSISTANT)) summary
-            else "Alpha · select Digital assistant in Alpha features above"
+        // The assistant row is an ordinary Settings row: reachable with Alpha off, and it only
+        // asks Android for the role (Android grants it; Vox grants nothing by itself).
+        findViewById<TextView>(R.id.set_assistant_grpval)?.text = summary
         val request = findViewById<android.view.View>(R.id.row_assistant_request)
         request?.isEnabled = state != AssistantRole.State.HELD && state != AssistantRole.State.UNAVAILABLE
         request?.alpha = if (request?.isEnabled == true) 1f else 0.4f
@@ -1720,13 +1712,6 @@ class SettingsActivity : AppCompatActivity() {
                 PresenceGate.State.NO_MODEL -> "On · model not downloaded"
                 PresenceGate.State.CANNOT_START -> "On · model cannot start here"
             }
-            // Counting files only — no decryption on the Settings home. Behind the gate, the
-            // line says why it is quiet instead of reporting takes nobody can use yet.
-            findViewById<TextView>(R.id.set_wake_grpval)?.text =
-                if (!AlphaGate.allows(prefs, AlphaGate.FeatureSet.WAKE_WORD))
-                    "Alpha · select Wake word in Alpha features above"
-                else "${com.hermesvox.wake.KeystoreTakeCipher.store(this).count()} of " +
-                    "${com.hermesvox.wake.EnrolmentPrompts.takes} takes · not listening"
             findViewById<TextView>(R.id.set_visuals_grpval)?.text =
                 label("theme", "system") + " · " + label("layout_mode", "presence") + " · " +
                     VisualStyle.of(prefs.getString(VisualStyle.KEY_CATEGORY, VisualStyle.DEFAULT) ?: VisualStyle.DEFAULT).label
@@ -2127,11 +2112,12 @@ class SettingsActivity : AppCompatActivity() {
         bindMicToggle(R.id.set_mic_aec, "mic_aec", true)
         bindMicToggle(R.id.set_ns_extra, "ns_extra", true)
         bindMicToggle(R.id.set_partial_stt, "partial_stt", true)
-        // #228 / #229: both default on (D29) and both sit behind the Alpha gate (#402) — the
-        // rows are dimmed and unreachable until continuous listening is selected there.
-        // Continuous capture keeps the mic open and reads the streaming recogniser every 100 ms;
-        // the semantic endpointer is a judgement that only engages once those partials exist,
-        // behind its own switch because the two fail apart.
+        // #228 / #229: both sit behind the Alpha gate (#402) — the rows are dimmed and
+        // unreachable until continuous listening is selected there. Continuous capture defaults
+        // on; semantic endpointing defaults off and is opt-in. Continuous capture keeps the mic
+        // open and reads the streaming recogniser every 100 ms; the semantic endpointer is a
+        // judgement that only engages once those partials exist, behind its own switch because
+        // the two fail apart.
         bindMicToggle(R.id.set_continuous_capture, ContinuousCapture.KEY, ContinuousCapture.DEFAULT_ON)
         bindMicToggle(R.id.set_semantic_endpoint, SemanticEndpoint.KEY, SemanticEndpoint.DEFAULT_ON)
         bindMicToggle(R.id.set_tts_voice_usage, "tts_voice_usage", false)   // D2: engine default OFF (field A/B)
@@ -2701,8 +2687,9 @@ class SettingsActivity : AppCompatActivity() {
                 .putInt("vad_min_speech_ms", 300)
                 .putInt("vad_max_ms", 15000)
                 .putBoolean("partial_stt", true)
-                // #228/#229: both default ON behind the Alpha gate (D29); restore puts them back
-                // that way. Restoring never touches the gate itself.
+                // #228/#229: restore each switch to its own default behind the Alpha gate
+                // (continuous capture on, semantic endpointing off). Restoring never touches
+                // the gate itself.
                 .putBoolean(ContinuousCapture.KEY, ContinuousCapture.DEFAULT_ON)
                 .putBoolean(SemanticEndpoint.KEY, SemanticEndpoint.DEFAULT_ON)
                 .putString(SemanticEndpoint.KEY_EAGERNESS, SemanticEndpoint.Eagerness.BALANCED.key)

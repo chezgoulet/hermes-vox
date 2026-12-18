@@ -46,9 +46,9 @@ object AlphaGate {
         CONTINUOUS_LISTENING(
             "alpha_set_continuous_listening", "Continuous listening",
             "Continuous capture keeps the microphone open and reads the recogniser every 100 ms; " +
-                "semantic endpointing judges when you have finished instead of waiting out a " +
-                "silence. Costs about 300 MB more memory during a call. Both switches live in " +
-                "Hearing. Requires Presence: continuous listening is how the being hears.",
+                "semantic endpointing is an opt-in switch in Hearing that judges when you have " +
+                "finished instead of waiting out a silence. Costs about 300 MB more memory during " +
+                "a call. Requires Presence: continuous listening is how the being hears.",
         ),
         TURN_TAKING(
             "alpha_set_turn_taking", "Turn-taking",
@@ -63,20 +63,6 @@ object AlphaGate {
                 "Disturb or the volume, through one tool. Vox runs a small server on your tailnet " +
                 "with its own token, and your agent reaches it over MCP. Off until you set it up. " +
                 "Independent of Presence.",
-        ),
-        WAKE_WORD(
-            "alpha_set_wake_word", "Wake word",
-            "Saying the wake phrase wakes the app hands-free. Enrolment records your takes of the " +
-                "phrase, 15 seconds of you talking and 15 seconds of your room into an encrypted " +
-                "store on this phone; nothing is trained yet and the detector is a preview. " +
-                "Turning Alpha features off stops the wake word listening, not just its row.",
-        ),
-        DIGITAL_ASSISTANT(
-            "alpha_set_digital_assistant", "Digital assistant",
-            "Asks Android for the digital-assistant role, so the assistant gesture opens Vox " +
-                "instead of another app. Android owns the role and the phone maker owns the " +
-                "button, so the row asks and points at Android's own settings; it grants nothing " +
-                "by itself and Vox keeps no listener until the call screen is open.",
         ),
     }
 

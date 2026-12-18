@@ -27,20 +27,18 @@ object AlphaBlock {
     const val ABOUT_ROW = "row_grp_about"
 
     /**
-     * One row of the block. [section] is the Settings section token the row opens ("" when the
-     * row opens a screen of its own, like wake-word enrolment); [row] is the home row's id.
+     * One row of the block. [section] is the Settings section token the row opens; [row] is the
+     * home row's id.
      */
     data class Row(val section: String, val row: String, val set: AlphaGate.FeatureSet)
 
     /** The block, top to bottom. Presence first, as the panel lists it. The section tokens are
      *  [SettingsActivity]'s own (`SECTION_PRESENCE`, `SECTION_PHONE`); they are written out
-     *  here because that companion is private, and pinned by a test. A row that opens a screen
-     *  of its own still names its token: the door checks the same answer the row is dimmed by. */
+     *  here because that companion is private, and pinned by a test. The door checks the same
+     *  answer the row is dimmed by. */
     val ROWS: List<Row> = listOf(
         Row("presence", "row_grp_presence", AlphaGate.FeatureSet.PRESENCE),
         Row("phone", "row_grp_phone", AlphaGate.FeatureSet.PHONE_TOOLS),
-        Row("wake", "row_grp_wake", AlphaGate.FeatureSet.WAKE_WORD),
-        Row("assistant", "row_grp_assistant", AlphaGate.FeatureSet.DIGITAL_ASSISTANT),
     )
 
     private val BY_SECTION: Map<String, Row> = ROWS.filter { it.section.isNotEmpty() }.associateBy { it.section }

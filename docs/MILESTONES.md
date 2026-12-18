@@ -12,13 +12,13 @@ What stays here is the meaning of a number, the alpha gate and its contents, and
 schedule.
 
 ```
-(GA major).(features, upgrades, major releases).(point releases, refinements, finesses).(fixes)
+MAJOR.MINOR.PATCH
 ```
 
-A feature release raises the minor component (`0.9.2`), a fix to an already-published version appends a
-component (`0.9.1.3`), and `versionCode` rises by exactly one per cut. The tree currently reads
-`0.9.1.4` (`versionCode` 151), which is the version just shipped; it changes with the next cut, not
-before. The 0.9.1 line shipped as point releases — `0.9.1.1` and `0.9.1.2` (the profile list read as
+D56 (2026-12-16) retires the four-part version scheme. Each release advances the second component —
+`0.10.0`, `0.11.0`, `0.12.0` — and PATCH is reserved for fixes to a shipped release (`0.10.1`);
+`versionCode` rises by exactly one per cut. The tree is preparing `0.10.0` (`versionCode` 152). The
+0.9.1 line shipped as four-part point releases — `0.9.1.1` and `0.9.1.2` (the profile list read as
 agents write it), `0.9.1.3` (the cleanup cut), `0.9.1.4` (the call back on the speaker) — each with its
 `docs/RELEASE-<version>.md`.
 
@@ -34,25 +34,27 @@ simply needed doing (D31).
 ## The alpha gate
 
 There is **one gate for everything unfinished**: **Enable Alpha Features**. It is **off on a fresh
-install**, and it sits immediately above the alpha block at the end of Settings. Its panel lists six sets — **Presence**, **Continuous listening**, **Turn-taking**, **Phone tools**, **Wake word** and
-**Digital assistant** — each selected on its own, so a tester can take one without taking all.
+install**, and it sits immediately above the alpha block at the end of Settings. Its panel lists four sets — **Presence**, **Continuous listening**, **Turn-taking** and **Phone tools** — each selected on its own, so a tester can take one without taking all.
 
 When the master is off, the settings those sets cover are **dimmed and unreachable**: not hidden, and
 not silently running. Continuous listening requires Presence, because it is how the being hears; Phone
 tools is independent of it (D38). Quiet calls (#325) is not a set; it is its own switch, off by default.
 
 **Sessions** and **Switching profiles** left the gate on 2026-11-06 (D39), so `/sessions` and the
-profile switcher are on for every install.
+profile switcher are on for every install. **Set Digital Assistant to Hermes Vox** left the gate in
+0.10.0 (R1.2): its row is an ordinary Settings row, reachable with the master off, and it asks Android
+for the role rather than granting anything itself. The **Wake word** preview and its enrolment screen
+were removed in 0.10.0 (R1.1); no detector ships.
 
 `Presence` remains the feature's public name in copy and release notes. "Alpha Features" is the gate,
 not the name. "Enhanced Realtime" is retired as vocabulary.
 
 The panel **shrinks as each set graduates**, and the schedule lives in one place — `ROADMAP.md` § *How
-a set leaves the gate*. Six today; four after R1 (Digital assistant promoted, Wake word removed); three
-after R3 (Turn-taking); two after R4 (Phone tools). The last two — Presence and Continuous listening —
-are decided by the P and C programmes in `ROADMAP.md`, not by a release number. When it is empty the gate
-goes, because there is nothing left behind it. A promotion changes no behaviour of the set it promotes —
-otherwise the promotion is unproven by construction.
+a set leaves the gate*. Four today (after R1); three after R3 (Turn-taking); two after R4 (Phone tools).
+The last two — Presence and Continuous listening — are decided by the P and C programmes in
+`ROADMAP.md`, not by a release number. When it is empty the gate goes, because there is nothing left
+behind it. A promotion changes no behaviour of the set it promotes — otherwise the promotion is
+unproven by construction.
 
 ### What each set is, and what it still needs
 
@@ -69,12 +71,11 @@ is finished belongs in the app rather than behind a switch.
   *Needs:* continuous listening, and `#242` (classify the overlap, do not measure its level).
 - **Phone tools** — the mind acting on the phone through one MCP tool. *Needs:* one device pass that
   sets a timer by voice and shows one refusal. It is the closest set to finished.
-- **Wake word** — enrolment only: the app records your takes and **no detector is installed**, so
-  nothing listens (`docs/WAKE-WORD.md`). *Needs:* a detector, which needs training the House does not
-  have (`#45`). **It comes out of the panel at 0.9.3**, because a set that turns on nothing is worse
-  than an absent one.
-- **Digital assistant** — asks Android for the role so the assistant gesture opens Vox. *Needs:* one
-  phone where the gesture works; the row grants nothing by itself.
+
+The **Digital assistant** is no longer a set: its Settings row asks Android for the role with the
+alpha master off and grants nothing by itself; one device tap on each OEM remains a card. The
+**Wake word** preview was removed in 0.10.0 rather than kept as a set that turned on nothing; a future
+detector (`#45`) will return with its own enrolment.
 
 ## Labels, and what they mean
 

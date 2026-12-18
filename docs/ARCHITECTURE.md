@@ -62,9 +62,9 @@ it becomes a turn. The words that were sent appear briefly as the dim "heard" li
 (`HeardLine`).
 
 Optional **continuous listening** keeps the microphone and recogniser live for the whole call.
-Partials are read every 100 ms and `SemanticEndpoint` judges the end of the turn from silence,
-partial stability and whether the words can end a sentence. With continuous listening off, the
-normal 800 ms silence endpoint runs.
+Partials are read every 100 ms and the opt-in `SemanticEndpoint` switch — off by default — judges
+the end of the turn from silence, partial stability and whether the words can end a sentence. With
+continuous listening or semantic endpointing off, the normal 800 ms silence endpoint runs.
 
 The optional **remote recognition** backend (`RemoteStt`) sends the utterance to an
 OpenAI-compatible transcription URL you configure instead of using the on-device model.
@@ -224,21 +224,23 @@ host root, lists what the key can see, and adopts one by setting the `session_id
 runs. The transcript stays the host's; another surface may be writing it while the phone reads it.
 The phone keeps a bounded in-memory scrollback, not a stored history.
 
-The **alpha gate** (`AlphaGate`) has one master switch, off on a fresh install. Six sets are
-selected individually: **Presence**, **Continuous listening**, **Turn-taking**, **Phone tools**,
-**Wake word** and **Digital assistant**. A set runs only when the master is on and that set is
-selected. Continuous listening also requires Presence, because it is how the being hears; Phone
-tools is independent.
+The **alpha gate** (`AlphaGate`) has one master switch, off on a fresh install. Four sets are
+selected individually: **Presence**, **Continuous listening**, **Turn-taking** and **Phone tools**.
+A set runs only when the master is on and that set is selected. Continuous listening also requires
+Presence, because it is how the being hears; Phone tools is independent.
 
 The master switch is the row immediately above **the alpha block** at the end of Settings. The
-block has four rows — Presence, Phone tools, Wake word, Digital assistant (`AlphaBlock`).
-Continuous listening and Turn-taking are switches inside Hearing, gated by their own sets. With
-the master off every alpha surface is dimmed and unreachable. Quiet calls is not a set: it is its
-own switch in Hearing, off by default. Sessions and profile switching are outside the gate and
+block has two rows — Presence and Phone tools (`AlphaBlock`). Continuous listening and Turn-taking
+are switches inside Hearing, gated by their own sets. With the master off every alpha surface is
+dimmed and unreachable. Quiet calls is not a set: it is its own switch in Hearing, off by default.
+Set Digital Assistant to Hermes Vox is an ordinary Settings row, reachable with the master off; it
+asks Android for the role and grants nothing itself. The wake word preview and its enrolment screen
+were removed in 0.10.0; no detector ships. Sessions and profile switching are outside the gate and
 available on every install.
 
 **It cannot** create a profile or edit one on the host. It cannot run an alpha set with the
-master off, and it cannot run continuous listening without Presence.
+master off, and it cannot run continuous listening without Presence. It cannot wake on a phrase:
+the preview and its enrolment screen were removed in 0.10.0 and no detector ships.
 
 ## 9. Files — share with agent
 
@@ -298,7 +300,7 @@ mind ── HTTP GET ─────────► phone file offer (tailnet, o
 
 | On the phone | On the host | Never sent anywhere |
 |---|---|---|
-| Microphone capture, VAD, recognition (default), speech synthesis, Presence model, the being, the reply text on screen | Reasoning, tools, long-term memory, skills, identity, the agent-authored VOX.md, the transcript record | Microphone audio (unless the remote recognition backend is configured), Presence's tone audio, wake-word enrolment recordings, local logs, the Keystore key |
+| Microphone capture, VAD, recognition (default), speech synthesis, Presence model, the being, the reply text on screen | Reasoning, tools, long-term memory, skills, identity, the agent-authored VOX.md, the transcript record | Microphone audio (unless the remote recognition backend is configured), Presence's tone audio, local logs, the Keystore key |
 | Preferences, encrypted gateway key, model files, a staged share copy, a read-only VOX.md mirror | The authoritative VOX.md, profile list, session list, the approval request and its recorded answer | The bearer key beyond the gateway you configured |
 
 The app's outbound traffic is: turns and their instructions to the gateway, the gateway reads

@@ -46,7 +46,7 @@ object AppSkill {
      * Pinned by `AppSkillTest.thePinnedDigestIsTheSkillsOwn`, which hashes the repository file
      * and fails when it moves: a skill edit must update this constant in the same commit.
      */
-    const val SKILL_SHA256 = "7eeb2d65a2ca1aaa6219caa8d38af23d8789aa84742bff6b54168db55b33c229"
+    const val SKILL_SHA256 = "da84bcda41dfebe708ef9a02017a0f2c517e28bbbbb4fb87aa550cb589dda4d6"
 
     /**
      * The skill that describes **this build**: a release reads it from its own tag, a nightly

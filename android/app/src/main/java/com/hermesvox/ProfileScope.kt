@@ -26,7 +26,7 @@ package com.hermesvox
  * What stays device-wide, deliberately, and is written down in `docs/PRESENCE.md`:
  * the connection itself (that *is* the profile), the Alpha gate, Presence's own switches
  * (its cadence, its asides, its voice, its reasoning effort), the screen (theme, layout,
- * keep-screen-on), the microphone and hearing, the sound cues, the wake word, and everything
+ * keep-screen-on), the microphone and hearing, the sound cues, and everything
  * about the phone. A profile is an agent, not a second phone.
  *
  * ## Storage and the fallback

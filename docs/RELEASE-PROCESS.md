@@ -57,12 +57,13 @@ Two fields in `android/app/build.gradle` name a build:
   build that reaches a phone; Android refuses to install a lower one over a higher one.
 - **`versionName`** — the human name, and the release tag body (`v` + this string).
 
-The convention, visible in the tag list and in `ReleaseNotes.kt`:
+The convention is D56 (2026-12-16), visible in the tag list and in `ReleaseNotes.kt`:
 
-- **A feature release** raises the minor component: `0.9.0`, then `0.9.1`.
-- **A fix to an already-published version** appends a component: `0.9.0.1`, `0.9.0.2`,
-  `0.9.0.3`. Each is its own tag and its own release.
-- **`versionCode` rises by exactly one per cut.** `0.9.0.3` is 146, so `0.9.1` is 147.
+- **Every release** advances the minor component: `0.10.0`, `0.11.0`, `0.12.0` … The four-part
+  scheme (`0.9.1.4`) is retired.
+- **A fix to an already-published version** increments PATCH: `0.10.1`, `0.10.2`. Each is its own
+  tag and its own release.
+- **`versionCode` rises by exactly one per cut.** `0.9.1.4` is 151, so `0.10.0` is 152.
 
 Read both values out of the tree rather than remembering them:
 
@@ -105,8 +106,8 @@ Add a `ReleaseNote` whose `versionCode` is the new code and whose `versionName` 
 
 ```kotlin
 ReleaseNote(
-    versionCode = 148,
-    versionName = "0.9.2",
+    versionCode = 152,
+    versionName = "0.10.0",
     title = "The <short name> release",
     bullets = listOf(
         "What changed, in the user's words.",
@@ -127,7 +128,7 @@ that something they rely on has changed.
 
 F-Droid (and any other store reader) renders `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
 Create the file named after the new code, in plain sentences, from the same content as the
-release note. The tree currently carries `142.txt` and `144.txt`; a version without a file is
+release note. The tree currently carries `151.txt` and `152.txt`; a version without a file is
 listed with no changelog.
 
 ## 5. Run the gate on `testing`

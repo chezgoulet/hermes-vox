@@ -159,6 +159,28 @@
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
+                <!-- #329: the assistant row is an ordinary Settings row, not an alpha set —
+                     it works with Alpha features off and asks Android for the role; Android
+                     grants it. -->
+                <LinearLayout
+                    android:id="@+id/row_grp_assistant"
+                    style="@style/HvRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Set Digital Assistant to Hermes Vox"
+                        style="@style/HvRowTitle" />
+                    <TextView
+                        android:id="@+id/set_assistant_grpval"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="not set"
+                        style="@style/HvRowValue" />
+                </LinearLayout>
+
                 <!-- ── The alpha block: the unfinished things, together ──
                      #402/D29: the master switch, off by default, sits immediately above the
                      block it governs — not at the top of the screen. Turning it on slides out
@@ -236,50 +258,6 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Not set up"
-                        style="@style/HvRowValue" />
-                </LinearLayout>
-
-                <!-- #45: wake-word enrolment. Opens WakeEnrolActivity; behind the Alpha
-                     gate, so with it off the row is dimmed and cannot open. Value set by
-                     refreshGrpVals(). -->
-                <LinearLayout
-                    android:id="@+id/row_grp_wake"
-                    style="@style/HvRow"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Wake word (preview)"
-                        style="@style/HvRowTitle" />
-                    <TextView
-                        android:id="@+id/set_wake_grpval"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="—"
-                        style="@style/HvRowValue" />
-                </LinearLayout>
-
-                <!-- #329/D29: the row is an instruction, not a state — it asks Android for the
-                     role — so it says what a tap does. Unfinished on several builds, so it
-                     sits behind the same gate. -->
-                <LinearLayout
-                    android:id="@+id/row_grp_assistant"
-                    style="@style/HvRow"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Set Digital Assistant to Hermes Vox"
-                        style="@style/HvRowTitle" />
-                    <TextView
-                        android:id="@+id/set_assistant_grpval"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="not set"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
