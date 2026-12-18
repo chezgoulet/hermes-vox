@@ -57,11 +57,11 @@ object ModelCatalog {
             "Barge-in / wake trigger (replaces the RMS hack)", true, 1,
             "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6", true, "",
             "Hears when you start or stop speaking, so you can interrupt hands-free"),
-        ModelSpec("supertonic", "Supertonic · 10 voices (44.1 kHz)", "tts", "sherpa-onnx-supertonic-tts-int8-2026-03-06.tar.bz2", 84.7,
-            "On-device neural voice · experimental: may drop words; under investigation (model: OpenRAIL-M)", true, 2,
-            "8c74359f63edd5045d47747f65331f0f6dbcbc91d7e898dd756d631295fe3259", false,
-            "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-tts-int8-2026-03-06.tar.bz2",
-            "Speaks Hermes' replies in ten voices, fully offline — experimental: may drop words"),
+        ModelSpec("supertonic", "Supertonic 3 · 10 voices (44.1 kHz)", "tts", "sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2", 128.8,
+            "On-device neural voice · Supertonic 3, experimental (model: OpenRAIL-M)", true, 2,
+            "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427", false,
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
+            "Speaks Hermes' replies in ten voices, fully offline — Supertonic 3, experimental"),
         ModelSpec("whisper-tiny", "Whisper tiny.en", "stt", "sherpa-onnx-whisper-tiny.en.tar.bz2", 118.1,
             "Offline STT · English only, fastest, lightest", true, 3,
             "2bd6cf965c8bb3e068ef9fa2191387ee63a9dfa2a4e37582a8109641c20005dd", false, "",
@@ -245,6 +245,11 @@ object ModelCatalog {
 
     fun modelDir(context: Context, id: String) = File(context.filesDir, "models/$id")
 
+    /** The engine files inside the Supertonic 3 archive (the bundle also ships LICENSE and README.md). */
+    val SUPERTONIC_FILES: List<String> = listOf(
+        "duration_predictor.int8.onnx", "text_encoder.int8.onnx", "vector_estimator.int8.onnx",
+        "vocoder.int8.onnx", "tts.json", "unicode_indexer.bin", "voice.bin")
+
     fun isInstalled(context: Context, id: String): Boolean {
         val d = modelDir(context, id)
         val markers = when {
@@ -257,8 +262,7 @@ object ModelCatalog {
             id == "parakeet-v2" -> listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")
             id == NEMOTRON_STREAM_ID -> STREAMING_TRANSDUCER_FILES
             id == "silero-vad" -> listOf("silero_vad.onnx")
-            id == "supertonic" -> listOf("duration_predictor.int8.onnx", "text_encoder.int8.onnx",
-                "vector_estimator.int8.onnx", "vocoder.int8.onnx", "tts.json", "unicode_indexer.bin", "voice.bin")
+            id == "supertonic" -> SUPERTONIC_FILES
             id == "gemma-e2b" -> listOf("gemma-4-E2B-it.litertlm")
             else -> return d.exists() && (d.listFiles()?.isNotEmpty() == true)
         }

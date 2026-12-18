@@ -1435,6 +1435,11 @@ show cannot fit the track.)*
 not claim the ten-sentence bench is decisive: the script is committed so a wider run can settle the
 size of the effect rather than its direction.
 
+*Current shipping state (added with M1b; the decision history above is unchanged):* Piper was
+removed with the sherpa-onnx 2.x runtime, and the `supertonic` catalogue row now ships Supertonic 3
+(`sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2`, 128.8 MB) with its ten voices and
+experimental status kept.
+
 ## D49 — The governance collapses to six documents, and the live set lands on `main`
 
 Set 2026-11-19, after the three-lens review.

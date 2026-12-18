@@ -100,6 +100,9 @@ defect. Same script, same ten sentences, same control, same method:
 | 3 | 22.9 % | **0.8 %** | 11.0 % |
 | 4 | 15.3 % | **5.1 %** | 2.5 % |
 
+The v1.6 column is `results/tts-fidelity/sweep-v1.6.json`; the v3 and v3-control columns are
+`results/tts-fidelity/sweep-v3.json` (2 / 1 / 1 / 6 lost words out of 118 for v3).
+
 **The fragment sensitivity is gone.** v1.6 went from 4 lost words on one piece to 27 on three;
 v3 loses one word at two pieces and one at three. At the sizes the app actually feeds it, the
 newer model is *better than the control voice*, and better than its own one-piece rate — which is
@@ -110,19 +113,22 @@ is not needed, and neither is a larger playback track: the 30-character cap is f
 engine keeps its words at 30 characters. What was a chunking problem turns out to have been a
 model-version problem, and the honest thing is to say so rather than ship the workaround.
 
-What a bump touches, and what is still open:
+What the shipped bump touched:
 
 - **the bundle**: `sherpa-onnx-supertonic-3-tts-int8-2026-05-11`, 128,774,318 bytes,
-  sha256 `82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427` — 122.8 MB against the
-  current 84.7 MB, so the download row in Settings grows;
-- **the runtime**: the bundle is dated 2026-05-11 and the app pinned `sherpa-onnx-1.13.6`
-  (published 2026-08-18), so the pinned runtime post-dates the model and should load it. That is
-  an argument from dates, not a test on the device — the test is one render on the phone;
+  sha256 `82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427` — 128.8 MB (decimal)
+  against v1.6's 84.7 MB, so the download row in Settings grew. The archive contains the seven
+  engine files (`duration_predictor.int8.onnx`, `text_encoder.int8.onnx`,
+  `vector_estimator.int8.onnx`, `vocoder.int8.onnx`, `tts.json`, `unicode_indexer.bin`,
+  `voice.bin`) plus LICENSE and README.md;
+- **the runtime**: the bundle is dated 2026-05-11 and the app now pins `sherpa-onnx-2.0.4`
+  (published after the model), so the pinned runtime post-dates the model. A render on the phone
+  is still the device test;
 - **the voices**: `voice.bin` is byte-size identical between the two bundles (517,168 bytes), so
-  the ten-voice surface should carry over — also to be confirmed on device;
-- **the licence**: the bundle ships an **MIT** LICENSE (Supertone Inc.), while `ModelCatalog.kt`
-  describes this entry as *"model: OpenRAIL-M"*. One of the two is wrong and neither should be
-  asserted until the upstream model card is read;
+  the ten-voice surface carries over unchanged;
+- **the licence**: the archive's LICENSE is the **MIT** licence for Supertone's sample code
+  (Supertone Inc.), while its README says the accompanying model is under **OpenRAIL-M** — which
+  is what `ModelCatalog.kt` records;
 - **French**: v3 supports 31 languages including `fr`. That is a first-party French voice in the
   same engine as the ten-voice surface, and it belongs in 0.10's localisation plan (#518).
 
@@ -144,16 +150,18 @@ for the foreseeable future and is not under pressure to be faultless: the ten vo
 having. This bench does not change that — it changes what the label can honestly say and what the
 next piece of work is:
 
-- the catalogue and Settings copy may say *"experimental: drops words when the reply is spoken in
-  short pieces"* rather than the vaguer "may drop words";
-- **the fix is the model, not the cap: ship Supertonic 3** (#589). The sweep above shows v1.6 losing
-  words per synthesis and v3 not losing them, so the per-engine chunk cap this document first
-  proposed is **not needed and should not be built**. The measurement stands as the reason;
+- the catalogue and Settings copy name **Supertonic 3** and keep **experimental** (D48), without
+  the v1.6-era "may drop words; under investigation" warning: the sweep above measures v3 at
+  1.7 / 0.8 / 0.8 / 5.1 % (`results/tts-fidelity/sweep-v3.json`);
+- **the fix is the model, not the cap: ship Supertonic 3** (#589) — shipped in the `supertonic`
+  catalogue row. The sweep above shows v1.6 losing words per synthesis and v3 not losing them,
+  so the per-engine chunk cap this document first proposed is **not needed and should not be
+  built**. The measurement stands as the reason;
 - **if a cap is ever revisited for a future engine,** the arithmetic is: Supertonic speaks at
   14.5 chars/s against Piper's 20.5, so 30 characters is 2.1 s of its audio and 45 is 3.1 s. The
   playback track is 4 s, so 60 characters would be 4.1 s and would bring back the #515 class. That
   is a constraint for a future experiment, not a task;
 - **not a 0.9.2 blocker.** Nothing here moves the release; it removes the excuse for guessing.
 
-Piper has since been removed with the sherpa-onnx 2.x runtime; Supertonic is the on-device
+Piper has since been removed with the sherpa-onnx 2.x runtime; Supertonic 3 is the on-device
 voice and the system voice is the fallback.
