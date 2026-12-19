@@ -26,61 +26,6 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import re
-          import subprocess
-          import sys
-
-          base = os.environ["BASE_SHA"]
-          head = os.environ["HEAD_SHA"]
-
-          def git(*args):
-              return subprocess.run(
-                  ["git", *args], check=True, capture_output=True, text=True
-              ).stdout
-
-          shas = [line for line in git("rev-list", "--reverse", f"{base}..{head}").splitlines() if line]
-          failures = []
-
-          for sha in shas:
-              author_name = git("show", "-s", "--format=%an", sha).strip()
-              author_email = git("show", "-s", "--format=%ae", sha).strip()
-              message = git("show", "-s", "--format=%B", sha)
-              subject = git("show", "-s", "--format=%s", sha).strip()
-              signoffs = re.findall(r"(?im)^Signed-off-by:\s*(.+?)\s*$", message)
-
-              matched = False
-              for signoff in signoffs:
-                  parsed = re.match(r"^(.*?)\s*<([^<>]+)>\s*$", signoff.strip())
-                  if not parsed:
-                      continue
-                  name = " ".join(parsed.group(1).split())
-                  email = parsed.group(2).strip()
-                  if (
-                      email.lower() == author_email.lower()
-                      and name.casefold() == " ".join(author_name.split()).casefold()
-                  ):
-                      matched = True
-                      break
-
-              if not matched:
-                  if not signoffs:
-                      reason = "missing Signed-off-by trailer"
-                  else:
-                      reason = f"no sign-off matches author {author_name} <{author_email}>"
-                  failures.append(f"{sha[:7]} {subject}: {reason}")
-
-          if failures:
-              print(
-                  "DCO check failed: sign every commit with `git commit -s` "
-                  "(DCO 1.1: https://developercertificate.org):",
-                  file=sys.stderr,
-              )
-              for failure in failures:
-                  print(f"  - {failure}", file=sys.stderr)
-              sys.exit(1)
-
-          print(f"DCO check passed: {len(shas)} commit(s) signed off.")
-          PY
+        # A missing sign-off makes scripts/check-dco.py exit non-zero (sys.exit(1)), so the check
+        # stays red until the commit is signed off; merge commits are skipped.
+        run: python3 scripts/check-dco.py --base "$BASE_SHA" --head "$HEAD_SHA"
