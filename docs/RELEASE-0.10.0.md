@@ -53,7 +53,8 @@ skill state MIT. Prior releases remain GPL-3.0 and are not re-tagged or deleted.
       versionCode 152 / 0.10.0 with the in-app note and store changelog. Explicitly not in: the
       owner's device sitting (screenshots, assistant tap, twelve paths, baseline/soak, F8, human
       run), tag, release build, artifact and publish; changes to Phone tools, continuous listening
-      or Presence behaviour. Already in `testing` for this release: M1b, M3 and M4/M5.
+      or Presence behaviour. Already in `testing` for this release: M1b and M3; M4/M5 land
+      with this release.
 - [x] **What does this touch that a phone can see?** For every change to audio, the service
       lifecycle, the network or the UI, the regression path: UI — Settings home loses the wake row,
       the assistant row leaves the alpha block and opens with the master off, the panel lists four
