@@ -362,10 +362,10 @@
   file: .github/workflows/ci.yml
   match: 'branches: \[testing, main\]'
 
-- id: contributing-cla-red-until-signed
+- id: contributing-dco-red-until-signed
   says: "the check stays red"
   doc: CONTRIBUTING.md
-  file: .github/workflows/cla.yml
+  file: .github/workflows/dco.yml
   match: "sys.exit"
 
 - id: privacy-backup-off

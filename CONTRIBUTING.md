@@ -58,36 +58,37 @@ Name a branch for the work: `feature/<slug>`, `fix/<slug>`, `docs/<slug>`. Commi
 one coherent change at a time, with an imperative subject and a conventional prefix
 (`fix(voice):`, `feat(phone):`, `docs:`). Reference the issue when one exists.
 
-## The licence and the CLA
+## The licence and the DCO
 
-The project is GPL-3.0 ([`LICENSE`](LICENSE)) today; it moves to the MIT licence from the
-first release cut after the MIT migration (D55). The licence covers what anyone may do with
-the code; it does not cover your permission to put your work into it. That is what the
-contributor licence agreement in [`CLA.md`](CLA.md) (v2) is for, and every contribution
-needs it.
+The project is MIT-licensed from 0.10.0 ([`LICENSE`](LICENSE)); prior releases (0.9.x and
+earlier) remain GPL-3.0. Contributions arrive under the project licence. There is no CLA —
+no contributor licence agreement to sign and no bot to agree with.
 
-You keep your copyright. You grant Christopher Goulet and Chez Goulet LLC a perpetual,
-worldwide, non-exclusive, royalty-free and irrevocable licence to use, reproduce, modify and
-distribute your contribution as part of the project under GPL-3.0 and, once the project
-moves, under the MIT licence — those two licences only. There is no copyright assignment,
-and no relicensing under any other terms. The CLA is a bridge: it is retired in favour of a
-Developer Certificate of Origin (`Signed-off-by`) at the migration's contributor-terms step.
+Every commit must carry a Developer Certificate of Origin (DCO 1.1) sign-off. The DCO is
+the text at <https://developercertificate.org>: by adding a `Signed-off-by:` trailer you
+certify that you wrote the contribution or have the right to submit it under the project
+licence. You keep your copyright; the trailer records that you signed off the commit.
 
-**How to sign.** On your first pull request, comment with:
+**How to sign.** Add `-s` when you commit:
 
-```
-I have read the CLA at CLA.md and I agree to it.
-Name: <your legal name>
-GitHub handle: <your handle>
-Email: <optional>
+```bash
+git commit -s -m "..."
 ```
 
-**The check is automatic.** `.github/workflows/cla.yml` runs on every pull request and on
-every new comment. It looks for that sentence in a comment by the pull request's author
-and turns the `CLA signature` check green when it finds it. When it does not, the workflow
-posts the text to copy and the check stays red — including for a one-line typo. A comment
-from anyone other than the author does not count, and a contributor with write access to
-the repository does not need to sign. Signing once covers your later pull requests.
+That appends a trailer matching your commit author identity:
+
+```
+Signed-off-by: <your legal name> <your email>
+```
+
+To fix commits already on your branch, amend or rebase with sign-off
+(`git commit --amend -s`, `git rebase --signoff <base>`).
+
+**The check is automatic.** `.github/workflows/dco.yml` runs on every pull request. It
+reads every commit the pull request adds and fails the `DCO sign-off` check when any
+commit lacks a `Signed-off-by:` trailer matching the commit author identity. No
+third-party licence service is involved. When a commit is not signed off, the check stays red
+until it is amended and pushed with the trailer.
 
 Do not send code you do not have the right to license.
 
@@ -207,7 +208,7 @@ The living documents — `README.md`, `docs/ARCHITECTURE.md`, `docs/MCP-PHONE.md
 
 ## How a change is reviewed
 
-Three things are mechanical and must be green before a merge: CI, the CLA check and
+Three things are mechanical and must be green before a merge: CI, the DCO check and
 the gate. The pull request states what changed, which behaviour contracts it
 touches, and the commands and output that show the change was run rather than
 guessed. A change that touches audio, the service lifecycle, networking or the UI
@@ -222,19 +223,19 @@ read.
 
 ## What you are credited for
 
-- **Your copyright.** The CLA grants a licence; it does not assign ownership.
-- **Your signature on record.** The comment you post is the record — it stays in the
-  pull request thread, with its date and your handle beside it.
+- **Your copyright.** You keep it; signing off grants no ownership.
+- **Your sign-off on record.** The `Signed-off-by:` trailer in each commit is the record,
+  in the history, with your name and email beside it.
 - **Authorship of your commits**, which the history keeps.
-- **The change itself**, under the project's licence (GPL-3.0 today, MIT after the
-  migration), in the repository and in the APKs built from it.
+- **The change itself**, under the project's MIT licence (prior releases remain
+  GPL-3.0), in the repository and in the APKs built from it.
 
 ## What a contribution writes and changes
 
 - Files under `android/`, `scripts/`, `docs/`, `testdata/` or `skills/`, depending on
   the change.
-- Nothing else on your first pull request: signing writes no file and changes no
-  configuration. The CLA workflow reads your comment and turns a check green.
+- Nothing else on your first pull request: `git commit -s` adds the trailer to your
+  commit message and changes no file or configuration.
 - A testing release on `testing` after the merge, signed with the release key,
   with the APK attached.
 - Local build output under `android/app/build/` and the fetched runtime under
@@ -255,6 +256,6 @@ gitignored and stay that way.
   secret to give it. It runs against the deterministic fake instead.
 - The documentation checks are specific claims, not a proof of the prose. A sentence
   with no ledger entry can still drift.
-- The CLA check sets a status; whether that status blocks a merge is a repository
+- The DCO check sets a status; whether that status blocks a merge is a repository
   setting, not something this tree can prove.
 - There is no bug bounty and no response-time guarantee.

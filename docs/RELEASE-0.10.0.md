@@ -9,6 +9,21 @@ committed acknowledgement clip plays and how a failed play is logged, and versio
 carries no transport, service-lifecycle or network change. The owner's device sitting, the tag and
 the release stay outside this lane.
 
+## MIT licence (M4/M5)
+
+Hermes Vox is now MIT-licensed. Prior releases remain GPL-3.0.
+
+The owner's reasons (D55, 2026-12-16), verbatim:
+
+- Changing to MIT specifically to show gratitude for all the interest, support, and contribution.
+- To reduce friction to use and contribution.
+- To encourage its use in user's own endeavors.
+
+The runtime is sherpa-onnx 2.0.4 (Piper removed in M1). The M3 licence audit and the M4/M5
+contributor-terms and licence/document flip landed in this branch: `LICENSE` and `NOTICE`
+are MIT, the CLA is replaced by the DCO check, and the living docs, F-Droid metadata and app
+skill state MIT. Prior releases remain GPL-3.0 and are not re-tagged or deleted.
+
 ## Also in this release
 
 - **G0 — the gate instruments (#637).** Already in `testing`; no user-visible change. `event=turn`
@@ -18,8 +33,13 @@ the release stay outside this lane.
 - **M1a — sherpa-onnx 2.0.4 and Piper removed (#636).** Already in `testing`. The runtime is pinned
   to sherpa-onnx 2.0.4, the Piper voices are removed, and Supertonic is the on-device voice with the
   system voice as the fallback.
-- **M1b — pending.** Not merged when this candidate was prepared; it is not advertised in the
-  0.10.0 release note.
+- **M1b — Supertonic 3 model bundle (#639).** Already in `testing`. The model catalogue ships the
+  Supertonic 3 bundle and the fidelity docs record its measured word-loss numbers.
+- **M3 — licence audit (#644).** Already in `testing`. `docs/LICENCE-AUDIT.md` audits the tree,
+  dependency graph and pinned runtime; the legacy encrypted AAR blob is removed in M5.
+- **M4/M5 — CLA to DCO and the MIT flip.** `.github/workflows/dco.yml` replaces the CLA check;
+  `LICENSE`, `NOTICE`, the living docs, F-Droid metadata and app skill state MIT. Prior releases
+  remain GPL-3.0.
 
 ## 0. Scope — when the cut begins (2026-12-17)
 
@@ -30,10 +50,10 @@ the release stay outside this lane.
       works with the alpha master off; R1.3, `SemanticEndpoint.DEFAULT_ON = false`; R1.4, the warm
       acknowledgement rotation uses committed clips only with `ErClipsTest`; R1.5, the backchannel
       caller reports `reason=clip-missing` with the clip name and `BackchannelTest` pins it;
-      versionCode 152 / 0.10.0 with the in-app note and store changelog. Explicitly not in: M1b
-      (unmerged), the owner's device sitting (screenshots, assistant tap, twelve paths,
-      baseline/soak, F8, human run), tag, release build, artifact and publish; the MIT flip (M6);
-      changes to Phone tools, continuous listening or Presence behaviour.
+      versionCode 152 / 0.10.0 with the in-app note and store changelog. Explicitly not in: the
+      owner's device sitting (screenshots, assistant tap, twelve paths, baseline/soak, F8, human
+      run), tag, release build, artifact and publish; changes to Phone tools, continuous listening
+      or Presence behaviour. Already in `testing` for this release: M1b, M3 and M4/M5.
 - [x] **What does this touch that a phone can see?** For every change to audio, the service
       lifecycle, the network or the UI, the regression path: UI — Settings home loses the wake row,
       the assistant row leaves the alpha block and opens with the master off, the panel lists four

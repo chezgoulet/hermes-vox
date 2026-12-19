@@ -1,6 +1,6 @@
 Categories:
   - Connectivity
-License: GPL-3.0-only
+License: MIT
 AuthorName: Christopher Goulet
 SourceCode: https://github.com/chezgoulet/hermes-vox
 IssueTracker: https://github.com/chezgoulet/hermes-vox/issues
@@ -28,10 +28,10 @@ Builds:
       - apt-get install -y cmake
     gradle:
       - yes
-    # The encrypted prebuilt sherpa AAR (libs/) is used only by our nightlies; removing it
-    # here proves the build does not need it. The two directories in the submodule are
-    # upstream's demo apps and Java examples, each with a gradle-wrapper.jar; nothing in
-    # them is built.
+    # The legacy prebuilt AAR directory was removed from the tree in M5; clearing
+    # it here still proves a build that wanted it would fail. The two directories
+    # in the submodule are upstream's demo apps and Java examples, each with a
+    # gradle-wrapper.jar; nothing in them is built.
     prebuild:
       - rm -rf ../../libs
     scandelete:

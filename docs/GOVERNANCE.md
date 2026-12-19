@@ -26,11 +26,11 @@ This governs **the release**: how a version is decided, gated, cut, published,
 and withdrawn. It is the standing agreement between the maintainer, the
 contributors, and the people who install the result.
 
-It does not govern the licence — GPL-3.0 today, MIT from the first release cut after
-the MIT migration (D55) — the CLA (contributors keep their copyright; CLA v2 grants a
-licence under GPL-3.0 and the MIT licence only, and retires for a DCO at that
-migration's contributor-terms step), the code of conduct in the community space
-(`docs/COMMUNITY.md`), or the design of the product.
+It does not govern the licence — MIT from 0.10.0 (prior releases remain GPL-3.0,
+D55) — the contributor terms (contributions arrive under the project licence with a
+Developer Certificate of Origin `Signed-off-by`, DCO 1.1; the CLA was retired in M4,
+D55), the code of conduct in the community space (`docs/COMMUNITY.md`), or the design
+of the product.
 
 ## 2. Where authority sits
 
@@ -43,9 +43,8 @@ migration's contributor-terms step), the code of conduct in the community space
   before a major, and its objection is recorded. It does not merge, tag or veto.
   **RECOMMENDED.**
 - **Severance is guaranteed by the licence.** Anyone may fork and take the code
-  with them; nobody's copyright is taken from them (CLA v2's narrow permission covers
-  GPL-3.0 and MIT only, D55, and changes which of those two carries the work, nothing
-  else). This is not
+  with them; nobody's copyright is taken from them (the MIT licence carries the
+  work from 0.10.0; prior releases remain GPL-3.0, D55). This is not
   a clause the project grants — it is the reason the project can ask for trust at
   all, and it is worth stating in a governance document so that no future reader
   mistakes the maintainer's authority for ownership of the work. **IN FORCE.**
@@ -195,7 +194,7 @@ was the owner's, taken against Torc's offer of 48.
 ## 6. How consensus on a major is expressed
 
 **What counts as a major.** A version that changes a default people rely on,
-removes a capability, changes the licence or the CLA, or opens the Alpha gate for
+removes a capability, changes the licence or the contributor terms (the DCO), or opens the Alpha gate for
 a feature by default. Not "a big release"; a release that changes what someone
 already depends on.
 
@@ -218,7 +217,7 @@ not a compromise between consensus and authority — it is authority made
 answerable, which is the only version of it that survives contact with a
 community.
 
-**What consensus cannot do.** It cannot amend the licence or the CLA. It cannot
+**What consensus cannot do.** It cannot amend the licence or the contributor terms (the DCO). It cannot
 overrule the evidence rule. It cannot be bought: a membership, a sponsorship or a
 bounty never carries a vote, or the consensus becomes pay-to-play. **ADOPTED,
 2026-11-11 (D45), including the clause that money never buys a vote** — the one to
@@ -239,10 +238,10 @@ keep if only one is kept.
 
 ## 8. What this document does not do
 
-- It does not change the licence or the CLA. There is no relicensing.
+- It does not change the licence or the contributor terms (the DCO). There is no relicensing.
 - It does not create an entity, a board, a membership class or a treasury.
-- It does not make commercial activity a condition of anything. Work inside
-  GPL-3.0 — support, integration, training, hosting and operations, a separate
+- It does not make commercial activity a condition of anything. Work under the
+  MIT licence — support, integration, training, hosting and operations, a separate
   fleet console, marks and partnership, memberships, bounties, grants — is not
   governed by this document and cannot change a release decision.
 

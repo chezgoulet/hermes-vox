@@ -1560,3 +1560,19 @@ slice, not a theme; the D41–D44 gates are unchanged.
 
 **Why.** The owner asked (2026-12-16) for more frequent releases that rev the 0.x line with
 smaller scopes; the themed-series practice held 0.9.1 open for weeks while work accumulated.
+
+## D57 — M4/M5 landed: DCO replaces the CLA and the living documents are MIT
+
+Set 2026-12-19, by the House under the owner's direction (D55).
+
+**The decision.** The MIT migration's M4 and M5 are complete: `CLA.md` and
+`.github/workflows/cla.yml` are removed and `.github/workflows/dco.yml` requires a DCO 1.1
+`Signed-off-by:` trailer on every commit in a pull request; `LICENSE` is MIT with the
+copyright line `Chez Goulet LLC (chezgoulet.org)`; `NOTICE`, `README.md`, `CONTRIBUTING.md`,
+`docs/GOVERNANCE.md`, `docs/FDROID.md`, `docs/fdroiddata/com.hermesvox.yml`, the app skill
+and the remaining living GPL-only claims state MIT, with prior releases remaining GPL-3.0
+(D55). The legacy `libs/sherpa-onnx-1.13.6.aar.age` blob is removed. The 0.10.0 release
+note carries the D55 line and reasons verbatim. No tag, release, or site change was made.
+
+**Why.** D55 (2026-12-16) directs the move; M3's audit left the legacy blob and the living
+GPL-only prose as the remaining tree-scan blockers, both cleared here.
