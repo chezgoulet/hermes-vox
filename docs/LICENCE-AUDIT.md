@@ -44,13 +44,20 @@ for so in $(unzip -Z1 "$apk" | grep '^lib/.*\.so$'); do
 done
 ```
 
-The three Gradle dependency reports ran green. An existing 0.10.0 debug APK from a sibling
-worktree was also cross-checked with the APK command above (18 native libraries including
-`liblitertlm_jni.so`); it gave no additional findings.
+The three Gradle dependency reports ran green. The sha256-pinned sherpa-onnx 2.0.4 AAR scan above is
+the primary reproducible native-library evidence. As a cross-check only, an existing 0.10.0 debug
+APK from the sibling `r1` worktree
+(`/home/c/big/git/hermes-vox-wt/r1/android/app/build/outputs/apk/debug/hermes-vox-0.10.0.apk`) was
+scanned with the APK command above (18 native libraries including `liblitertlm_jni.so`); it gave no
+additional findings.
 
 ## Author audit
 
 Command: `git log --all --format='%an <%ae>' | sort | uniq -c | sort -nr`
+
+These counts are a pre-commit `--all` snapshot taken before this audit commit was made; the audit
+commit itself adds one House (`Forge`) commit, so a later `--all` count shows one more Forge commit
+than the table below. Subtract it to reproduce these numbers.
 
 | Author | Commits (all refs) | Identity |
 |---|---:|---|
@@ -137,8 +144,10 @@ C++ API, JNI):
 ## Tree scan result
 
 - **Source headers/imports** — Kotlin/Android sources under `android/app/src/main` contain no
-  GPL-family imports or headers; the only third-party source import is
-  `org.apache.commons.compress` (Apache-2.0). `SherpaTts.kt` mentions GPL only in a comment
+  GPL-family imports or headers. Beyond the tabled components and platform/bundled APIs
+  (`androidx.*`, `com.k2fsa.sherpa.onnx.*`, `com.google.ai.edge.litertlm.*`, `android.*`/`org.json`),
+  the only non-platform third-party source import is `org.apache.commons.compress` (Apache-2.0).
+  `SherpaTts.kt` mentions GPL only in a comment
   recording that the 2.x runtime is GPL-free and dropped espeak-ng. The Gradle wrapper scripts
   carry the generated Apache-2.0 header.
 - **Assets** — `android/app/src/main/assets/clips/` holds 13 House-generated PCM clips
@@ -148,24 +157,34 @@ C++ API, JNI):
   `Chez Goulet LLC (chezgoulet.org)`, GPL rationale, espeak-ng and stale Piper/French-voice
   entries removed, scaffold MIT notice added, component notices and model terms kept. No
   GPL/AGPL/LGPL string remains in `NOTICE`.
-- **Legacy encrypted blob** — `libs/sherpa-onnx-1.13.6.aar.age` is an opaque age-encrypted
-  historical artifact, not referenced by Gradle (`android/app/build.gradle` uses
-  `android/app/libs` + the pinned 2.0.4 AAR) and deleted by the F-Droid recipe's `prebuild`.
-  It is not part of the built app.
+- **Legacy encrypted blob** — `libs/sherpa-onnx-1.13.6.aar.age` (47 MB, tracked at `HEAD`, added
+  in `9d5da06a` for the pre-2.0 AAR whose espeak-ng linkage was the old `NOTICE`'s GPL rationale) is
+  an opaque age-encrypted historical artifact. It is not referenced by Gradle (`android/app/build.gradle`
+  uses `android/app/libs` + the pinned 2.0.4 AAR) and is deleted by the F-Droid recipe's `prebuild`,
+  so it is not part of the built app; however, it remains in the repository tree and a source
+  clone. As an opaque encrypted artifact its contents are unreadable, so under the tree-scan
+  requirement it is at best **unknown**, not clean. It is outside this lane's allowed files and
+  must be removed before the tree can be called MIT-clean.
 - **GPL-family prose outside `LICENSE`/`NOTICE`** — living status/governance docs still name
   GPL-3.0 as the current licence (`README.md`, `CLA.md`, `CONTRIBUTING.md`, `docs/DECISIONS.md`
   D11/D55, `docs/FDROID.md`, `docs/GOVERNANCE.md`, `docs/fdroiddata/com.hermesvox.yml`,
-  `skills/hermes-vox-app/SKILL.md`, `tools/sttbench/corpus/README.md`) and archive docs record
+  `skills/hermes-vox-app/SKILL.md`, `tools/sttbench/corpus/README.md`, and
+  `docs/WAKE-WORD-RESEARCH.md:349` "in a GPL-3.0, F-Droid app") and archive docs record
   its history (`docs/archive/`). These are documentation references, not licence grants or
   linked code; M4/M5 owns flipping them.
 
 ## Open items
 
-None for M3. (The M4 contributor-terms change and M5 licence/document flip are separate lanes
-and deliberately untouched here.)
+- **Mandatory blocker for the M4/M5 flip:** delete the tracked legacy blob
+  `libs/sherpa-onnx-1.13.6.aar.age` before the tree can be called MIT-clean. It is unreadable
+  (opaque encrypted), remains in clones, and is outside M3's allowed files; removal is left for
+  M5. (The M4 contributor-terms change and M5 licence/document flip are separate lanes and
+  deliberately untouched here.)
 
 ## Verdict
 
-**zero GPL-family hits** — no GPL/AGPL/LGPL code, dependency, linked native library, shipped
-asset, or model term remains in the tree/build; `LICENSE` and current-status prose remain GPL
-only until the M4/M5 flip.
+**Zero GPL-family hits in the built app and its dependencies** — no GPL/AGPL/LGPL code,
+dependency, linked native library, shipped asset, or model term is in the APK/build; `LICENSE`
+and current-status prose remain GPL only until the M4/M5 flip. **The tree is not yet MIT-clean**
+while the tracked legacy `libs/sherpa-onnx-1.13.6.aar.age` blob remains (unknown contents);
+removing it is a mandatory M5 blocker.
