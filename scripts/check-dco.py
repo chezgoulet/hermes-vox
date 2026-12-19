@@ -96,8 +96,8 @@ def _run(repo: Path, *args: str) -> str:
             "GIT_COMMITTER_EMAIL": "selftest@example.com",
         }
     )
-    # Drop inherited author/committer identity overrides only where needed; keep
-    # config local so the self-test never touches the caller's repos.
+    # Override any inherited author/committer identity in the child environment;
+    # keep config local so the self-test never touches the caller's repos.
     return subprocess.run(
         ["git", *args], check=True, capture_output=True, text=True, cwd=repo, env=env
     ).stdout
