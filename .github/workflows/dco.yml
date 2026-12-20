@@ -1,0 +1,31 @@
+name: DCO
+
+# Every commit in a pull request must carry a DCO 1.1 sign-off:
+#   Signed-off-by: Name <email>
+# matching the commit author identity. No third-party licence service is involved.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  dco:
+    name: DCO sign-off
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the pull request history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check Signed-off-by trailers
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # A missing sign-off makes scripts/check-dco.py exit non-zero (sys.exit(1)), so the check
+        # stays red until the commit is signed off; merge commits are skipped.
+        run: python3 scripts/check-dco.py --base "$BASE_SHA" --head "$HEAD_SHA"

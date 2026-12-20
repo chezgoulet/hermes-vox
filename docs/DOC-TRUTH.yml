@@ -362,11 +362,11 @@
   file: .github/workflows/ci.yml
   match: 'branches: \[testing, main\]'
 
-- id: contributing-cla-red-until-signed
+- id: contributing-dco-red-until-signed
   says: "the check stays red"
   doc: CONTRIBUTING.md
-  file: .github/workflows/cla.yml
-  match: "sys.exit"
+  file: scripts/check-dco.py
+  match: '(?s)if failures:.*?return 1.*?sys\.exit\(main\(\)\)'
 
 - id: privacy-backup-off
   says: "Android backup is off"

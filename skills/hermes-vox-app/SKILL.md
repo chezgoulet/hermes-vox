@@ -3,7 +3,7 @@ name: hermes-vox-app
 description: "Teach and operate Hermes Vox, the Android voice client. Use when someone asks what the app can do, where a setting lives, what a log line means, why a call, transcript, voice, model download, phone action, approval or Presence layer misbehaves, or how to check that one of those answers is still true."
 version: 2.0.0
 author: Hermes Vox maintainers
-license: GPL-3.0
+license: MIT
 ---
 
 # Hermes Vox — the app, for an agent that has never seen it
@@ -1102,8 +1102,8 @@ Silero VAD and Whisper base.en
 - **Supertonic**'s catalogue description names its upstream licence (OpenRAIL-M), but that is
   the model card's note, not a download gate
   (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `OpenRAIL-M`).
-- Everything else is permissively licensed upstream; the app itself is GPL-3.0 because
-  sherpa-onnx's TTS statically links espeak-ng (docs/archive/RELEASE-0.9.0.md `- **GPL-3.0.** The app is GPL-3.0 because sherpa-onnx's TTS statically links`).
+- Everything else is permissively licensed upstream; the app itself is MIT-licensed from
+  0.10.0, and prior releases remain GPL-3.0 (docs/RELEASE-0.10.0.md `Hermes Vox is now MIT-licensed. Prior releases remain GPL-3.0.`).
 
 ### What cannot co-exist comfortably on a small device
 

@@ -1,6 +1,8 @@
 Hermes Vox
 Copyright (C) 2026 Chez Goulet LLC (chezgoulet.org)
 
+Hermes Vox is MIT-licensed from 0.10.0; see `LICENSE`.
+
 This product includes software developed by:
 
   - sherpa-onnx (k2-fsa) — Apache-2.0

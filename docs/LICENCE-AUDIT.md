@@ -188,3 +188,14 @@ dependency, linked native library, shipped asset, or model term is in the APK/bu
 and current-status prose remain GPL only until the M4/M5 flip. **The tree is not yet MIT-clean**
 while the tracked legacy `libs/sherpa-onnx-1.13.6.aar.age` blob remains (unknown contents);
 removing it is a mandatory M5 blocker.
+
+## M5-closed addendum (2026-12-19)
+
+Recorded after the M4/M5 flip landed; the M3 findings above are kept intact as the record at
+`86093b3d`.
+
+- `libs/sherpa-onnx-1.13.6.aar.age` is removed from the tree (commit `c189f999`).
+- `LICENSE` is flipped to MIT (commit `eb7f4ccb`), matching `NOTICE`.
+- `.github/workflows/dco.yml` replaces the CLA check with a DCO 1.1 sign-off check.
+- The living GPL-only prose and metadata named above are flipped to MIT (D57).
+- Open items for M4/M5: none.
