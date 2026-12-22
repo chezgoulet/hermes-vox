@@ -1,5 +1,7 @@
 # Licence audit — MIT migration (M3)
 
+> **Status 2026-12-21 (D61):** the MIT relicense was withdrawn before release; Hermes Vox remains **GPL-3.0** (0.10.0 and prior releases). The M3 findings below remain as the audit record; the tree still contains no GPL-family third-party code or espeak-ng, and the DCO remains. Piper restoration is a separate engineering lane.
+
 **Date:** 2026-12-18
 **Commit audited:** `86093b3d76892195d16b3641cae26fb29e170bb2` (`feat-mit-m3`, off `origin/testing`)
 **Scope:** the source tree at that commit, its Gradle dependency graph, the pinned sherpa-onnx

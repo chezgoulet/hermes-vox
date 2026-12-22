@@ -85,7 +85,7 @@ the prebuilt AAR could not be reproduced by the store.
 
 | Field | Value | Why |
 |---|---|---|
-| `License` | `MIT` | MIT-licensed from 0.10.0; prior releases remain GPL-3.0. `NOTICE` lists every component. |
+| `License` | `GPL-3.0-only` | Hermes Vox is GPL-3.0; 0.10.0 and prior releases remain GPL-3.0. `NOTICE` lists every component. |
 | `Categories` | `Connectivity` | The app connects to a gateway the user runs. |
 | `Repo`, `RepoType` | `git`, `https://github.com/chezgoulet/hermes-vox.git` | The source of every version. |
 | `Binaries` | `…/releases/download/v%v/hermes-vox-%v.apk` | The APK we publish; the reference file F-Droid compares its rebuild against. |
@@ -165,7 +165,7 @@ code or assets. The recipe sets no `AntiFeatures:` key, because none apply. The 
 | Does it show ads? | No. No advertising dependency is declared in `android/app/build.gradle`, and the app contacts no ad host. |
 | Does it track the user? | No. There is no analytics, telemetry or crash-reporting SDK (`PRIVACY.md` §5). The app contacts the gateway the user configures, and the model hosts the user downloads from. |
 | Does it depend on a non-free network service? | No. It has no hosted service of its own; the gateway is the user's. Model downloads come from GitHub releases and Hugging Face, which are free network services. |
-| Is it a non-free dependency? | No. The shipped dependencies are Apache-2.0 and MIT (the app itself is MIT from 0.10.0; `NOTICE` lists every component). |
+| Is it a non-free dependency? | No. The shipped dependencies are Apache-2.0 and MIT; the app itself is GPL-3.0 and `NOTICE` lists every component. |
 | Does it ship non-free assets? | No model weights are in the APK. They are data, downloaded on first use from their upstream hosts (`ModelCatalog.kt`), and each row states its licence. The one row whose licence is a click-through — Nemotron, under the NVIDIA Open Model License — is gated on accepting it before download. |
 | Does it contain prebuilt binaries? | The speech runtime, the only native library the app's own build compiles, is built from the pinned submodule in the recipe. The rest of the native code ships in Maven artifacts: onnxruntime-android (Maven Central) and litertlm-android (Google Maven), the same artifacts the app depends on at runtime. |
 | Is the signature ours? | Yes. `Binaries:` plus `AllowedAPKSigningKeys` make F-Droid verify, and then serve, the APK we signed. |

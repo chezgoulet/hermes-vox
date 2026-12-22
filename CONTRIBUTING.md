@@ -60,8 +60,7 @@ one coherent change at a time, with an imperative subject and a conventional pre
 
 ## The licence and the DCO
 
-The project is MIT-licensed from 0.10.0 ([`LICENSE`](LICENSE)); prior releases (0.9.x and
-earlier) remain GPL-3.0. Contributions arrive under the project licence. There is no CLA —
+The project is GPL-3.0 ([`LICENSE`](LICENSE)) from 0.10.0 forward; prior releases also remain GPL-3.0. Contributions arrive under the project licence. There is no CLA —
 no contributor licence agreement to sign and no bot to agree with.
 
 Every commit must carry a Developer Certificate of Origin (DCO 1.1) sign-off. The DCO is
@@ -227,8 +226,7 @@ read.
 - **Your sign-off on record.** The `Signed-off-by:` trailer in each commit is the record,
   in the history, with your name and email beside it.
 - **Authorship of your commits**, which the history keeps.
-- **The change itself**, under the project's MIT licence (prior releases remain
-  GPL-3.0), in the repository and in the APKs built from it.
+- **The change itself**, under the project's GPL-3.0 licence, in the repository and in the APKs built from it.
 
 ## What a contribution writes and changes
 
