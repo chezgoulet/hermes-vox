@@ -26,10 +26,10 @@ This governs **the release**: how a version is decided, gated, cut, published,
 and withdrawn. It is the standing agreement between the maintainer, the
 contributors, and the people who install the result.
 
-It does not govern the licence — MIT from 0.10.0 (prior releases remain GPL-3.0,
-D55) — the contributor terms (contributions arrive under the project licence with a
-Developer Certificate of Origin `Signed-off-by`, DCO 1.1; the CLA was retired in M4,
-D55), the code of conduct in the community space (`docs/COMMUNITY.md`), or the design
+It does not govern the licence — GPL-3.0 (D11; the planned MIT relicense in D55 was
+withdrawn by D61) — the contributor terms (contributions arrive under the project licence
+with a Developer Certificate of Origin `Signed-off-by`, DCO 1.1; the CLA was retired in
+M4, D55), the code of conduct in the community space (`docs/COMMUNITY.md`), or the design
 of the product.
 
 ## 2. Where authority sits
@@ -43,8 +43,8 @@ of the product.
   before a major, and its objection is recorded. It does not merge, tag or veto.
   **RECOMMENDED.**
 - **Severance is guaranteed by the licence.** Anyone may fork and take the code
-  with them; nobody's copyright is taken from them (the MIT licence carries the
-  work from 0.10.0; prior releases remain GPL-3.0, D55). This is not
+  with them; nobody's copyright is taken from them (the GPL-3.0 licence carries the
+  work; D11, D61). This is not
   a clause the project grants — it is the reason the project can ask for trust at
   all, and it is worth stating in a governance document so that no future reader
   mistakes the maintainer's authority for ownership of the work. **IN FORCE.**
@@ -240,8 +240,8 @@ keep if only one is kept.
 
 - It does not change the licence or the contributor terms (the DCO). There is no relicensing.
 - It does not create an entity, a board, a membership class or a treasury.
-- It does not make commercial activity a condition of anything. Work under the
-  MIT licence — support, integration, training, hosting and operations, a separate
+- It does not make commercial activity a condition of anything. Work using the
+  code — support, integration, training, hosting and operations, a separate
   fleet console, marks and partnership, memberships, bounties, grants — is not
   governed by this document and cannot change a release decision.
 

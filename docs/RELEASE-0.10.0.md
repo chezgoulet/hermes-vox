@@ -1,4 +1,4 @@
-# Hermes Vox 0.10.0 — the honest alpha panel
+# Hermes Vox 0.10.0 — The Reset Release
 
 `versionCode` **152**. The R1 lane: the alpha panel and its switches tell the truth, and the
 acknowledgement clips actually answer. *"Nothing on the alpha panel is a switch that does nothing,
@@ -9,20 +9,11 @@ committed acknowledgement clip plays and how a failed play is logged, and versio
 carries no transport, service-lifecycle or network change. The owner's device sitting, the tag and
 the release stay outside this lane.
 
-## MIT licence (M4/M5)
+## Licence — GPL-3.0 stays
 
-Hermes Vox is now MIT-licensed. Prior releases remain GPL-3.0.
+Hermes Vox remains GPL-3.0. The planned move to MIT (D55/D57) was withdrawn by the owner on 2026-12-21 (D61); no 0.10.0 artifact shipped under MIT. Prior releases also remain GPL-3.0 and are not re-tagged or deleted.
 
-The owner's reasons (D55, 2026-12-16), verbatim:
-
-- Changing to MIT specifically to show gratitude for all the interest, support, and contribution.
-- To reduce friction to use and contribution.
-- To encourage its use in user's own endeavors.
-
-The runtime is sherpa-onnx 2.0.4 (Piper removed in M1). The M3 licence audit and the M4/M5
-contributor-terms and licence/document flip landed in this branch: `LICENSE` and `NOTICE`
-are MIT, the CLA is replaced by the DCO check, and the living docs, F-Droid metadata and app
-skill state MIT. Prior releases remain GPL-3.0 and are not re-tagged or deleted.
+The runtime is sherpa-onnx 2.0.4 (Piper removed in M1). The M3 licence audit and the M4/M5 contributor-terms work remain: the CLA is replaced by the DCO check (`Signed-off-by`), while `LICENSE`, `NOTICE`, the living docs, F-Droid metadata and the app skill state GPL-3.0. The DCO, CLA retirement, M2 clean-room and M3 audit are kept.
 
 ## Also in this release
 
@@ -37,9 +28,7 @@ skill state MIT. Prior releases remain GPL-3.0 and are not re-tagged or deleted.
   Supertonic 3 bundle and the fidelity docs record its measured word-loss numbers.
 - **M3 — licence audit (#644).** Already in `testing`. `docs/LICENCE-AUDIT.md` audits the tree,
   dependency graph and pinned runtime; the legacy encrypted AAR blob is removed in M5.
-- **M4/M5 — CLA to DCO and the MIT flip.** `.github/workflows/dco.yml` replaces the CLA check;
-  `LICENSE`, `NOTICE`, the living docs, F-Droid metadata and app skill state MIT. Prior releases
-  remain GPL-3.0.
+- **M4/M5 — CLA to DCO; MIT flip withdrawn.** `.github/workflows/dco.yml` replaces the CLA check. The planned licence/document flip to MIT was withdrawn before release (D61); `LICENSE`, `NOTICE`, the living docs, F-Droid metadata and app skill state GPL-3.0. Prior releases remain GPL-3.0.
 
 ## 0. Scope — when the cut begins (2026-12-17)
 

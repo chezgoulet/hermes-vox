@@ -84,6 +84,11 @@ class ReleaseNotesTest {
         val note = ReleaseNotes.forVersion(152)
         assertNotNull("versionCode 152 must have a note", note)
         assertEquals("0.10.0", note!!.versionName)
+        assertEquals("The Reset Release", note.title)
+        assertEquals(
+            "Hermes Vox remains GPL-3.0. Thank you to everyone who contributed, tested and filed issues along the way — this release is yours too.",
+            note.bullets.first(),
+        )
         assertTrue(note.bullets.any {
             it == "Nothing on the alpha panel is a switch that does nothing, and it answers me when it acknowledges."
         })

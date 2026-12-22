@@ -252,8 +252,7 @@ how the pieces fit together and where the phone/host boundary is. Feature docume
 
 ## License and credits
 
-[MIT](LICENSE). Prior releases (0.9.x and earlier) remain GPL-3.0. [NOTICE](NOTICE) lists
-the components. On-device models are downloaded separately and keep their own terms.
+[GPL-3.0](LICENSE). [NOTICE](NOTICE) lists the components. On-device models are downloaded separately and keep their own terms.
 
 Hermes Vox is built on [Hermes Agent](https://hermes-agent.nousresearch.com) by
 [Nous Research](https://nousresearch.com), and on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
