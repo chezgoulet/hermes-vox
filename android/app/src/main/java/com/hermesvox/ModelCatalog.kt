@@ -114,9 +114,9 @@ object ModelCatalog {
             ModelLicence("NVIDIA Open Model License Agreement",
                 "Licensed by NVIDIA Corporation under the NVIDIA Open Model License",
                 "https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b")),
-        ModelSpec("gemma-e2b", "Gemma 4 E2B (presence)", "express", "gemma-4-E2B-it.litertlm", 2588.1,
+        ModelSpec("gemma-e2b", "Gemma 4 E2B (presence)", "express", "gemma-4-E2B-it.litertlm", 2481.8,
             "On-device expression layer for Presence", true, 15,
-            "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c", false,
+            "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415", false,
             "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm",
             "Optional on-device presence layer — the being, its asides and its voice; runs on the GPU")
     )
