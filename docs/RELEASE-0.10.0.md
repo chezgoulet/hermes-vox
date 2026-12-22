@@ -1,6 +1,10 @@
 # Hermes Vox 0.10.0 — The Reset Release
 
-`versionCode` **152**. The R1 lane: the alpha panel and its switches tell the truth, and the
+`versionCode` **152**. The Reset Release: a little polish, a little cleanup, dusting off the cobwebs,
+and getting development momentum rolling again. Versioning, governance and the roadmap are reset so
+they make sense from here.
+
+The R1 lane: the alpha panel and its switches tell the truth, and the
 acknowledgement clips actually answer. *"Nothing on the alpha panel is a switch that does nothing,
 and it answers me when it acknowledges."*
 

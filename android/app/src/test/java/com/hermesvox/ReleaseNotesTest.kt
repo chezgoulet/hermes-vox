@@ -86,7 +86,7 @@ class ReleaseNotesTest {
         assertEquals("0.10.0", note!!.versionName)
         assertEquals("The Reset Release", note.title)
         assertEquals(
-            "Hermes Vox remains GPL-3.0. Thank you to everyone who contributed, tested and filed issues along the way — this release is yours too.",
+            "A reset release: a little polish, a little cleanup, dusting off the cobwebs, and getting development momentum rolling again. Versioning, governance and the roadmap are reset so they make sense from here. Thank you to everyone who contributed, tested and filed issues along the way.",
             note.bullets.first(),
         )
         assertTrue(note.bullets.any {
