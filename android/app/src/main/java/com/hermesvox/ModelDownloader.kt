@@ -113,6 +113,7 @@ class ModelDownloader(context: Context) {
         try {
             tmpDir.deleteRecursively(); tmpDir.mkdirs()
             unpkg(part, tmpDir, spec.file, spec.id)
+            File(tmpDir, ModelCatalog.INSTALL_STAMP).writeText(spec.sha256.trim().lowercase())
             val dir = ModelCatalog.modelDir(context, spec.id)
             dir.deleteRecursively(); dir.parentFile?.mkdirs()
             if (!tmpDir.renameTo(dir)) return "unpack swap failed"
