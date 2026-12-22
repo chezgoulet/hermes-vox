@@ -114,9 +114,9 @@ object ModelCatalog {
             ModelLicence("NVIDIA Open Model License Agreement",
                 "Licensed by NVIDIA Corporation under the NVIDIA Open Model License",
                 "https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b")),
-        ModelSpec("gemma-e2b", "Gemma 4 E2B (presence)", "express", "gemma-4-E2B-it.litertlm", 2588.1,
+        ModelSpec("gemma-e2b", "Gemma 4 E2B (presence)", "express", "gemma-4-E2B-it.litertlm", 2481.8,
             "On-device expression layer for Presence", true, 15,
-            "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c", false,
+            "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415", false,
             "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm",
             "Optional on-device presence layer — the being, its asides and its voice; runs on the GPU")
     )
@@ -250,23 +250,68 @@ object ModelCatalog {
         "duration_predictor.int8.onnx", "text_encoder.int8.onnx", "vector_estimator.int8.onnx",
         "vocoder.int8.onnx", "tts.json", "unicode_indexer.bin", "voice.bin")
 
-    fun isInstalled(context: Context, id: String): Boolean {
-        val d = modelDir(context, id)
+    /**
+     * Exact sizes of the Supertonic 3 engine files. Used only to validate an install that
+     * predates [INSTALL_STAMP] (0.9.1.4 kept the v1.6 bundle in the same `models/supertonic`
+     * directory with the same seven names, so filename presence alone called it installed).
+     */
+    val SUPERTONIC_FILE_SIZES: Map<String, Long> = linkedMapOf(
+        "duration_predictor.int8.onnx" to 3_700_147L,
+        "text_encoder.int8.onnx" to 36_416_150L,
+        "vector_estimator.int8.onnx" to 78_400_833L,
+        "vocoder.int8.onnx" to 25_991_073L,
+        "tts.json" to 8_253L,
+        "unicode_indexer.bin" to 262_144L,
+        "voice.bin" to 517_168L,
+    )
+
+    /**
+     * Written by [ModelDownloader] after an archive's sha256 has been verified and its files
+     * unpacked. Its content is the pinned artifact sha256, so a model id whose artifact is
+     * bumped (e.g. Supertonic v1.6 -> 3) cannot keep serving the old directory as installed.
+     */
+    const val INSTALL_STAMP = ".installed-sha256"
+
+    fun isInstalled(context: Context, id: String): Boolean = isInstalledIn(modelDir(context, id), id)
+
+    /** [isInstalled] against an explicit model directory, so the install rule is testable off-device. */
+    internal fun isInstalledIn(d: File, id: String): Boolean {
         val markers = when {
             // int8 or fp32 weights (OfflineWhisperStt prefers int8 and prunes fp32 once int8 is in use).
-            id.startsWith("whisper-") -> return File(d, "tokens.txt").exists() &&
-                listOf("encoder", "decoder").all { p ->
-                    File(d, "$p.onnx").exists() || File(d, "$p.int8.onnx").exists() ||
-                        d.listFiles()?.any { it.name.endsWith("-$p.int8.onnx") } == true
-                }
+            id.startsWith("whisper-") -> null
             id == "parakeet-v2" -> listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")
             id == NEMOTRON_STREAM_ID -> STREAMING_TRANSDUCER_FILES
             id == "silero-vad" -> listOf("silero_vad.onnx")
             id == "supertonic" -> SUPERTONIC_FILES
             id == "gemma-e2b" -> listOf("gemma-4-E2B-it.litertlm")
-            else -> return d.exists() && (d.listFiles()?.isNotEmpty() == true)
+            else -> null
         }
-        return markers.all { File(d, it).exists() }
+        val hasFiles = if (id.startsWith("whisper-")) {
+            File(d, "tokens.txt").exists() &&
+                listOf("encoder", "decoder").all { p ->
+                    File(d, "$p.onnx").exists() || File(d, "$p.int8.onnx").exists() ||
+                        d.listFiles()?.any { it.name.endsWith("-$p.int8.onnx") } == true
+                }
+        } else if (markers != null) {
+            markers.all { File(d, it).isFile }
+        } else {
+            d.exists() && (d.listFiles()?.isNotEmpty() == true)
+        }
+        if (!hasFiles) return false
+        val spec = blessed.firstOrNull { it.id == id } ?: return true
+        val expected = spec.sha256.trim().lowercase()
+        val stamp = File(d, INSTALL_STAMP)
+        if (stamp.isFile) {
+            val got = try { stamp.readText().trim().lowercase() } catch (_: Throwable) { return false }
+            return got == expected
+        }
+        // A pre-stamp install: filename presence is all 0.9.x checked, which is why the
+        // v1.6 Supertonic bundle survived the v3 catalogue bump. Only accept the legacy
+        // directory if its engine files are the v3 bundle's exact sizes. Other models keep
+        // their historical directory accepted so an upgrade does not force a huge re-download.
+        return if (id == "supertonic") {
+            SUPERTONIC_FILE_SIZES.all { (name, size) -> File(d, name).length() == size }
+        } else true
     }
 
     /** The blessed default for a pipeline kind; null if not yet downloaded. */
