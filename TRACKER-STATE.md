@@ -1,5 +1,7 @@
 # Tracker state — after the 0.9.x pass (2026-11-11/12)
 
+> **Superseded 2026-12-21** by `ROADMAP.md`. Kept as a record of the 0.9.x work.
+
 What the tracker pass did, and why. Every action below left an evidence-bearing comment on its issue:
 the `file:line` or log fact that justified it. Nothing was closed silently. The plan this serves is
 `ROADMAP.md`, sequenced by `SPRINT-PLAN.md`. The evidence behind it is `docs/REVIEW-0.9.x.md`.

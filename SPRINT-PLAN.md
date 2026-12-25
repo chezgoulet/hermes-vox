@@ -1,5 +1,7 @@
 # Sprint plan — how the 0.9.x series is worked
 
+> **Superseded 2026-12-21** by `ROADMAP.md`. Kept as a record of the 0.9.x work.
+
 `ROADMAP.md` is the plan of record: what each release is for, and in what order. This document is how
 the next work is sequenced to get there. `ROADMAP.md` and this document now agree: the fourteen changes below were signed off on
 2026-11-12 and are written into the roadmap, so the sequence is the plan rather than a proposal. The changes come from the 0.9.x review

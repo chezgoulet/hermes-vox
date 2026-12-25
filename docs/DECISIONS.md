@@ -1579,6 +1579,39 @@ note carries the D55 line and reasons verbatim. No tag, release, or site change 
 **Why.** D55 (2026-12-16) directs the move; M3's audit left the legacy blob and the living
 GPL-only prose as the remaining tree-scan blockers, both cleared here.
 
+## D58 — What Vox is, now that there is an official app
+
+Set 2026-12-21, by the owner.
+
+**The decision.** Nous Research released Hermes Mobile on 2026-12-16. Vox is the best open,
+self-hosted voice for your own Hermes agent on Android, with no closed cloud needed, and Presence is
+its lab. It serves the owner's household and the community that formed around it. Every three months
+the two are compared on one phone; if the official app has good on-device voice, Vox becomes the
+Presence lab and offers its voice work upstream.
+
+## D59 — Phone tools is removed
+
+Set 2026-12-21, by the owner. Supersedes D34–D37 and the Phone tools half of D38.
+
+**The decision.** The feature leaves in 0.11 with its server, settings and permissions. The code is
+kept on a tagged commit. No second app is started for it. What stands from D38: the phone parses
+nothing, every voice turn goes to the mind, and Presence never acts.
+
+**Why.** It was about a quarter of the app's code and took more commits in November than the core
+voice files, for something outside what the app is for.
+
+## D60 — The roadmap of 2026-12-21
+
+Set 2026-12-21, by the owner. Replaces D50's series and amends D47 and D51.
+
+**The decision.** `ROADMAP.md` carries one release thread (0.11 smaller and honest, 0.12 faster, 0.13
+interruption, 0.14 fits your phone), with Presence, languages and small fixes alongside. Stable
+releases are first published as a candidate, for three testers' approval or seven days. Presence
+speaks instant prepared lines first and live commentary about real events in longer waits, with
+models sized to the phone.
+
+**Amends D38.** Continuous listening loses its Presence requirement when it is dissolved in 0.14.
+
 **Withdrawn in part 2026-12-21 by D61.** The MIT licence flip and MIT prose/metadata are reverted; the DCO, CLA retirement, M2 clean-room and M3 audit remain. Hermes Vox is GPL-3.0, including 0.10.0.
 
 ## D61 — Hermes Vox stays GPL-3.0; the MIT relicense is withdrawn

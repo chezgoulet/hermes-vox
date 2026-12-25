@@ -1,5 +1,7 @@
 # Plan of attack — to the best version of this app
 
+> **Superseded by `../ROADMAP.md`, 2026-12-21.** Kept for its reasoning.
+>
 > **Superseded in part, 2026-11-13.** The sequence and the effort convention now live in
 > `ROADMAP.md` § *The series — rebuilt 2026-11-13*: six milestones, effort **classes**, and no
 > durations. What stands here is the reasoning — the MVP definition, the measurement principle that
