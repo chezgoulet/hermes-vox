@@ -228,7 +228,7 @@ class WaitPromptTest {
             .substringAfter("// ---- The wait prompt (not an approval)")
             .substringBefore("0.9.1 soak: an utterance arrived while [request]'s card is up")
         assertTrue("the wait path exists", waitBlock.contains("waitUtterance"))
-        for (forbidden in listOf("approvalGate.", "submitApproval(", "ApprovalRequest(", "PhoneAudit")) {
+        for (forbidden in listOf("approvalGate.", "submitApproval(", "ApprovalRequest(")) {
             assertFalse("the wait path must not touch $forbidden", waitBlock.contains(forbidden))
         }
     }

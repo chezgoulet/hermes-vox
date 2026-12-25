@@ -4,7 +4,7 @@ Everything here is **historical**. It is kept because it is the record of how th
 somewhere, and because deleting history is how a lesson gets learned twice. Nothing in this folder
 is a claim about the current build, and `scripts/check-doc-truth.py` does not check it.
 
-**126 files.** Each line names the file and what it was.
+**129 files.** Each line names the file and what it was.
 
 - `0.9.1-SCOPE.md` — 0.9.1 — everything we are building
 - `ACCESSIBILITY-TIER.md` — The accessibility tier: screen control for the agent (#429, Tier 3)
@@ -132,3 +132,6 @@ is a claim about the current build, and `scripts/check-doc-truth.py` does not ch
 - `design-menu-shapes.md` — Shape-Expansion — the maintainer's Shapes (addendum to design menu)
 - `handoff.md` — Hermes Vox — Handoff to the Next Agent
 - `research-on-device-voice-2026-08-27.md` — On-Device Voice Interaction — Open-Source Landscape, Best Practices, and Patterns for Hermes Vox
+- `MCP-PHONE.md` — Your agent acting on your phone
+- `MCP-SURFACE.md` — The `phone` tool's surface
+- `WIRING-phone-apps.md` — Wiring `notification_dismiss` and `apps`

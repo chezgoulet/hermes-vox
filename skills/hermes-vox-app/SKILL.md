@@ -70,12 +70,11 @@ this file uses, and what each one is in this app:
 | **Presence** | The optional on-device layer that gives the agent a body and asides on this phone. Expression only | (docs/ARCHITECTURE.md `It is expression, never authority`) |
 | **Being** | What is drawn on screen: the particle figure and its motion, driven by the call's state | (docs/ARCHITECTURE.md `6,000 stateless particles`) |
 | **Alpha features** | The one master switch that lets unfinished subsystems run at all. Off on a fresh install | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `DEFAULT_MASTER = false`) |
-| **Set** | One named group inside Alpha (Presence, Continuous listening, Turn-taking, Phone tools) that switches one unfinished subsystem on | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_presence"`) |
-| **Tailnet** | The owner's private Tailscale network — the only network the phone's MCP listener binds | (android/app/src/main/java/com/hermesvox/Tailnet.kt `object Tailnet`) |
-| **MCP**, the **phone tool** | Model Context Protocol: the wire the gateway's agent uses to call the one tool named `phone` on this device | (android/app/src/main/java/com/hermesvox/PhoneMcp.kt `event=phone-mcp start`) |
+| **Set** | One named group inside Alpha (Presence, Continuous listening, Turn-taking) that switches one unfinished subsystem on | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_presence"`) |
+| **Tailnet** | The owner's private Tailscale network — the only network the app's file offers bind to | (android/app/src/main/java/com/hermesvox/Tailnet.kt `object Tailnet`) |
 | **Session** | A conversation thread the gateway keeps. Picking one continues that thread instead of starting a new one | (android/app/src/main/java/com/hermesvox/Sessions.kt `fun commandFor`) |
 | **Command** | A `/name` word in the commands sheet that acts on this conversation or on the agent | (android/app/src/main/java/com/hermesvox/CommandCatalog.kt `enum class Group`) |
-| **Approval** | A sign-off the gateway asks for before a consequential step runs; the phone raises it as a card and accepts a tap or a spoken answer | (android/app/src/main/java/com/hermesvox/PhoneApprovals.kt `interface Answerer`) |
+| **Approval** | A sign-off the gateway asks for before a consequential step runs; the phone raises it as a card and accepts a tap or a spoken answer | (android/app/src/main/java/com/hermesvox/core/Approval.kt `class ApprovalGate`) |
 
 **Presence** is the layer that gives the agent a body and a voice on the phone — on by
 default, and switchable off: an on-device Gemma 4 E2B model, the mirrored `VOX.md`, the
@@ -99,8 +98,7 @@ so. If a capability is absent from this table, read section 3 before saying the 
 | **Change which agent you talk to** | the agent's name on the main screen, or `/profiles`; a picker, never an editor | profiles created on the gateway | (android/app/src/main/java/com/hermesvox/MainActivity.kt `agentName.setOnClickListener { profiles.showSwitcher() }`) |
 | **Choose the model for the next turn** | `/models`, or Settings → Agent model | a gateway that serves `/api/model/options` | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `fun bindAgentModel`) |
 | **Offer a file or the clipboard to the agent** | the share row in the commands sheet, or sharing one to Vox from another app | a tailnet address; the file is served from it, never uploaded | (android/app/src/main/java/com/hermesvox/FileOffer.kt `object FileOffer`) |
-| **Let the agent act on the phone** | Settings → Phone tools, then the agent calls its `phone` tool | Alpha's Phone tools set, Tailscale, and one grant per capability group | (android/app/src/main/java/com/hermesvox/PhoneEngine.kt `fun registry(`) |
-| **Answer an approval the agent is waiting on** | the card in the app, or a private notification when Vox is not in front; tap, or answer by voice | a gateway whose turn route carries approval requests | (android/app/src/main/java/com/hermesvox/PhoneApprovals.kt `object PhoneApprovals : PhoneApproval.Surface`) |
+| **Answer an approval the agent is waiting on** | the card in the app during a call; tap, or answer by voice | a gateway whose turn route carries approval requests | (android/app/src/main/java/com/hermesvox/core/Approval.kt `class ApprovalGate`) |
 | **Give the agent a body and a voice on this phone** | Presence, behind Alpha features | the Gemma 4 E2B model, downloaded and able to start | (android/app/src/main/java/com/hermesvox/PresenceGate.kt `const val KEY_PRESENCE_ENABLED = "presence_enabled"`) |
 | **Make Vox the phone's digital assistant** | Settings → Set Digital Assistant to Hermes Vox | Android's assistant role, which Android grants | (android/app/src/main/java/com/hermesvox/AssistRoute.kt `fun target`) |
 | **Teach your agent about this app** | Settings → Entity & Connection → Teach your agent this app, which asks the agent to install this skill | a configured gateway | (android/app/src/main/java/com/hermesvox/AppSkill.kt `fun command`) |
@@ -130,22 +128,19 @@ answer. State it plainly, in these words; none of them is a bug report.
   removed (docs/DECISIONS.md `Desktop and iOS are out of scope`).
 - **No wake word that listens.** The wake-word preview and its enrolment screen were **removed in
   0.10.0**: there is no Wake word set, no Settings row, no enrolment and no detector
-  (docs/WAKE-WORD.md `The wake-word preview was **removed in 0.10.0** (R1.1).`) (android/app/src/main/java/com/hermesvox/AlphaGate.kt `PHONE_TOOLS(`). If a
+  (docs/WAKE-WORD.md `The wake-word preview was **removed in 0.10.0** (R1.1).`). If a
   user says "it doesn't wake on Hey Hermes", the answer is "it cannot; the preview was removed in
   0.10.0 and no detector ships".
 - **No local mind.** The app never reasons, calls tools or stores long-term memory; Gemma
   only expresses (android/app/src/main/java/com/hermesvox/VoxExpress.kt `Gemma NEVER runs the agentic stream`).
-- **No consequential action the owner has not allowed.** The phone's MCP tool offers only the
-  capability groups the owner has granted, and every group starts Off. Off refuses (`not_granted`);
-  Ask raises the phone's own card on every use, whatever the tier; Allow runs without a card. The
-  owner answers by tap or by voice, and the action executes only on a second call carrying that id
-  against the same arguments — so an Allow on a consequential action is a real permission, said
-  plainly on its row. A call naming an action whose group is Off is absent from the advertised
-  `enum` (android/app/src/main/java/com/hermesvox/PhoneGrants.kt `fun advertised(source: Source): List<String>`)
-  (android/app/src/main/java/com/hermesvox/PhoneGrants.kt `val DEFAULT: State = State.OFF`).
-- **No approval bypass on the phone.** A yes needs an unlocked screen and the card's own id: the
-  notification is private, a locked answer is refused as `locked`, and an expired card cannot be
-  answered at all (android/app/src/main/java/com/hermesvox/PhoneApprovals.kt `a locked yes is refused with`).
+- **No acting on the phone.** Phone tools was removed in 0.11: the agent cannot set a timer, read
+  contacts, a calendar or notifications, or open apps through Vox. An upgrade deletes the old token
+  and grants (android/app/src/main/java/com/hermesvox/PhoneToolsRetired.kt `fun obsolete(`). If the
+  gateway still has an MCP entry named `vox`, remove it; nothing answers it any more.
+- **No approval by silence.** Only the choices the gateway offered can be answered, and an unanswered
+  request is denied when its time runs out
+  (android/app/src/main/java/com/hermesvox/core/Approval.kt `DEFAULT_TIMEOUT_MS = 290_000L`). A locked
+  screen does **not** block an answer: a spoken yes during a call counts even with the phone locked.
 - **No automatic install on the gateway.** The app offers to ask the agent to install this
   skill once, and the answer is remembered; it never installs anything on the gateway by
   itself, and a skill the owner disabled for the API server stays off
@@ -194,10 +189,9 @@ answer. State it plainly, in these words; none of them is a bug report.
 | 5 | TTS | on-device | Supertonic 3 (experimental), or the System voice as fallback | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `fun defaultTtsOf(`) |
 | 6 | Presence (optional) | on-device | Gemma 4 E2B via LiteRT-LM on the GPU; speaks asides in the agent's mirrored voice | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("gemma-e2b", "Gemma 4 E2B (presence)", "express", "gemma-4-E2B-it.litertlm", 2481.8,`) |
 | 7 | Avatar + words | on-device | GPU-drawn being and the speech-locked crawl | (docs/ARCHITECTURE.md `6,000 stateless particles`) |
-| 8 | Phone actions | on-device engine, plus a tailnet MCP listener while a call is live | timers, alarms, do-not-disturb, volume, media, device state, clipboard, files, calendar, a contacts lookup by name, the installed-apps list, notifications (a counts-per-app summary while a call is live, one notification's content by id, and dismissal), and handoffs: a text is composed for the owner's messaging app, the dialer opens with a number ready, apps launch or open, and an uninstall opens Android's own confirmation. **The phone takes no turns of its own**: every voice turn goes to the mind, which acts through one MCP tool and gets a result back. The one phrase it matches locally is an approval answer — a few words, never a search over a sentence (android/app/src/main/java/com/hermesvox/core/Approval.kt `never a phrase search over a sentence`). Nothing is sent or dialled by Vox. Every capability group is Off until the owner grants it, and the schema offers only what is granted | (android/app/src/main/java/com/hermesvox/PhoneEngine.kt `fun registry(`) (android/app/src/main/java/com/hermesvox/PhoneGrants.kt `val GROUPS: List<Group> = listOf(`) (android/app/src/main/java/com/hermesvox/AppsAccess.kt `const val ACTION_APPS = "apps"`) (android/app/src/main/java/com/hermesvox/PhoneNotifications.kt `const val ACTION_DISMISS = "notification_dismiss"`) |
 
-The mind is the only peer that sees every turn. Two opt-in legs also touch the network: the
-remote-STT server (3a) and the tailnet MCP listener while a call is live (8). Barge-in cancels
+The mind is the only peer that sees every turn. One opt-in leg also touches the network: the
+remote-STT server (3a). Barge-in cancels
 the stream rather than leaving it running
 (docs/ARCHITECTURE.md `A barge-in runs one cut path`).
 
@@ -333,7 +327,7 @@ whose *Recognition* block holds the recogniser; **Voice models**, whose row open
 itself; **Voice & sounds**, the voice followed by the *Sound cues* block; **Appearance**, the
 *Screen* rows and then the *Being* block; **Set Digital Assistant to Hermes Vox** is an ordinary
 row before the gate — then the alpha block, with the Alpha features switch immediately above it:
-Presence, Phone Tools; then About & Diagnostics last. Each section has one restore row, and restoring asks first. A section's title is read from the home row that opened it
+Presence; then About & Diagnostics last. Each section has one restore row, and restoring asks first. A section's title is read from the home row that opened it
 (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `findViewById<TextView>(R.id.set_title).text = sectionTitle(target)`).
 
 ### Alpha features (one block near the end of Settings)
@@ -344,11 +338,10 @@ Presence, Phone Tools; then About & Diagnostics last. Each section has one resto
 | Presence (set) | `alpha_set_presence` | false | Listed first in the panel. Lets Presence run (its own switch then applies). Its description states the cost: about 3 GB of memory while a call is live | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_presence"`) |
 | Continuous listening (set) | `alpha_set_continuous_listening` | false | Lets continuous capture (default on) and semantic endpointing (opt-in, default off) run. Requires Presence, because it is how the being hears: selected without Presence it is inert, and the picker refuses the tap with that line. Its description states about 300 MB more memory during a call | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_continuous_listening"`) |
 | Turn-taking (set) | `alpha_set_turn_taking` | false | The being keeps up mid-conversation: a soft acknowledgement while you talk at length, a quick word to stop it told apart from a new question, and the thread picked up after you cut in. Its acknowledgements need continuous listening; the set itself adds no second gate dependency | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_turn_taking"`) |
-| Phone tools (set) | `alpha_set_phone_tools` | false | The mind acting on the phone: the MCP `phone` tool, its tailnet server and its grants. Independent of Presence — either can be taken without the other | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_phone_tools"`) |
 
 Turning the master off keeps the selections, so turning it back on restores the same sets. The
 master switch is the row immediately above the alpha block, the block holds every gated section
-(Presence, Phone Tools) contiguously before About, and in Hearing the tone, continuous-capture and
+(Presence) contiguously before About, and in Hearing the tone, continuous-capture and
 semantic-endpointing rows are dimmed too. The wake word preview and its set were removed in 0.10.0;
 Set Digital Assistant to Hermes Vox is an ordinary Settings row, reachable with the master off.
 The block's rows, their sections and their sets are one table
@@ -437,27 +430,6 @@ voice replies at all) stays device-wide: it is about how you use the phone, not 
 | Echo guard | `er_echo_skip_ms` | 700 ms | Silences barge capture for this long after Presence speaks, so the phone does not hear itself | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `val curEcho = prefs.getFloat("er_echo_skip_ms", 700f).toInt()`) |
 | Copy diagnostic summary | — | — | Puts the `vox-diag` block on the clipboard for a `presence-report`: build, preset, device, mind side, e2, session counters, on-device model. No transcript, key, URL or hostname. A metric the build cannot measure is omitted, never printed as zero; docs/PRESENCE-REPORTS.md lists what is excluded. This row is the one door to those bytes (`DiagnosticClipboard` copies one block from one collector) | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `row_presence_diag`) |
 | Resync VOX.md | (file, not pref) | not mirrored | Pulls the agent-authored voice-export and mirrors it read-only | (android/app/src/main/java/com/hermesvox/VoxSync.kt `event=vox-resync profile=`) |
-
-### Phone tools (the sheet behind the set)
-
-The Phone tools set in Alpha turns the subsystem on; **Settings → Phone tools** is the screen that
-makes it reachable. Until the agent knows about the phone, the sheet draws one state first —
-*Your agent does not know about this phone yet* — and one action, **Set this up with my agent**,
-which sends one ordinary turn carrying the phone's tailnet URL and its token
-(android/app/src/main/java/com/hermesvox/PhoneSetup.kt `fun prompt(`). The phone's listener opens
-before that turn leaves and stays open for as long as the attempt runs; if it cannot open, nothing
-is sent and the sheet says so.
-
-The grants sit beside the setup. Every capability group starts **Off**, the agent's tool schema
-offers only the groups it may use, and each change is one line:
-`event=phone-grants group=… state=…`
-(android/app/src/main/java/com/hermesvox/PhoneGrantStore.kt `event=phone-grants group=${group.id} state=${wanted.id}`).
-
-**Approvals.** A consequential action stops and asks. The request arrives on the turn, and the
-phone raises it as the app's own card when Vox is in front, or as a private notification when it
-is not; the owner answers by tap or by voice, and an uninstall still opens Android's own
-confirmation. The card expires after two minutes (android/app/src/main/java/com/hermesvox/PhoneApprovals.kt `its two-minute expiry still runs`), and a yes needs an unlocked phone
-(android/app/src/main/java/com/hermesvox/PhoneApprovals.kt `a locked yes is refused with`).
 
 ### Appearance (Screen + Being), About
 
@@ -980,8 +952,6 @@ add it with a reference; if it contradicts a row here, the code wins.
 | `event=er-barge` | Semantic-barge decision on an interruption (e.g. `verdict=cancel_mind reason=semantic-toggle-off`) | A cancel when the user said "go on" = the toggle is off | (android/app/src/main/java/com/hermesvox/VoiceController.kt `er-barge verdict=`) |
 | `event=er-barge-fire` | A staged barge was fired; `hold=staged frames=` | — | (android/app/src/main/java/com/hermesvox/VoiceController.kt `er-barge-fire`) |
 | `event=er-barge-verdict` | What the verdict classifier decided about the interrupting words | — | (android/app/src/main/java/com/hermesvox/VoiceController.kt `er-barge-verdict`) |
-| `event=local-action` | The phone engine's platform-side line for an action the **mind** asked for: `kind=`/`ok=` on the engine path and `event=local-action ring kind=` when a timer fires. It is not a turn path: every utterance goes to the mind, and a local grammar cannot claim one | `ok=false` = the phone could not do it and said so (a missing DND permission is named). There is no local-action handoff; a timer that did not run is the mind's refusal to report | (android/app/src/main/java/com/hermesvox/LocalActions.kt `event=local-action ring kind=$kind id=$id`) |
-| `event=phone-mcp` | The mind acting on the phone: `start url=… port=` when a call opens the listener, `stop served=N` on hangup, `action=<action> ok=true id=…` per call (any of the granted phone actions), `refused reason=no-token / unknown-tool`, `unavailable reason=no-tailnet / bind`, `token-store=failed session-only=true` | `ok=false` with a `reason=` is the phone refusing truthfully (no DND or notification access, bad arguments, an approval that was denied or expired). `refused reason=no-token` = a client with neither the phone's token nor the connection's API key probed the port | (android/app/src/main/java/com/hermesvox/PhoneMcp.kt `event=phone-mcp start`) |
 | `event=er-handoff` | **The receipt**: one line per turn proving the mind received it. `ok=true\|false`, `reason=voice-turn / text-turn / suppressed-inflight / cancelled-before-submit / stopped / no-stream`, `soul=`, `askChars=` | `ok=false` = the mind never saw the turn. `reason=suppressed-inflight` is not a lost utterance: the words are queued (`event=er-pending`) and submitted when the current turn settles. The mind is never told the voice answered, so no `soul=answer` response is invited | (android/app/src/main/java/com/hermesvox/ErHandoff.kt `event=$EVENT gen=$gen ok=$ok`) |
 | `event=er-audio-handoff` | The mind's reply cut in over the soul; `waitedMs=`, `cut=`, `heard=` (`false` = the beat was still synthesizing and was dropped unheard; the reply did not wait) | Large `waitedMs` = the turn waited on a beat the caller was already hearing | (android/app/src/main/java/com/hermesvox/VoiceController.kt `er-audio-handoff`) |
 | `event=er-presence line=` | A mid-run aside was voiced; `line=`, `interval=`, `density=`, `kind=lag / soul` | — | (android/app/src/main/java/com/hermesvox/ErPresence.kt `er-presence line=`) |
@@ -1053,7 +1023,6 @@ no certificate (android/app/src/test/java/com/hermesvox/core/MtlsEntityTest.kt `
 | `event=approval-sent` | The answer was posted back to the gateway; `choice=`, `run=`, `request=` | Its absence after an answer = the answer never left the phone | (android/app/src/main/java/com/hermesvox/VoiceController.kt `event=approval-sent run=${answer.request.runId}`) |
 | `event=approval-post-failed` | Posting the answer failed; `run=`, `request=`, `err=` | Always bad — the gateway will time the request out | (android/app/src/main/java/com/hermesvox/VoiceController.kt `event=approval-post-failed run=${answer.request.runId}`) |
 | `event=approval-hold` | The turn's stream loop ended while its run was still alive, so the card was kept answerable past the loop and the run re-checked; `reason=answerable`, `run=` | A hold with no later `approval-recheck` or answer = the card outlived its run | (android/app/src/main/java/com/hermesvox/VoiceController.kt `event=approval-hold reason=answerable run=${keep.joinToString(",")}`) |
-| `event=phone-approval` | The phone's own card answered: `source=activity / notification`, `outcome=answered / denied / locked / not-pending`, or `answered=false reason=locked` | `locked` = the phone refused a yes from the lock screen, by design | (android/app/src/main/java/com/hermesvox/PhoneApprovals.kt `event=phone-approval source=notification outcome=${outcome.name.lowercase()}`) |
 
 
 ---
@@ -1419,9 +1388,6 @@ What the app needs from the agent, and how to prove each part:
   name from `data[0].id`.
 - **Which route do turns use?** `POST /v1/runs` with the profile's bearer. A gateway that answers
   the admission with 404 is the one case that falls back to `POST /v1/responses`, once.
-- **Is the phone tool reachable?** `hermes mcp add vox --url … --auth header …` verifies the
-  server before it saves and refuses one it cannot reach (docs/MCP-PHONE.md `hermes mcp add` verifies the connection before it saves and refuses a server it cannot reach). A saved entry is
-  proof the phone answered; a refusal is proof it did not.
 
 An agent that answers about the gateway's own voice settings instead of the app's is usually an
 agent without this skill, or one whose install went to another profile.
@@ -1451,8 +1417,8 @@ agent without this skill, or one whose install went to another profile.
    log generations (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `// prior full generation, older) + hermes-vox.log (current). mergedRuntimeLog`).
 2. Search `event=gate-timeout`, `event=stream-poll-abort`, `event=stream-turn-failed`,
    `event=stt-fallback`, `event=barge-nearmiss`, `event=er-presence skip`,
-   `event=model-dl-end`. Those seven are the fastest route into section 8; on the phone-tool path
-  add `event=phone-mcp` and `event=approval`.
+   `event=model-dl-end`. Those seven are the fastest route into section 8; for an
+  approval add `event=approval`.
 3. Read one `event=turn`: `outcome=` says how the turn ended, and the latency fields say which
    leg was slow (android/app/src/main/java/com/hermesvox/LatencyStats.kt `outcome=`).
 4. Check Presence: whether the layer is on and whether its model is installed

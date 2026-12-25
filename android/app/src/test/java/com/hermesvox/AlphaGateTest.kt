@@ -60,9 +60,9 @@ class AlphaGateTest {
     }
 
     @Test fun master_on_and_one_set_selected_enables_exactly_that_set() {
-        val phone = AlphaGate.FeatureSet.PHONE_TOOLS
-        val s = Fake(mutableMapOf(AlphaGate.KEY_MASTER to true, phone.key to true))
-        assertTrue(AlphaGate.allows(s, phone))
+        val turns = AlphaGate.FeatureSet.TURN_TAKING
+        val s = Fake(mutableMapOf(AlphaGate.KEY_MASTER to true, turns.key to true))
+        assertTrue(AlphaGate.allows(s, turns))
         assertFalse(AlphaGate.allows(s, P))
         assertEquals(1, AlphaGate.selectedCount(s))
     }
@@ -81,15 +81,6 @@ class AlphaGateTest {
     @Test fun a_selected_set_without_the_master_is_not_allowed() {
         val s = Fake(mutableMapOf(P.key to true))
         assertFalse(AlphaGate.allows(s, P))
-    }
-
-    @Test fun phone_tools_is_a_set_with_its_own_key_and_the_owners_words() {
-        val set = AlphaGate.FeatureSet.PHONE_TOOLS
-        assertEquals("alpha_set_phone_tools", set.key)
-        assertEquals("Phone tools", set.label)
-        assertTrue(set.blurb, set.blurb.contains("Vox runs a small server on your tailnet with its own token"))
-        assertTrue(set.blurb, set.blurb.contains("Off until you set it up."))
-        assertFalse("the gate is the only thing that enables it", AlphaGate.allows(Fake(), set))
     }
 
     /**
@@ -222,25 +213,6 @@ class AlphaGateTest {
         assertFalse(AlphaGate.allows(s, L))
     }
 
-    /** D38: Phone tools is the mind acting on the phone; Presence is the being. Neither needs the other. */
-    @Test fun phone_tools_and_presence_are_independent_sets() {
-        val phoneOnly = Fake(mutableMapOf(
-            AlphaGate.KEY_MASTER to true,
-            AlphaGate.FeatureSet.PHONE_TOOLS.key to true,
-        ))
-        assertTrue("the phone is the mind's capability", AlphaGate.allows(phoneOnly, AlphaGate.FeatureSet.PHONE_TOOLS))
-        assertFalse("and not a reason to run the being", AlphaGate.allows(phoneOnly, P))
-
-        val presenceOnly = Fake(mutableMapOf(
-            AlphaGate.KEY_MASTER to true,
-            P.key to true,
-        ))
-        assertTrue("the being is a voice", AlphaGate.allows(presenceOnly, P))
-        assertFalse("and it does not open the phone tool", AlphaGate.allows(presenceOnly, AlphaGate.FeatureSet.PHONE_TOOLS))
-        assertNull("the dependency table only names continuous listening",
-            AlphaGate.dependencyRefusal(phoneOnly, AlphaGate.FeatureSet.PHONE_TOOLS))
-    }
-
     /** The picker refuses the impossible selection where the user makes it, with the reason on screen. */
     @Test fun the_picker_refuses_continuous_listening_without_presence() {
         val panel = File(src, "AlphaPanel.kt").readText()
@@ -279,21 +251,22 @@ class AlphaGateTest {
 
     /**
      * The panel is drawn from [AlphaGate.FeatureSet.entries], so the list the owner sees is this
-     * list: four sets after R1, and no row left behind for the sets that graduated or left.
+     * list: three sets since 0.11, and no row left behind for the sets that graduated or left.
      */
     @Test fun the_panel_lists_every_set_and_no_stale_row() {
         assertEquals(
-            listOf("Presence", "Continuous listening", "Turn-taking", "Phone tools"),
+            listOf("Presence", "Continuous listening", "Turn-taking"),
             AlphaGate.FeatureSet.entries.map { it.label },
         )
-        assertEquals(4, AlphaGate.FeatureSet.entries.size)
+        assertEquals(3, AlphaGate.FeatureSet.entries.size)
         assertEquals(
-            listOf("PRESENCE", "CONTINUOUS_LISTENING", "TURN_TAKING", "PHONE_TOOLS"),
+            listOf("PRESENCE", "CONTINUOUS_LISTENING", "TURN_TAKING"),
             AlphaGate.FeatureSet.entries.map { it.name },
         )
         val gate = File(src, "AlphaGate.kt").readText()
         assertFalse(gate.contains("alpha_set_profiles"))
         assertFalse(gate.contains("alpha_set_sessions"))
+        assertFalse("Phone tools was removed in 0.11", gate.contains("PHONE_TOOLS"))
         assertFalse("Wake word left the panel (R1.1)", gate.contains("WAKE_WORD"))
         assertFalse("Wake word left the panel (R1.1)", gate.contains("alpha_set_wake_word"))
         assertFalse("Digital assistant is not an alpha set (R1.2)", gate.contains("DIGITAL_ASSISTANT"))

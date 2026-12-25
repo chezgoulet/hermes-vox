@@ -244,14 +244,11 @@ class SettingsHintsTest {
             .mapNotNull { it.id() }.filter { it.startsWith("row_grp_") }
         assertEquals(listOf("row_grp_entity", "row_grp_speech", "row_grp_models", "row_grp_tts",
             "row_grp_visuals", "row_grp_assistant", "row_grp_alpha", "row_grp_presence",
-            "row_grp_phone", "row_grp_about"), home)
+            "row_grp_about"), home)
         val source = activityFile.readText()
         // Voice models is the store: its row opens it, there is no section in between.
         assertTrue(source.contains("R.id.row_grp_models)?.setOnClickListener { openModelsStore() }"))
         assertFalse("a one-row section is back", "sec_models" in ids)
-        // Phone tools (#511) is the screen itself: its row opens it, one step, the same shape.
-        assertTrue(source.contains("if (section == SECTION_PHONE) { openPhoneTools(); return }"))
-        assertFalse("a section holding a single door is back", "sec_phone" in ids)
         // Every other home row opens a section whose title is that row's own label.
         for (s in listOf("row_grp_entity", "row_grp_speech", "row_grp_tts", "row_grp_presence",
             "row_grp_visuals", "row_grp_assistant", "row_grp_about"))
@@ -261,9 +258,6 @@ class SettingsHintsTest {
     /** One restore per section — two "Restore defaults" rows in one section is clutter, and a
      *  person cannot tell which one resets what. */
     @Test fun eachSectionHasExactlyOneRestoreRow() {
-        // Phone Tools has none on purpose (#453): a capability grant is consent, not a setting.
-        // Un-granting is the group's own row; a "restore defaults" that silently withdrew what the
-        // owner had allowed would be a way to lose a permission he granted without meaning to.
         for (sec in sections.keys - "grp_list" - "sec_assistant") {
             // `row_reset` is "New conversation", not a restore.
             val restores = rowsIn(sec).filter { it.startsWith("row_restore_") || (it.endsWith("_reset") && it != "row_reset") }
