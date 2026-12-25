@@ -41,60 +41,7 @@ open class MainActivity : AppCompatActivity() {
     private var approvalWaiting = false
     /** The silent ceiling's keep/stop question is on the same card surface (never an approval). */
     private var waitCardUp = false
-    /** The phone action card currently on screen ("" when the gateway's card is the one shown). */
-    private var phoneApprovalId = ""
 
-    /**
-     * An approval answer carried by the notification's Approve action, waiting for this activity
-     * to be resumed. The answer is delivered **here**, not from the receiver, because the action
-     * it authorises starts another activity and Android blocks that from the background (B2).
-     */
-    private var pendingApprovalAnswer: String? = null
-
-    /**
-     * The in-app half of [PhoneApprovals]. The notification half lives in that object; this is the
-     * same card the gateway's approvals use, with the phone action's own two words and timeout.
-     */
-    private val phoneApprovalUi = object : PhoneApprovals.Ui {
-        override fun show(card: PhoneApproval.Card): Boolean {
-            if (!::approvalCard.isInitialized || !AppFocus.inFront) return false
-            runOnUiThread {
-                phoneApprovalId = card.id
-                approvalBusy = false
-                approvalWaiting = true
-                waitCardUp = false
-                approvalCard.visibility = View.VISIBLE
-                approvalTitle.text = "APPROVAL NEEDED"
-                approvalLine.text = card.line
-                approvalLine.contentDescription = card.line
-                approvalState.text = "Two minutes"
-                approvalState.visibility = View.VISIBLE
-                buildApprovalButtons(card.prompt())
-                setStatus("Waiting for your approval", true)
-                if (callLive) VoiceService.update(this@MainActivity, "Waiting for your approval")
-                appendConvo("! Approval needed: ${card.prompt().action}")
-                // Spoken when a call is live: the card must not be a silent toast the owner misses.
-                if (callLive) {
-                    liveController?.speakGlue(card.line, source = "phone-approval")
-                }
-            }
-            return true
-        }
-
-        override fun withdraw(id: String) {
-            if (phoneApprovalId != id) return
-            phoneApprovalId = ""
-            runOnUiThread {
-                approvalBusy = false
-                approvalWaiting = false
-                waitCardUp = false
-                approvalChoices.removeAllViews()
-                approvalChoices.visibility = View.GONE
-                approvalCard.visibility = View.GONE
-                setStatus("The entity is working…", approvalWaiting)
-            }
-        }
-    }
     private lateinit var warming: android.widget.TextView
     // #6/#12: voice models are a first-run REQUIREMENT (nothing works without
     // them). modelsGate = the blocking empty-state overlay shown when NONE of
@@ -480,35 +427,12 @@ open class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: android.content.Intent?) {
         super.onNewIntent(intent); setIntent(intent)
         // A notification's Approve action opens Vox with the card's id; answer from here.
-        captureApprovalAnswer(intent)
         // #329: the assist gesture, arriving at a call screen that already exists (the
         // bridge starts us with CLEAR_TOP|SINGLE_TOP so this is the same instance, not a
         // second one). Deferred like the harness so the intent never runs inside dispatch.
         if (intent?.getBooleanExtra(EXTRA_ASSIST, false) == true) mainHandler.post { onAssistInvoked() }
         // §B: a file shared to Vox while the call screen is already up.
         handleShareIntent(intent)
-    }
-
-    /**
-     * Read the notification's Approve action. It is answered once this activity is resumed, so
-     * the platform's own uninstall confirmation has a visible window to open from (B2).
-     */
-    private fun captureApprovalAnswer(intent: Intent?) {
-        if (intent == null) return
-        if (!intent.getBooleanExtra(PhoneApprovals.EXTRA_APPROVE, false)) return
-        pendingApprovalAnswer = intent.getStringExtra(PhoneApprovals.EXTRA_ID)
-            ?.takeIf { it.isNotEmpty() }
-        // Consume the flag: a rotation or a later onNewIntent must not answer twice.
-        intent.removeExtra(PhoneApprovals.EXTRA_APPROVE)
-        mainHandler.post { answerPendingApproval() }
-    }
-
-    /** Deliver a captured approval answer from the resumed activity. Nothing else answers it. */
-    private fun answerPendingApproval() {
-        val id = pendingApprovalAnswer ?: return
-        pendingApprovalAnswer = null
-        val outcome = PhoneApprovals.answer(id, approve = true, via = "notification")
-        VoxLog.d("event=phone-approval source=activity outcome=${outcome.name.lowercase()}")
     }
 
     /**
@@ -557,17 +481,11 @@ open class MainActivity : AppCompatActivity() {
         applyTheme(prefs.getString("theme", "system")!!)
         super.onCreate(savedInstanceState)
         // A notification's Approve action arrives as this intent; answer it from the activity.
-        captureApprovalAnswer(intent)
         active = this
         setContentView(R.layout.activity_main)
         VoxLog.init(applicationContext)
         CrashLog.init(applicationContext)
         noteColdFrame()
-        // The phone's handoff actions (message/dial/launch) need the window that owns the call:
-        // the being to speak the dial line, the one hang-up teardown, and the PiP host. They are
-        // attached for exactly as long as this screen exists; the application context alone
-        // takes the honest fallback (nothing to announce or shrink, the owner's app still opens).
-        PhoneHandoff.attach(phoneHost)
         maybeRunWhisperProbe()
 
         status = findViewById(R.id.status)
@@ -578,9 +496,6 @@ open class MainActivity : AppCompatActivity() {
         approvalLine = findViewById(R.id.approval_line)
         approvalState = findViewById(R.id.approval_state)
         approvalChoices = findViewById(R.id.approval_choices)
-        // The uninstall card's in-app surface. The object itself falls back to the notification
-        // whenever this activity is not in front, so it is safe to attach for the window's life.
-        PhoneApprovals.ui = phoneApprovalUi
         agentName = findViewById(R.id.agent_name)
         // #174: the agent's name is where the active profile shows, so it is where it switches.
         agentName.setOnClickListener { profiles.showSwitcher() }
@@ -1109,8 +1024,6 @@ open class MainActivity : AppCompatActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        // #429 lane 2: the Phone tools sheet's calendar request. The sheet shows whether it landed.
-        if (PhoneToolsSheet.handlePermissionResult(this, requestCode)) return
         if (requestCode == REQ_MIC_CALL) {
             callStartPending = false
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
@@ -1370,40 +1283,6 @@ open class MainActivity : AppCompatActivity() {
                 if (!isFinishing && !isDestroyed) action()
             }, delayMs)
         }
-    }
-
-    /**
-     * The screen's half of the phone's handoff actions. The dial line is voiced through the
-     * **existing being** ([VoiceController.speakGlue]) and the rest of the handoff — the
-     * hang-up teardown, then the dialer — runs when that line is **done**. Firing on start
-     * would let the teardown cut the line that has just begun (H1). A bounded fallback fires
-     * if the engine never reports done, because a dial must never wait on TTS forever.
-     */
-    private val phoneHost = object : PhoneHandoff.Host {
-        override fun callLive(): Boolean = callLive
-
-        override fun canStartActivity(): Boolean =
-            !isFinishing && !isDestroyed && (AppFocus.inFront || isInPictureInPictureMode)
-
-        override fun announceDial(line: String, after: () -> Unit) {
-            val c = liveController
-            if (!callLive || c == null) {
-                after()
-                return
-            }
-            val once = DialHandoff.AnnounceOnce { mainHandler.post(after) }
-            c.speakGlue(
-                line,
-                critical = true,
-                source = "dial-handoff",
-                onDone = { once.onDone() },
-            )
-            mainHandler.postDelayed({ once.onFallback() }, ANNOUNCE_FALLBACK_MS)
-        }
-
-        override fun endCall() = this@MainActivity.endCall()
-
-        override fun window(): CallWindow.Host? = pipHost
     }
 
     /** The system's Stop button. The same `endCall()` the on-screen hang-up runs. */
@@ -2301,19 +2180,6 @@ open class MainActivity : AppCompatActivity() {
         const val ACTION_PIP_STOP = "com.hermesvox.action.PIP_STOP"
         const val REQ_PIP_STOP = 3272
 
-        /**
-         * How long the dial handoff waits for its line to become audible before ending the Vox
-         * call anyway. A courtesy, not a gate: no TTS engine, or a reply already owning the
-         * voice, must never leave the owner waiting on a dialer.
-         */
-        /**
-         * The bound on waiting for the dial line to finish, measured from the moment it is
-         * handed to TTS. Long enough for a short line to synthesise and play; the no-engine
-         * path settles immediately, so this only catches an engine that never reports done.
-         * A longer synthesis than this must not cut the line at 900 ms (H1).
-         */
-        const val ANNOUNCE_FALLBACK_MS = 5_000L
-
         // Single canonical HermesSession: MainActivity, the live controller, and
         // Settings all share THIS instance so a reset reaches the same conversation.
         @Volatile var session: HermesSession? = null
@@ -2511,11 +2377,10 @@ open class MainActivity : AppCompatActivity() {
         // memory. Blank = undeclared (the gateway's per-transcript default),
         // which is what every install did before this setting existed.
         val sc = SessionScope.normalize(prefs.getString(SessionScope.PREF, "").orEmpty())
-        if (u.isBlank()) { PhoneSetupStore.attach(null); return }
+        if (u.isBlank()) return
         // C0: no user-entered key -> surface the Settings prompt (never connect
         // with an empty auth / baked fallback).
         if (GatewayKey.isMissing(k)) {
-            PhoneSetupStore.attach(null)
             setStatus(GatewayKey.MISSING_KEY_PROMPT, true)
             return
         }
@@ -2539,11 +2404,6 @@ open class MainActivity : AppCompatActivity() {
         // connect, and a switch calls connect again, so the choice is re-evaluated rather
         // than inherited from the profile just left.
         session?.let { RouteChoice.bind(it, prefs) }
-        // #421 step 5 / #430: the setup sheet sends its turn through THIS session when one is
-        // live, and the connection it was built from is handed over with it — a session keeps the
-        // address and key it was built with, so a later turn must be able to tell whether it still
-        // names the connection in force.
-        PhoneSetupStore.attach(session, PhoneSetupSend.Connection(u, k, m, p, sc))
         // The pill used to assert "Connected" the instant a session OBJECT existed —
         // before a single byte had been sent. Now it says Dialing and waits for the
         // gateway to actually answer.
@@ -2900,7 +2760,6 @@ open class MainActivity : AppCompatActivity() {
             approvalBusy = false
             approvalWaiting = true
             waitCardUp = false
-            phoneApprovalId = ""
             approvalCard.visibility = View.VISIBLE
             approvalTitle.text = "APPROVAL NEEDED"
             approvalLine.text = prompt.line
@@ -2959,7 +2818,6 @@ open class MainActivity : AppCompatActivity() {
             if (approvalWaiting) return@runOnUiThread   // the approval owns the screen
             approvalBusy = false
             waitCardUp = true
-            phoneApprovalId = ""
             approvalCard.visibility = View.VISIBLE
             approvalTitle.text = card.title
             approvalLine.text = card.question
@@ -3056,17 +2914,7 @@ open class MainActivity : AppCompatActivity() {
                 for (i in 0 until approvalChoices.childCount) approvalChoices.getChildAt(i).isEnabled = false
                 approvalState.text = "SENDING…"
                 approvalState.visibility = View.VISIBLE
-                val phoneId = phoneApprovalId
-                if (phoneId.isNotEmpty()) {
-                    // The phone action's answer; the desk withdraws the card when it lands.
-                    when (PhoneApprovals.answer(phoneId, choice != "deny", "tap")) {
-                        PhoneApprovals.Outcome.LOCKED -> approvalState.text = "LOCKED"
-                        PhoneApprovals.Outcome.NOT_PENDING -> approvalState.text = "EXPIRED"
-                        else -> Unit
-                    }
-                } else {
-                    liveController?.answerApproval(choice)
-                }
+                liveController?.answerApproval(choice)
             }
             approvalChoices.addView(b)
         }
@@ -3355,8 +3203,6 @@ open class MainActivity : AppCompatActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        // #429 lane 2: the Phone tools sheet's folder picker, when the sheet was opened here.
-        if (PhoneToolsSheet.handleActivityResult(this, requestCode, resultCode, data)) return
         if (requestCode != REQ_FILE) return
         if (resultCode != RESULT_OK) return
         @Suppress("DEPRECATION")
@@ -3791,7 +3637,7 @@ open class MainActivity : AppCompatActivity() {
         // active label after an address change, and a rename must not leave the header showing
         // the old one. Re-reading costs one pref read and never switches a profile.
         refreshHeaderFromRegistry()
-        runOnUiThread { answerPendingApproval(); updateStreamVisibility(); handleModeUi(); applyParticlePrefs(); applyCommandIcon(); resumeLiveCallIfAny(); applyKeepScreenOn(); refreshModelsGate(); maybeShowCoachMarks(); maybeRefetchResumed() }
+        runOnUiThread { updateStreamVisibility(); handleModeUi(); applyParticlePrefs(); applyCommandIcon(); resumeLiveCallIfAny(); applyKeepScreenOn(); refreshModelsGate(); maybeShowCoachMarks(); maybeRefetchResumed() }
     }
 
     /**
@@ -4013,8 +3859,6 @@ open class MainActivity : AppCompatActivity() {
         fileShareRef?.close()
         cues?.release()                           // #156: free the cue AudioTrack with the surface
         cues = null
-        PhoneHandoff.detach(phoneHost)            // a dead window answers no handoff
-        if (PhoneApprovals.ui === phoneApprovalUi) PhoneApprovals.ui = null
         if (active === this) active = null
         super.onDestroy()
     }

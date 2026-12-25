@@ -28,8 +28,6 @@ long-term memory, skills and identity. The two halves meet on one exchange at a 
 - **A profile** is one saved connection: base URL, key, model value, voice and look.
 - **A session** is one conversation as the host files it. The `/sessions` command lists and adopts
   one.
-- **Phone tools** is the optional surface through which the mind acts on the phone, over the
-  Model Context Protocol (MCP), the protocol the gateway uses to reach tools.
 - **An approval** is the gateway's request for consent before a consequential action.
 - **The alpha gate** is the one switch that opens unfinished feature sets.
 
@@ -40,8 +38,8 @@ To run the pieces this document describes you need a Hermes gateway with its end
 (Silero VAD, Supertonic, Whisper base.en), and a network route between the phone and the gateway.
 A tailnet is a private network run by a mesh VPN; Tailscale is the one whose addresses the
 phone's servers bind to. For Presence you also need the Gemma 4 E2B model and a phone with 8 GB
-of memory. For phone tools and file offers you need Tailscale on the phone, because those servers
-bind only to a tailnet address.
+of memory. For file offers you need Tailscale on the phone, because the file server binds only
+to a tailnet address.
 
 ---
 
@@ -178,38 +176,17 @@ on LiteRT-LM, GPU first with a CPU fallback. It is expression, never authority:
 - **One output.** `ErArbiter` gives strict priority: P0 stop, P1 mind, P2 critical soul, P3 filler.
 - **Safety stays deterministic.** Only backchannel-never-cancels and barge-cancels are enumerated
   rules; the 2B model is never in the abort path.
-- **Read-only context.** Presence reads the phone's action registry through `PhoneReadout`, which
-  exposes no mutating call, and device facts for the turn's context. It never acts on the phone.
+- **Read-only context.** Presence reads device facts for the turn's context. It never acts on the phone.
 
 **It cannot** answer a question or take a turn from the mind. It cannot call a tool or change the
 phone. It needs the 2.6 GB model; below a phone with 8 GB of memory it may fail to load, and it
 holds about 3 GB while a call is live.
 
-## 7. The phone tool surface — the mind, through MCP
+## 7. Acting on the phone — removed
 
-When the **Phone tools** set is allowed, `PhoneMcpServer` serves one MCP tool, `phone`, at
-`http://<tailnet-address>:8765/mcp`. The server binds only to the tailnet address — never
-`0.0.0.0`, never the LAN, never cellular — and only while a call is live or during the one-button
-setup's open window. Every request needs a bearer credential: the phone's own 128-bit token, or
-the API key of the active connection.
-
-`PhoneGrants` defines thirteen capability groups once. Each is **Off**, **Ask** or **Allow**, and
-all start Off. The tool's advertised `enum` is built from the live grants on every `tools/list`
-and `tools/call`, so revocation lands on the next call. Off means the actions are absent from the
-schema. Ask raises the phone's own card, and the action runs only when the agent calls again with
-that approval id and the same arguments. Allow runs without a card. Every call returns one JSON
-result with `ok` and the facts of what happened; a refusal carries a reason, not a transport
-error. A timeout is recorded as uncertain, not as a refusal of the work.
-
-`LocalActions` executes the action through `PhoneEngine`, which owns the ids, the registry and the
-undo table. Presence and the mind read the same registry, so the phone cannot contradict itself.
-`docs/MCP-PHONE.md` is the operational contract; `docs/MCP-SURFACE.md` is the action-by-action
-one.
-
-**It cannot** act when no call or setup window is open. It cannot be reached off the tailnet. It
-cannot run an action in a group left Off, and it never advertises an action the phone does not
-implement. The phone does not parse the caller's words to choose an action: every voice turn goes
-to the mind, and the mind decides.
+Phone tools, the server that let the agent act on the phone, was removed in 0.11. Every voice turn
+goes to the mind, and nothing on the phone parses the caller's words into an action. The old design
+is in `docs/archive/MCP-PHONE.md`.
 
 ## 8. Profiles, sessions and the alpha gate
 
@@ -224,13 +201,13 @@ host root, lists what the key can see, and adopts one by setting the `session_id
 runs. The transcript stays the host's; another surface may be writing it while the phone reads it.
 The phone keeps a bounded in-memory scrollback, not a stored history.
 
-The **alpha gate** (`AlphaGate`) has one master switch, off on a fresh install. Four sets are
-selected individually: **Presence**, **Continuous listening**, **Turn-taking** and **Phone tools**.
+The **alpha gate** (`AlphaGate`) has one master switch, off on a fresh install. Three sets are
+selected individually: **Presence**, **Continuous listening** and **Turn-taking**.
 A set runs only when the master is on and that set is selected. Continuous listening also requires
-Presence, because it is how the being hears; Phone tools is independent.
+Presence, because it is how the being hears.
 
 The master switch is the row immediately above **the alpha block** at the end of Settings. The
-block has two rows — Presence and Phone tools (`AlphaBlock`). Continuous listening and Turn-taking
+block has one row — Presence (`AlphaBlock`). Continuous listening and Turn-taking
 are switches inside Hearing, gated by their own sets. With the master off every alpha surface is
 dimmed and unreachable. Quiet calls is not a set: it is its own switch in Hearing, off by default.
 Set Digital Assistant to Hermes Vox is an ordinary Settings row, reachable with the master off; it
@@ -256,8 +233,8 @@ instead. It cannot serve the same file twice.
 ## 10. Lifecycle and storage
 
 `VoiceService` is a foreground service of type `microphone` — an Android service that keeps
-running with a notification — and it keeps the process and the call alive in the background. The
-phone's MCP listener lives and dies with the call, plus the setup window. Models download through
+running with a notification — and it keeps the process and the call alive in the background. Models
+download through
 a foreground `dataSync` service (`ModelDownloadService`), resume over HTTP `Range`, wait out
 network loss, and are sha256-verified and path-traversal guarded before install.
 
@@ -290,9 +267,6 @@ words ← SpeechCursor ────────────── text
 Presence (Gemma 4 E2B) ← VOX.md mirror (read-only) ◄─────────── agent authors VOX.md
 Presence → beat, asides → speech                              (never written back)
 
-mind ── MCP tools/call ──► phone :8765/mcp (tailnet, call/setup only)
-                          └─► LocalActions → PhoneEngine → the action, one result
-
 mind ── HTTP GET ─────────► phone file offer (tailnet, one transfer, after SEND)
 ```
 
@@ -306,9 +280,8 @@ mind ── HTTP GET ─────────► phone file offer (tailnet, o
 The app's outbound traffic is: turns and their instructions to the gateway, the gateway reads
 listed above, the model downloads you start, and — only if you configure that backend — the audio
 for a turn to your remote recognition endpoint. A shared file is served on the tailnet only after
-you confirm, and only to the agent that fetches its one-time URL. Its inbound listeners are the
-phone-tools MCP server and the one-shot file server, both on the tailnet address and both closed
-when their window ends.
+you confirm, and only to the agent that fetches its one-time URL. Its only inbound
+listener is the one-shot file server, on the tailnet address and closed when its offer ends.
 
 ## What it cannot do
 
@@ -318,9 +291,7 @@ when their window ends.
 - It cannot reattach a dropped `/v1/responses` stream.
 - It cannot listen and speak at once.
 - It cannot run Presence without its model and memory bar.
-- It cannot act on the phone without the Phone tools set, a setup with the agent and a grant.
-- It cannot keep the phone-tools listener up when no call or setup window is open.
-- It cannot reach a phone that is not on the tailnet.
+- It cannot act on the phone.
 - It cannot create or edit profiles.
 - It cannot store a conversation history on the phone.
 - It cannot change the voice's emotion; mood moves speed and pauses only.
@@ -331,7 +302,6 @@ when their window ends.
 - [docs/RUNS-ROUTE.md](RUNS-ROUTE.md) — the default turn route and the checks a device must pass.
 - [docs/KOTLIN-CORE.md](KOTLIN-CORE.md) — the `com.hermesvox.core` connector.
 - [docs/PRESENCE.md](PRESENCE.md) — Presence, VOX.md and the beat.
-- [docs/MCP-PHONE.md](MCP-PHONE.md) and [docs/MCP-SURFACE.md](MCP-SURFACE.md) — the phone tool.
 - [docs/MODELS-SCREEN.md](MODELS-SCREEN.md) — the model catalogue.
 - [PRIVACY.md](../PRIVACY.md) and [SECURITY.md](../SECURITY.md) — data handling and the threat
   model.

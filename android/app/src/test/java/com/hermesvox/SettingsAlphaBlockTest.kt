@@ -52,7 +52,7 @@ class SettingsAlphaBlockTest {
 
     /** Every row between the master switch and About: the alpha block. */
     private val blockRows = listOf(
-        "row_grp_presence", "row_grp_phone",
+        "row_grp_presence",
     )
 
     @Test
@@ -84,7 +84,7 @@ class SettingsAlphaBlockTest {
             assertEquals("the row opens its own section", row.section, row.section.trim())
         }
         assertEquals(
-            listOf("presence", "phone"),
+            listOf("presence"),
             AlphaBlock.ROWS.map { it.section },
         )
     }
@@ -150,7 +150,6 @@ class SettingsAlphaBlockTest {
             settings.contains("if (!AlphaBlock.canOpen(prefs, section)) return"))
         assertFalse("a hand-written gated row is left behind",
             settings.contains("gate(R.id.row_grp_presence,"))
-        assertFalse(settings.contains("gate(R.id.row_grp_phone,"))
     }
 
     /**
@@ -198,8 +197,8 @@ class SettingsAlphaBlockTest {
 
     /**
      * Moving the switch is only half the change: a surface that still sends the owner to the top
-     * of Settings for it is a lie. Two Phone tools' off states were user-facing strings saying
-     * exactly that, so the shot is pinned, not just corrected.
+     * of Settings for it is a lie. Two user-facing strings once said exactly that, so
+     * the shot is pinned, not just corrected.
      */
     @Test
     fun noSurfaceSendsTheOwnerToTheTopOfSettings() {

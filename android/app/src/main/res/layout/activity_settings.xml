@@ -238,29 +238,6 @@
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
-                <!-- #453/#511: what an outside mind may do with this phone is a consent decision,
-                     not a diagnostic, so it has its own row. The row is the door to the one Phone
-                     tools screen — one tap, no section in between — and its second line is the one
-                     place the phone's standing is stated, read from PhoneBootstrap.Step. -->
-                <LinearLayout
-                    android:id="@+id/row_grp_phone"
-                    style="@style/HvRow"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Phone Tools"
-                        style="@style/HvRowTitle" />
-                    <TextView
-                        android:id="@+id/set_phone_grpval"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Not set up"
-                        style="@style/HvRowValue" />
-                </LinearLayout>
-
                 <!-- ── About: last, as it was ── -->
                 <LinearLayout
                     android:id="@+id/row_grp_about"
@@ -2395,12 +2372,6 @@
                     style="@style/HvRowValue" />
             </LinearLayout>
 
-            <!-- ══ Phone Tools (#453/#511).
-                 The screen itself is the one Phone tools screen (PhoneToolsSheet): the state,
-                 the setup, the grants and Recent actions all on it, opened by row_grp_phone in one
-                 tap. There is no section container here on purpose — a section holding a row whose
-                 only job was to open the screen is the extra step the owner asked to remove. ══ -->
-
             <!-- ══ sec_about: About & Diagnostics ══ -->
             <LinearLayout
                 android:id="@+id/sec_about"
@@ -2408,6 +2379,15 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/set_independent_note"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="12dp"
+                    android:text="@string/hv_independent"
+                    style="@style/HvRowValue" />
 
                 <LinearLayout
                     android:id="@+id/row_devconsole"

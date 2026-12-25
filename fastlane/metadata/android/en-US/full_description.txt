@@ -1,3 +1,5 @@
+Independent app. Not made by or affiliated with Nous Research.
+
 Hermes Vox gives a voice to Hermes, the AI agent you already run, and puts it on your phone.
 
 It is a client, not a service: you point it at a Hermes gateway you control — the same one your other agents use — and talk to it. The app ships no account, no subscription and no server of its own.

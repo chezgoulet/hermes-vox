@@ -184,9 +184,8 @@ The code enforces a narrower, testable subset:
   delivered after the mind's reply has begun.
 - **Numbers are not policed.** A number the client did not put in the directive is counted in
   `numbers-unvouched=` and spoken. The guard refuses claims, not arithmetic.
-- **It may look, it may not act.** Presence reads the phone's action registry, clock, battery,
-  network and Do Not Disturb state so it can answer "how long is left?"; it has no call that sets,
-  cancels or changes anything. The mind acts on the phone through the separate Phone tools set.
+- **It may look, it may not act.** Presence reads the clock, battery, network and Do Not Disturb
+  state; it has no call that sets, cancels or changes anything.
 
 ### Reading a call afterwards
 
@@ -235,7 +234,7 @@ is the release's measure of Presence; it gates nothing by itself.
   into the active profile's slot once.
 - **Every voice turn's `instructions`.** The voice register, the soul-sync (what the phone has
   already said, and the caller's measured vibe) and the presence context — at most 200 characters
-  naming the last line, whether the phone is speaking, the running local actions, the clock,
+  naming the last line, whether the phone is speaking, the clock,
   battery, connectivity and Do Not Disturb. The caller's words themselves are sent byte-exact as
   the request input. `instructions` is ephemeral: the gateway appends it to the system prompt for
   that request and does not store it.
@@ -262,8 +261,7 @@ is the release's measure of Presence; it gates nothing by itself.
   into the next segment becomes a turn.
 - It cannot resume after two minutes, across a process death, or more than once: there is one
   mark, used once.
-- It cannot act on the phone. It reads the action registry and device state; the mind is what
-  sets, cancels or changes anything.
+- It cannot act on the phone. It reads device state only.
 - It cannot listen in the background or wake on a phrase. The wake word preview and its enrolment
   screen were removed in 0.10.0, and no detector is installed.
 - It cannot keep its own memory of the relationship. The soul has a rolling conversation with no

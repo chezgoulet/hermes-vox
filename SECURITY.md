@@ -16,16 +16,15 @@ working without them are below.
 
 There are three sides, and the app treats them differently.
 
-- **The phone.** The app, its private storage, its logs, its exported components and
-  the phone tool server (the small server the app runs on the tailnet so the agent can
-  act on the phone).
+- **The phone.** The app, its private storage, its logs and its exported
+  components.
 - **The wire.** The path from the phone to the gateway.
 - **The gateway.** The agent's host, which the app trusts completely. The client is a
   front end to that agent, not a second decision-maker.
 
 The gateway is the mind. It receives every turn, answers it, and decides what tools
-to run. The app can gate what the agent may do **on the phone**, and it can ask you
-before a phone action runs. It cannot audit the agent's reasoning, and it cannot stop
+to run. The agent has no way to act on the phone through this app: Phone tools was removed in 0.11.
+The app cannot audit the agent's reasoning, and it cannot stop
 a gateway that is already compromised from misusing what it already has: the
 conversation and the key.
 
@@ -33,8 +32,7 @@ conversation and the key.
 |---|---|---|
 | The gateway API key | a bearer credential to an agent that may have file, shell, web and memory tools | entered by you; encrypted at rest on the phone; never compiled into the app |
 | The conversation | the content of your calls with the agent | on the phone during a turn; sent as text to the gateway; kept by the gateway |
-| The phone-MCP token | a credential the gateway presents to the phone's tool server | generated on the phone; encrypted at rest; never logged |
-| Device-local state | gateway address, model choices, preferences, logs, models, the phone tool audit | app-private storage |
+| Device-local state | gateway address, model choices, preferences, logs, models | app-private storage |
 | Release integrity | the APK (the installable Android package) is the build it claims to be | signed with the project's release key, which is not in the repository |
 
 ## The key: where it lives
@@ -51,8 +49,7 @@ conversation and the key.
 - **It is encrypted at rest.** `SecureStore` generates an AES/GCM key inside the
   Android Keystore (the phone's key store; alias `hv_api_key`). The stored value is
   `enc1:<iv>:<ciphertext>` in the app's private `hv` preferences. The Keystore key
-  never leaves the keystore; the ciphertext is decrypted only in memory. The
-  phone-MCP token has its own alias, `hv_phone_mcp`.
+  never leaves the keystore; the ciphertext is decrypted only in memory.
 - **A Keystore failure is visible, not silent.** If encryption fails, the app stores
   the value as plaintext, writes
   `event=secure-store encrypt=failed … using=plaintext` to the local log, and retries
@@ -149,8 +146,7 @@ like any other TLS server.
 
 ## Approvals: silence is never a yes
 
-Two kinds of approval exist, and both treat the absence of an answer as the absence of
-consent.
+The absence of an answer is the absence of consent.
 
 ### An approval from the agent's run
 
@@ -170,88 +166,48 @@ present even when the gateway's list is malformed.
   hedge or thinking aloud is no answer: the card stays up and the app says "say
   approve or no" once. A positive answer takes the least privilege the gateway
   offered (`once`, then `session`, then `always`).
+- **A locked phone can still approve.** During a call, a spoken or tapped yes counts even when the
+  screen is locked. Refusing it is planned for 0.11 (`ROADMAP.md`).
 - **Nothing else approves.** A dropped socket, a finished run, a hung-up call or a
   withdrawn request closes the card without answering it. There is no code path that
   turns silence into a yes.
-
-### An approval for a phone action
-
-Every phone action whose group is **Ask** uses one two-step handshake, whatever the
-group or its tier.
-
-1. A call raises a card naming the action and its arguments and returns
-   `approval-required` with an id and an expiry. Nothing is performed.
-2. The agent calls the same action with the same canonical arguments and the id. It
-   runs only when the id is unexpired, unused, and the action and arguments hash to
-   the value the card was raised for.
-
-- The card is good for **two minutes**. Expiry is an expired id, not an approval.
-- At most three cards are open at once — one on screen and two behind it. A fourth
-  request is `approval_busy`.
-- A yes answered while the phone is locked is refused (`approval_locked`); the id is
-  burnt.
-- Dismissal, expiry and every refusal burn the id. A repeat returns the recorded
-  reason once, then `approval_unknown`; it never becomes a second permission.
-- If no card and no notification can be shown, the action refuses `unavailable` rather
-  than looking like a card that silently expired.
-- The notification is `VISIBILITY_PRIVATE`, so the lock screen does not show a file's
-  name or the app being removed.
 
 **The rule in one line:** no timeout, expiry, dropped run, hung-up call, non-answer or
 unavailable surface ever approves anything.
 
 ## What a compromised gateway can do
 
-The honest answer is: anything the agent could do, within the phone grants you chose,
-plus everything it already receives.
+The honest answer is: anything the agent could do on its own host, plus
+everything the app already sends it.
 
 - **It already has the conversation and the key.** The app sends the turn and the key
   to it. A compromised gateway does not need to steal them.
 - **It can speak, and it can ask.** Reply text is displayed and spoken. A gateway can
   therefore put arbitrary words in the avatar's mouth.
-- **It can call the phone tools, within the grants** (the Off/Ask/Allow setting for
-  each capability group). At **Allow**, the group's
-  actions run without a card: timers and alarms, Do Not Disturb and volume, media,
-  device state, notes, calendar, clipboard reads and writes, messages and dialer
-  drafts, opening and removing apps (Android confirms a removal), contact lookups,
-  notifications while a call is open, and reading or offering a file in the folder you
-  granted. At **Ask**, each call raises a card. At **Off**, the action is not in the
-  schema and a direct call is refused `not_granted`.
-- **It cannot answer its own card.** An Ask request needs your tap or your voice on
-  the phone. The gateway can ask; only you can approve.
-- **It cannot exceed the granted folder or the declared surface.** Files are limited
-  to the folder picked in Android's folder picker; `install` is not in the phone tool
-  surface; a file offer above 100 MB is refused.
+- **It cannot act on the phone.** Phone tools, the server that allowed it, was removed in 0.11.
+  An upgrade deletes the token, the grants and any folder access. If you had set it up, remove the
+  `vox` entry from your gateway's MCP configuration.
 - **It cannot run code on the phone.** The app has no remote-code path: replies are
-  text and speech, and tools are the enumerated phone actions.
+  text and speech.
 - **It cannot make the app send the key to another configured destination.** The key
   is attached to requests to the gateway base URL you configured; it is not sent to
-  the model host, a remote speech server, or the phone's own tool server.
+  the model host or a remote speech server.
 
-If you do not trust the gateway, do not give it phone grants, and do not point the
-app at it. The architecture is *the entity is the agent*: there is no second brain on
+If you do not trust the gateway, do not point the app at it. The architecture is *the entity is the agent*: there is no second brain on
 the phone to overrule it.
 
 ## Other controls
 
 - **The exported surface is small.** `MainActivity` is exported because it is the
   launcher and a share/view target; `AssistActivity` is exported because the system
-  starts it when Vox holds the assistant role; `MediaListenerService` is bound with
-  the platform's notification-listener permission. Everything else is
+  starts it when Vox holds the assistant role. Everything else is
   `exported="false"`. The app honours no intent extra that repoints the gateway or
   injects a command: a share or a viewed file becomes a draft on a confirmation card
   and is not sent until you press SEND.
-- **Permissions are the ones the actions need.** Internet, microphone, audio settings,
-  vibration, wake lock, network state, notifications, Do Not Disturb policy, calendar
-  read/write, contacts read, usage stats and the foreground-service permissions. There
-  is no storage permission (files go through the folder picker), no exact-alarm
-  permission (timers use the exempt listener form) and no `QUERY_ALL_PACKAGES`.
-- **The phone tool server binds one address.** It refuses `0.0.0.0` and `::`, listens
-  only on the tailnet address, serves only `/mcp`, and requires a bearer credential on
-  every request, compared in constant time. Two credentials are accepted: the phone's
-  own token, and the gateway key of the connection in force, so the agent this phone
-  already talks to does not need a second pairing secret. It caps a request body at
-  256 KiB and keeps at most eight sessions, each idle-expiring after 30 minutes.
+- **Permissions are the ones the app needs.** Internet, microphone, audio settings, vibration,
+  wake lock, network state, notifications, Do Not Disturb policy (for quiet calls) and the
+  foreground-service permissions. There is no storage, contacts, calendar, usage-access or
+  notification-reading permission.
 - **Model downloads are verified.** A model streams, is checked against a pinned
   SHA-256, and is unpacked with a zip-slip guard into app-private storage. A mismatched
   hash aborts the install.
@@ -325,13 +281,11 @@ other, moving between them is a fresh install.
   extracting the key; it does not defeat an attacker who owns the operating system.
 - It cannot turn cleartext into encryption. Plain HTTP to a `ts.net` name is safe only
   while the tailnet is up and only because the tailnet encrypts it.
-- It cannot provide the phone tool surface or a file offer without a tailnet address:
+- It cannot provide a file offer without a tailnet address:
   with no tailnet, there is no address to bind and the server does not start.
 - It cannot pin a model host. Downloads come from the host you choose and are verified
   by SHA-256 after the fact; the host itself is not pinned.
 - It cannot stop a third-party keyboard, launcher or Android build from observing what
   the app draws or what you type.
-- It cannot extend the phone grants beyond the groups and states you chose, and it
-  cannot give the agent an action a group does not list.
 - It cannot guarantee that deleting data erases every physical copy on flash storage;
   it deletes the app's files and destroys the Keystore keys that protect the secrets.

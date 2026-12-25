@@ -120,18 +120,6 @@ class ManifestShareTest {
                 // #325: Do Not Disturb during a call — not for sharing; granted by the user in
                 // system settings only when they switch the setting on.
                 "android.permission.ACCESS_NOTIFICATION_POLICY",
-                // #429 lane 2: the calendar group's runtime permissions. Files add none: the
-                // owner grants one folder through the system picker.
-                "android.permission.READ_CALENDAR",
-                "android.permission.WRITE_CALENDAR",
-                // #429 read lane: the contacts group's runtime permission, asked when Contacts is
-                // turned on. Notification reading adds no permission: it is the listener special
-                // access, shared with Media, not POST_NOTIFICATIONS.
-                "android.permission.READ_CONTACTS",
-                // #apps-and-dismiss: the apps listing's running half. A special access granted on
-                // Android's own Usage access screen; declaring it is what makes Vox appear there.
-                // Not QUERY_ALL_PACKAGES, which is never requested.
-                "android.permission.PACKAGE_USAGE_STATS",
                 "android.permission.FOREGROUND_SERVICE",
                 "android.permission.FOREGROUND_SERVICE_MICROPHONE",
                 "android.permission.FOREGROUND_SERVICE_DATA_SYNC",

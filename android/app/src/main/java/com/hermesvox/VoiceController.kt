@@ -534,19 +534,6 @@ class VoiceController(private val context: Context, private val session: HermesS
     // hold with content, or a turn suppressed by `turnInFlight`. One slot, newest wins; it is
     // submitted when the current turn settles ([runPendingTurn]), never discarded.
     private val pendingTurn = PendingTurn()
-    // The phone's own actions — timer, alarm, do-not-disturb, volume, and the rest of the tool.
-    // Created on first use so a probe-only controller never touches the alarm/audio services.
-    private val localActions: LocalActions by lazy { LocalActions.shared(context) }
-    // D38: Presence's entire view of the phone. Read-only by type, so the being can report a
-    // running timer and can never set, cancel or change one.
-    private val presenceReadout: PhoneReadout by lazy { localActions }
-    // B3 (#421 steps 3–4): the phone as an MCP server, up exactly while the call is. The handler is
-    // the SAME LocalActions instance the presence context reports from, so the tool and the context
-    // block can never disagree about what the phone is doing.
-    @Volatile private var phoneMcpUp = false
-
-    /** The notification board follows the same call lifetime as the MCP listener. */
-    @Volatile private var notificationBoardUp = false
     // B1 (#421): the last line the PHONE said, and which lane said it. The mind never hears the
     // soul, so this is what its instructions report as `soul=` / `last_line=`.
     @Volatile private var lastHeardLine = ""
@@ -868,21 +855,6 @@ class VoiceController(private val context: Context, private val session: HermesS
     fun start(l: Listener, enabled: Boolean): Boolean {
         listener = l; bargeInEnabled = enabled
         listenRetry = 0   // a new call gets its own cold-start retry
-        // B3 (#421 step 3): the mind can only reach the phone while the call is live — or during
-        // the one-button setup's stated window, which PhoneMcp opens for itself. Started on the
-        // first start of a call (this method re-enters while warming) and released by stop().
-        if (!phoneMcpUp) {
-            phoneMcpUp = true
-            try { PhoneMcp.start(context) { args -> localActions.phone(args) } }
-            catch (t: Throwable) { VoxLog.w("event=phone-mcp unavailable reason=${t.javaClass.simpleName}") }
-        }
-        // The notification listener is attached only while a call is live. The system grant is
-        // permanent, so the board — not the grant — is what opens and closes (PhoneNotifications).
-        if (!notificationBoardUp) {
-            notificationBoardUp = true
-            try { PhoneNotifications.attach() }
-            catch (t: Throwable) { VoxLog.w("event=phone-notifications attach-failed reason=${t.javaClass.simpleName}") }
-        }
         // Re-initialize any pipeline leg that stopped warming (e.g. after stop() reset the
         // ready flags) so a fresh start doesn't listen against a dead TTS/STT/VAD.
         ensureWarm()
@@ -1675,16 +1647,6 @@ class VoiceController(private val context: Context, private val session: HermesS
 
     fun stop(signal: SampleStore.StopSignal) {
         listening = false
-        // B3 (#421 step 3): a hangup releases the call's hold on the phone's MCP listener; a setup
-        // window that is still open keeps it up until its own clock ends. The registry in
-        // LocalActions is untouched — what is running stays running; only the socket goes.
-        phoneMcpUp = false
-        try { PhoneMcp.stop() } catch (t: Throwable) { VoxLog.w("event=phone-mcp stop-failed reason=${t.javaClass.simpleName}") }
-        // A hangup closes the notification board: every record and every id is dropped here, not
-        // on a timer and not at the next call. With no live call both actions refuse unavailable.
-        notificationBoardUp = false
-        try { PhoneNotifications.detach() }
-        catch (t: Throwable) { VoxLog.w("event=phone-notifications detach-failed reason=${t.javaClass.simpleName}") }
         recognizer?.destroy(); recognizer = null
         // #282: a hanging-up call withdraws any open approval — never answer a request
         // the user can no longer see. The gate's latch still refuses a late tap.
@@ -1799,23 +1761,6 @@ class VoiceController(private val context: Context, private val session: HermesS
         // The wait card is answered by the SAME recogniser and allowlist shape, but its
         // two answers are keep/stop and nothing it hears authorises an action.
         if (waitPromptPending()) return waitUtterance(text)
-        // The phone's uninstall card comes first: it is a card on this screen (or a notification)
-        // and its answer uses the SAME allowlist. A phone card and a gateway card cannot both be
-        // up in practice; if they were, the phone's two-word card is the one in front.
-        if (localActions.currentApproval() != null) {
-            return when (val answer = localActions.approvalVoice(text)) {
-                is PhoneApproval.Voice.Answered -> {
-                    VoxLog.d("event=phone-approval voice decision=answered choice=${answer.choice}")
-                    true
-                }
-                PhoneApproval.Voice.Reask -> {
-                    VoxLog.d("event=phone-approval voice decision=reask")
-                    main.post { speakGlue(ApprovalNudge.LINE, source = SOURCE_APPROVAL_PROMPT) }
-                    true
-                }
-                PhoneApproval.Voice.Unheard -> true
-            }
-        }
         val request = approvalGate.current() ?: return false
         val choice = ApprovalVoice.resolve(text, request.choices) ?: run {
             if (text.isNotBlank()) approvalNoAnswer(request)
@@ -1826,9 +1771,8 @@ class VoiceController(private val context: Context, private val session: HermesS
         return true
     }
 
-    /** True while either kind of approval card is up, so the mic answers instead of starting a turn. */
-    private fun approvalPending(): Boolean =
-        approvalGate.current() != null || localActions.currentApproval() != null
+    /** True while an approval card is up, so the mic answers instead of starting a turn. */
+    private fun approvalPending(): Boolean = approvalGate.current() != null
 
     // ---- The wait prompt (not an approval) ---------------------------------
 
@@ -2304,18 +2248,6 @@ class VoiceController(private val context: Context, private val session: HermesS
                     if (!said.isNullOrBlank()) waitUtterance(said)
                     return@execSubmit
                 }
-                if (!said.isNullOrBlank() && localActions.currentApproval() != null) {
-                    val answer = localActions.approvalVoice(said)
-                    VoxLog.d(
-                        "event=phone-approval voice ms=${android.os.SystemClock.uptimeMillis() - readAt} " +
-                            "decision=${answer.javaClass.simpleName} " +
-                            "text=${if (logTranscripts()) said.take(80) else "<hidden>"}"
-                    )
-                    if (answer is PhoneApproval.Voice.Reask) {
-                        main.post { speakGlue(ApprovalNudge.LINE, source = SOURCE_APPROVAL_PROMPT) }
-                    }
-                    return@execSubmit
-                }
                 val request = approvalGate.current()
                 if (request != null && !said.isNullOrBlank()) {
                     val choice = ApprovalVoice.resolve(said, request.choices)
@@ -2426,11 +2358,8 @@ class VoiceController(private val context: Context, private val session: HermesS
      *
      * Every fact here is cheap and readable without a permission we do not have: the local clock,
      * the battery percentage, whether there is a validated network, whether Do Not Disturb is on,
-     * the presence layer's own state, and the registry of actions the mind has taken through the
-     * `phone` tool. Never transcript text — the caller's words reach the mind as `input`, once.
-     *
-     * Only [PhoneReadout] is touched. Presence may look and may never act (D38): the being gets
-     * the registry and the device facts, not [LocalActions]' mutating calls.
+     * and the presence layer's own state. Never transcript text — the caller's words reach the
+     * mind as `input`, once. Read-only: nothing on this path can change the phone.
      */
     private fun presenceContextBlock(): String {
         val now = java.util.Calendar.getInstance()
@@ -2452,10 +2381,6 @@ class VoiceController(private val context: Context, private val session: HermesS
             soul = PresenceContext.soulToken(lastHeardSource, erPresenceOn && presenceActive),
             speaking = speaking || glueSpeaking,
             lastLine = lastHeardLine,
-            actions = presenceReadout.registry(
-                android.os.SystemClock.elapsedRealtime(),
-                System.currentTimeMillis(),
-            ),
             clock = clock,
             battery = battery,
             online = online,
@@ -2479,7 +2404,7 @@ class VoiceController(private val context: Context, private val session: HermesS
         // words supersede the queued echo of an earlier ones (the pending slot is "newest wins").
         pendingTurn.clear()
         // D38: the phone parses nothing. Every voice turn goes to the mind, which decides what it
-        // means and whether to act through the `phone` tool — with that path's grant and card.
+        // means.
         val voiceTurn = fromVoice && presenceActive
         // 0.6.2 user-facing gates: the semantic-barge scope and the presence
         // runtime are user-togglable in Settings (er_semantic_barge / er_presence).

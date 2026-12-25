@@ -146,26 +146,18 @@ a second or two while the models warm, then the line opens and it goes.
    - **No turn ends in silence** — put the phone in airplane mode mid-call, ask something,
      and you must hear *"Sorry — I didn't get an answer back on that. Want me to try
      again?"* (`event=repair reason=stream-lost`), not just a cue and a pill.
-7. **Phone actions belong to the mind (D38)** — set up **Phone tools**, grant the timer and volume
-   groups, then in a call:
-   - *"set a timer for one minute"* → Hermes answers, the phone tool runs, and the timer actually
-     rings (ringtone + notification) one minute later. The console shows the turn reaching the mind
-     (`event=er-handoff ok=true`), not `event=local-action kind=timer`. No local grammar decides.
-   - *"set an alarm for 7:30"* → the mind's result names 7:30 am or pm correctly; the alarm rings
-     through Vox at that time (not the system Clock app — see D38).
-   - *"do not disturb on"* → the mind calls the phone tool and the system DND icon appears. If Do Not
-     Disturb **access** has not been granted (Settings → Notifications → Do Not Disturb access), the
-     result says so and Hermes tells you — never pretend.
-   - *"turn the volume up"* → the result names the level after the change.
-   - Turn **Phone tools** off (or leave the timer group Off) and ask *"set a timer for one minute"* →
-     the turn still reaches the mind, and Hermes says it cannot act on the phone. The phone must not
-     start a timer behind the conversation.
-   - **Then ask a follow-up** — *"how long is left on that timer?"* — and the answer must be right:
-     that is B1's `local_actions:` block proving the mind can read what it did, while Presence may
-     only look at it.
+7. **Phone tools is gone (0.11)** — upgrade a phone that had it set up:
+   - Settings has no Phone Tools row, and Android lists no contacts, calendar, usage or
+     notification access for Vox.
+   - The log has one `event=phone-tools-retired keys=N notesKept=…` line on the first start and none
+     on the second.
+   - Ask *"set a timer for one minute"*: the turn reaches the mind, which says it cannot act on the
+     phone. No timer starts.
+   - An approval from the agent's own run still raises its card, and yes and no both still work.
+   - The first screen and About both say the app is independent.
 
-8. **The presence context** — the turn's instructions carry `presence: soul=… last_line=…`,
-   `local_actions:` and `device: <time>, battery N%, online/offline, dnd=on/off`, under 200
+8. **The presence context** — the turn's instructions carry `presence: soul=… last_line=…`
+   and `device: <time>, battery N%, online/offline, dnd=on/off`, under 200
    characters, and never any of your spoken words.
 9. **Voice CPU threads** — Settings → Transcription (STT) → "Voice CPU threads". `Auto` derives Whisper
    = half the cores (2–4) and the voice = 2. The load logs prove what ran:

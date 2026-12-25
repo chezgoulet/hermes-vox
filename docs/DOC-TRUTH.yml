@@ -81,153 +81,6 @@
   file: android/app/src/main/java/com/hermesvox/ErHandoff.kt
   match: 'D30'
 
-- id: phone-mcp-single-tool
-  says: "with an action enum"
-  doc: docs/MCP-PHONE.md
-  file: android/app/src/main/java/com/hermesvox/PhoneTool.kt
-  match: 'const val NAME = "phone"'
-
-- id: phone-mcp-tailnet-only
-  says: "tailnet"
-  doc: docs/MCP-PHONE.md
-  file: android/app/src/main/java/com/hermesvox/PhoneMcpServer.kt
-  match: 'isAnyLocalAddress'
-
-- id: phone-ask-one-handshake
-  says: "the same two-step handshake"
-  doc: docs/MCP-PHONE.md
-  file: android/app/src/main/java/com/hermesvox/PhoneEngine.kt
-  match: 'private fun handshake\('
-
-- id: phone-undo-lifetime
-  says: "the undo lives for the action's lifetime"
-  doc: docs/DECISIONS.md
-  file: android/app/src/main/java/com/hermesvox/PhoneEngine.kt
-  match: 'fun undo\('
-
-- id: phone-setup-is-a-turn
-  says: "The setup path is a turn, not a block to paste."
-  doc: docs/MCP-PHONE.md
-  file: android/app/src/main/java/com/hermesvox/PhoneSetup.kt
-  match: 'fun prompt\('
-
-- id: phone-setup-idempotent
-  says: "It is idempotent by content."
-  doc: docs/MCP-PHONE.md
-  file: android/app/src/main/java/com/hermesvox/PhoneSetup.kt
-  match: 'Do not add a second'
-
-- id: phone-setup-rides-the-active-connection
-  says: "the active profile's client"
-  doc: docs/MCP-PHONE.md
-  file: android/app/src/main/java/com/hermesvox/PhoneSetupSend.kt
-  match: 'fun plan\('
-
-- id: phone-connected-on-handshake
-  says: "The app verifies locally, never on the agent's word."
-  doc: docs/MCP-PHONE.md
-  file: android/app/src/main/java/com/hermesvox/PhoneMcpServer.kt
-  match: 'method == "initialize"'
-
-- id: phone-bootstrap-one-button
-  says: "Set this up with my agent"
-  doc: docs/MCP-PHONE.md
-  file: android/app/src/main/java/com/hermesvox/PhoneBootstrap.kt
-  match: 'const val BUTTON = "SET THIS UP WITH MY AGENT"'
-
-- id: phone-bootstrap-window
-  says: "as long as the attempt runs"
-  doc: docs/MCP-PHONE.md
-  file: android/app/src/main/java/com/hermesvox/PhoneBootstrap.kt
-  match: 'fun listenerOpen\(progress: Progress\): Boolean'
-
-- id: phone-bootstrap-handshake-window
-  says: "20 seconds"
-  doc: docs/MCP-PHONE.md
-  file: android/app/src/main/java/com/hermesvox/PhoneBootstrap.kt
-  match: 'const val HANDSHAKE_GRACE_MS = 20_000L'
-
-- id: phone-bootstrap-no-restart
-  says: "no restart is needed and none is wanted"
-  doc: docs/MCP-PHONE.md
-  file: android/app/src/main/java/com/hermesvox/PhoneSetup.kt
-  match: 'No restart is needed and none is wanted'
-
-- id: phone-dnd-is-special-access
-  says: "This is a *special* access"
-  doc: docs/MCP-PHONE.md
-  file: android/app/src/main/java/com/hermesvox/LocalActions.kt
-  match: 'dndGranted'
-
-- id: phone-no-exact-alarm
-  says: "Timer and alarm need no exact-alarm permission."
-  doc: docs/MCP-PHONE.md
-  file: android/app/src/main/AndroidManifest.xml
-  absent: 'uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"'
-
-- id: phone-listener-lifetime
-  says: "The listener is up while a call is"
-  doc: docs/MCP-PHONE.md
-  file: android/app/src/main/java/com/hermesvox/VoiceController.kt
-  match: 'PhoneMcp\.start\(context\)'
-
-- id: phone-volume-permission
-  says: "`MODIFY_AUDIO_SETTINGS`"
-  doc: docs/MCP-PHONE.md
-  file: android/app/src/main/java/com/hermesvox/LocalActions.kt
-  match: 'setStreamVolume'
-
-# ---- #429 step 1: capability grants, the schema and the audit ----
-
-- id: phone-grants-default-off
-  says: "Every group defaults to Off."
-  doc: docs/DECISIONS.md
-  file: android/app/src/main/java/com/hermesvox/PhoneGrants.kt
-  match: 'val DEFAULT: State = State\.OFF'
-
-- id: phone-grants-one-registry
-  says: "The groups are defined once"
-  doc: docs/DECISIONS.md
-  file: android/app/src/main/java/com/hermesvox/PhoneGrants.kt
-  match: 'val GROUPS: List<Group> = listOf\('
-
-- id: phone-schema-follows-grants
-  says: "advertised `enum`"
-  doc: docs/DECISIONS.md
-  file: android/app/src/main/java/com/hermesvox/PhoneTool.kt
-  match: 'PhoneGrants\.advertised\(grants\)'
-
-- id: phone-not-granted-refusal
-  says: "not_granted"
-  doc: docs/DECISIONS.md
-  file: android/app/src/main/java/com/hermesvox/PhoneTool.kt
-  match: 'NOT_GRANTED = "not_granted"'
-
-- id: phone-grants-read-at-call-time
-  says: "read on every `tools/call` and"
-  doc: docs/DECISIONS.md
-  file: android/app/src/main/java/com/hermesvox/PhoneGrantStore.kt
-  match: 'PhoneGrants\.Source \{ group -> state\(app, group\) \}'
-
-- id: phone-audit-refusals
-  says: "refusals included"
-  doc: docs/DECISIONS.md
-  file: android/app/src/main/java/com/hermesvox/PhoneEngine.kt
-  match: 'audit\('
-
-- id: phone-uniform-states
-  says: "Every group offers all three"
-  doc: docs/DECISIONS.md
-  file: android/app/src/main/java/com/hermesvox/PhoneGrants.kt
-  match: 'fun statesFor\(tier: Int\): List<State> = listOf\(State\.OFF, State\.ASK, State\.ALLOW\)'
-
-# H5: the engine runs off the drawing thread, and a timeout is not proof nothing happened.
-- id: phone-timeout-is-uncertain
-  says: "A timeout is not a refusal of the work."
-  doc: docs/MCP-SURFACE.md
-  file: android/app/src/main/java/com/hermesvox/PhoneTool.kt
-  match: 'outcome_uncertain'
-
 # ---- #325 and the gate's edge: what is not an alpha set ----
 
 - id: quiet-calls-not-gated
@@ -241,27 +94,6 @@
   doc: docs/DECISIONS.md
   file: android/app/src/main/java/com/hermesvox/CallQuiet.kt
   match: 'DEFAULT_ON = false'
-
-
-# ---- #429's surface lanes: docs/MCP-SURFACE.md makes claims about the code ----
-
-- id: phone-surface-media-keys
-  says: "dispatch a platform media key"
-  doc: docs/MCP-SURFACE.md
-  file: android/app/src/main/java/com/hermesvox/LocalActions.kt
-  match: 'dispatchMediaKeyEvent'
-
-- id: phone-surface-state-every-field
-  says: "one object with every field present"
-  doc: docs/MCP-SURFACE.md
-  file: android/app/src/main/java/com/hermesvox/PhoneEngine.kt
-  match: 'data class DeviceSnapshot\('
-
-- id: phone-surface-open-refuses-component-uris
-  says: "Nothing was resolved and no intent was built"
-  doc: docs/MCP-SURFACE.md
-  file: android/app/src/main/java/com/hermesvox/PhoneTool.kt
-  match: 'BAD_URI = "bad_uri"'
 
 
 # ---- per-origin mTLS: docs/MTLS-PER-ORIGIN.md makes claims about the code ----
@@ -286,61 +118,25 @@
 
 # ---- the 0.9.1 release-truth lane: the facts this release rests on ----
 
-- id: phone-surface-no-install
-  says: "`install` is not a phone action."
-  doc: docs/MCP-SURFACE.md
-  file: android/app/src/main/java/com/hermesvox/PhoneTool.kt
-  absent: '\binstall\b'
-
-- id: phone-surface-apps-and-dismiss
-  says: "`apps` lists the launchable entries; `notification_dismiss` removes one."
-  doc: docs/MCP-SURFACE.md
-  file: android/app/src/main/java/com/hermesvox/PhoneTool.kt
-  match: '"apps" -> Parsed\.Run\(Call\.Apps\)[\s\S]*"notification_dismiss" ->'
-
-- id: phone-uniform-grants-stated
-  says: "The same three words for every group"
-  doc: docs/MCP-PHONE.md
-  file: android/app/src/main/java/com/hermesvox/PhoneGrants.kt
-  match: 'fun statesFor\(tier: Int\): List<State> = listOf\(State\.OFF, State\.ASK, State\.ALLOW\)'
-
-- id: phone-presence-read-only
-  says: "Presence's scope."
-  doc: docs/DECISIONS.md
-  file: android/app/src/main/java/com/hermesvox/LocalActions.kt
-  match: 'interface PhoneReadout \{[\s\S]*?fun registry\('
-
-- id: alpha-four-sets
-  says: "lists four sets"
+- id: alpha-three-sets
+  says: "lists three sets"
   doc: docs/MILESTONES.md
   file: android/app/src/main/java/com/hermesvox/AlphaGate.kt
-  match: 'PRESENCE\([\s\S]*CONTINUOUS_LISTENING\([\s\S]*TURN_TAKING\([\s\S]*PHONE_TOOLS\('
-  absent: 'WAKE_WORD|DIGITAL_ASSISTANT|PROFILES\(|SESSIONS\('
+  match: 'PRESENCE\([\s\S]*CONTINUOUS_LISTENING\([\s\S]*TURN_TAKING\('
+  absent: 'PHONE_TOOLS|WAKE_WORD|DIGITAL_ASSISTANT|PROFILES\(|SESSIONS\('
 
 - id: alpha-block-is-every-gated-section
   says: "the alpha block"
   doc: docs/ARCHITECTURE.md
   file: android/app/src/main/java/com/hermesvox/AlphaBlock.kt
-  match: 'Row\("presence"[\s\S]*Row\("phone"'
-  absent: 'Row\("wake"|Row\("assistant"'
+  match: 'Row\("presence"'
+  absent: 'Row\("phone"|Row\("wake"|Row\("assistant"'
 
 - id: alpha-one-dependency
   says: "four sets and one dependency"
   doc: docs/DECISIONS.md
   file: android/app/src/main/java/com/hermesvox/AlphaGate.kt
   match: 'if \(set == FeatureSet\.CONTINUOUS_LISTENING && !selected\(r, FeatureSet\.PRESENCE\)\)'
-
-- id: files-grant-keyed-by-tree-id
-  says: "Each grant is keyed by its **tree id**"
-  doc: docs/MCP-SURFACE.md
-  file: android/app/src/main/java/com/hermesvox/PhoneFileAccess.kt
-  match: 'next\.firstOrNull \{ it\.id == id \}'
-
-- id: file-read-cap-one-answer
-  says: "The 64 KiB figure is the size of one answer."
-  doc: docs/MCP-SURFACE.md
-  file: android/app/src/main/java/com/hermesvox/PhoneFiles.kt
-  match: 'const val MAX_READ_BYTES = 64 \* 1024L'
 
 # ---- the three policy documents: the claims a reader relies on ----
 
@@ -386,18 +182,6 @@
   file: android/app/src/main/java/com/hermesvox/VoiceController.kt
   match: 'else -> if \(onDeviceInstalled\) ModelCatalog\.BACKEND_ONDEVICE else ModelCatalog\.BACKEND_PLATFORM'
 
-- id: privacy-grants-default-off
-  says: "Every capability group starts"
-  doc: PRIVACY.md
-  file: android/app/src/main/java/com/hermesvox/PhoneGrants.kt
-  match: 'val DEFAULT: State = State\.OFF'
-
-- id: privacy-file-read-cap
-  says: "64 KiB"
-  doc: PRIVACY.md
-  file: android/app/src/main/java/com/hermesvox/PhoneFiles.kt
-  match: 'const val MAX_READ_BYTES = 64 \* 1024L'
-
 - id: security-key-alias
   says: "alias `hv_api_key`"
   doc: SECURITY.md
@@ -415,24 +199,6 @@
   doc: SECURITY.md
   file: android/app/src/main/java/com/hermesvox/core/Approval.kt
   match: 'DEFAULT_TIMEOUT_MS = 290_000L'
-
-- id: security-phone-approval-two-minutes
-  says: "The card is good for **two minutes**"
-  doc: SECURITY.md
-  file: android/app/src/main/java/com/hermesvox/PhoneApproval.kt
-  match: 'TIMEOUT_MS = 120_000L'
-
-- id: security-mcp-refuses-anylocal
-  says: "It refuses `0.0.0.0` and `::`"
-  doc: SECURITY.md
-  file: android/app/src/main/java/com/hermesvox/PhoneMcpServer.kt
-  match: 'require\(!bind\.isAnyLocalAddress\)'
-
-- id: security-mcp-token-constant-time
-  says: "compared in constant time"
-  doc: SECURITY.md
-  file: android/app/src/main/java/com/hermesvox/PhoneMcpToken.kt
-  match: 'MessageDigest\.isEqual'
 
 - id: security-c0-release-guard
   says: "`HERMES_VOX_API_KEY`"
@@ -579,3 +345,23 @@
   doc: docs/templates/RELEASE-CUT.md
   file: docs/BEHAVIOUR-MATRIX.md
   match: 'conn-test: verdict=ok'
+
+# ---- 0.11: Phone tools is gone, and the app says who made it ----
+
+- id: phone-tools-token-forgotten
+  says: "An upgrade deletes the token"
+  doc: SECURITY.md
+  file: android/app/src/main/java/com/hermesvox/PhoneToolsRetired.kt
+  match: 'deleteEntry\(TOKEN_ALIAS\)'
+
+- id: phone-tools-notes-kept
+  says: "Notes the agent saved with Phone tools"
+  doc: PRIVACY.md
+  file: android/app/src/main/java/com/hermesvox/PhoneToolsRetired.kt
+  match: 'KEY_NOTES = "phone_notes"'
+
+- id: independent-on-first-screen
+  says: "not affiliated with or endorsed by"
+  doc: README.md
+  file: android/app/src/main/res/layout/activity_onboarding.xml
+  match: '@string/hv_independent'

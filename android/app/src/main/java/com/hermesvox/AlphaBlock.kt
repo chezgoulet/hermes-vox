@@ -33,12 +33,11 @@ object AlphaBlock {
     data class Row(val section: String, val row: String, val set: AlphaGate.FeatureSet)
 
     /** The block, top to bottom. Presence first, as the panel lists it. The section tokens are
-     *  [SettingsActivity]'s own (`SECTION_PRESENCE`, `SECTION_PHONE`); they are written out
+     *  [SettingsActivity]'s own (`SECTION_PRESENCE`); they are written out
      *  here because that companion is private, and pinned by a test. The door checks the same
      *  answer the row is dimmed by. */
     val ROWS: List<Row> = listOf(
         Row("presence", "row_grp_presence", AlphaGate.FeatureSet.PRESENCE),
-        Row("phone", "row_grp_phone", AlphaGate.FeatureSet.PHONE_TOOLS),
     )
 
     private val BY_SECTION: Map<String, Row> = ROWS.filter { it.section.isNotEmpty() }.associateBy { it.section }

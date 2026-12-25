@@ -1,5 +1,7 @@
 # Wiring `notification_dismiss` and `apps`
 
+> **Historical — kept as a record.** Phone tools was removed in 0.11. Nothing here describes the current build.
+
 This branch adds the two app-surface capabilities without touching the shared engine:
 
 - `android/app/src/main/java/com/hermesvox/AppsAccess.kt` — installed + running listing (new file).

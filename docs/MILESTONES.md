@@ -34,11 +34,10 @@ simply needed doing (D31).
 ## The alpha gate
 
 There is **one gate for everything unfinished**: **Enable Alpha Features**. It is **off on a fresh
-install**, and it sits immediately above the alpha block at the end of Settings. Its panel lists four sets — **Presence**, **Continuous listening**, **Turn-taking** and **Phone tools** — each selected on its own, so a tester can take one without taking all.
+install**, and it sits immediately above the alpha block at the end of Settings. Its panel lists three sets — **Presence**, **Continuous listening** and **Turn-taking** — each selected on its own, so a tester can take one without taking all.
 
 When the master is off, the settings those sets cover are **dimmed and unreachable**: not hidden, and
-not silently running. Continuous listening requires Presence, because it is how the being hears; Phone
-tools is independent of it (D38). Quiet calls (#325) is not a set; it is its own switch, off by default.
+not silently running. Continuous listening requires Presence, because it is how the being hears. Quiet calls (#325) is not a set; it is its own switch, off by default.
 
 **Sessions** and **Switching profiles** left the gate on 2026-11-06 (D39), so `/sessions` and the
 profile switcher are on for every install. **Set Digital Assistant to Hermes Vox** left the gate in
@@ -49,10 +48,9 @@ were removed in 0.10.0 (R1.1); no detector ships.
 `Presence` remains the feature's public name in copy and release notes. "Alpha Features" is the gate,
 not the name. "Enhanced Realtime" is retired as vocabulary.
 
-The panel **shrinks as each set graduates**, and the schedule lives in one place — `ROADMAP.md` § *How
-a set leaves the gate*. Four today (after R1); three after R3 (Turn-taking); two after R4 (Phone tools).
-The last two — Presence and Continuous listening — are decided by the P and C programmes in
-`ROADMAP.md`, not by a release number. When it is empty the gate goes, because there is nothing left
+The panel **shrinks as each set graduates**, and the schedule lives in one place: `ROADMAP.md`. Three
+remain after 0.11 (Phone tools removed). Turn-taking leaves in 0.13, continuous listening in 0.14, and
+Presence when it meets its own bar. When it is empty the gate goes, because there is nothing left
 behind it. A promotion changes no behaviour of the set it promotes — otherwise the promotion is
 unproven by construction.
 
@@ -69,8 +67,6 @@ is finished belongs in the app rather than behind a switch.
   (`#405`).
 - **Turn-taking** — acknowledgement while you speak, yielding when you interrupt, resuming after.
   *Needs:* continuous listening, and `#242` (classify the overlap, do not measure its level).
-- **Phone tools** — the mind acting on the phone through one MCP tool. *Needs:* one device pass that
-  sets a timer by voice and shows one refusal. It is the closest set to finished.
 
 The **Digital assistant** is no longer a set: its Settings row asks Android for the role with the
 alpha master off and grants nothing by itself; one device tap on each OEM remains a card. The

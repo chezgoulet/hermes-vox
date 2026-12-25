@@ -38,6 +38,8 @@ class VoxApplication : Application() {
         // #402: the Alpha gate first — it tells an upgrade from a fresh install by the Presence
         // key that PresenceGate.migrate is about to write.
         AlphaGate.migrate(prefs, presenceModelInstalled = ModelCatalog.isInstalled(this, "gemma-e2b"))
+        // 0.11: Phone tools is gone; an upgrade forgets its token, grants and folder access.
+        PhoneToolsRetired.clean(this, prefs)
         // #325: a quiet call the last process did not live to end is ended now — a crash must
         // never leave the phone in Do Not Disturb.
         CallQuiet.recover(this, prefs)

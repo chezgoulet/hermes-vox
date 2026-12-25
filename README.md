@@ -8,6 +8,9 @@ Hermes Vox is an Android app for talking by voice to Hermes — the agent you ru
 the voice line and speak; the phone hears you, sends the words to the agent, speaks the reply and
 shows what the agent is doing.
 
+**Independent app. Not made by or affiliated with Nous Research**, who make Hermes Agent and the
+official Hermes Mobile app.
+
 The app is a client. It has no account, no hosted service and no second brain. Everything that
 must be instant — hearing, turn-taking, speech, the figure on screen — runs on the phone.
 Everything that must be true — reasoning, tools, memory, identity — stays in the Hermes instance
@@ -32,10 +35,6 @@ you run.
   (usually `hermes-agent`), and the voice and look that belong to that agent.
 - **A session** is one conversation as the host files it. The `/sessions` command lists the
   host's sessions and lets you pick one up.
-- **Phone tools** is the optional surface that lets the mind act on the phone — timers, alarms,
-  Do Not Disturb and volume, media keys, the clipboard, granted folders, calendar, contacts,
-  notifications and app handoffs — through one tool on the Model Context Protocol (MCP), the
-  protocol the gateway uses to reach tools.
 - **An approval** is the gateway's question before a consequential action. The phone shows what
   is being approved, the choices the gateway offered, and answers once. A timeout is a no.
 - **The alpha gate** is one switch in Settings, off on a fresh install. It opens the unfinished
@@ -56,8 +55,8 @@ you run.
   downloads them in **Settings → Voice models**.
 - For Presence: the optional Gemma 4 E2B model (about 2.6 GB) and a phone with 8 GB of memory.
   First run checks the phone and says so when it falls short.
-- For phone tools and file offers: Tailscale on the phone, because the app's servers bind only
-  to the tailnet address.
+- For file offers: Tailscale on the phone, because the app's file server binds only to the tailnet
+  address.
 
 ## Install
 
@@ -125,26 +124,6 @@ The call cannot reason, use a tool or remember anything on the phone. It cannot 
 approval when the gateway falls back to `/v1/responses`: that route does not deliver approval
 requests. It is half-duplex — it listens or speaks, with barge-in, not both at once.
 
-## The phone tool surface
-
-When **Phone tools** is enabled, the app runs a small MCP server on the tailnet address. The
-mind calls one tool, `phone`, with an action; the phone validates the action against the grants
-you set, performs it, and returns a result saying what happened. Thirteen capability groups are
-defined. Every group is **Off**, **Ask** or **Allow**, and every group starts Off. Off means the
-action is absent from the tool's schema; Ask raises the phone's own card and runs only after you
-answer; Allow runs without a card. The server listens only while a call is live or during a
-setup attempt, and only on the tailnet.
-
-Presence may read what the phone is doing; it cannot change it. The phone does not parse your
-spoken words to decide an action — every voice turn goes to the mind, and the mind decides
-whether to call the tool.
-
-The phone tools cannot reach a phone that is not on the tailnet, cannot act while no call or
-setup attempt is open, and cannot act in a group you have left Off. An action that the catalogue
-declares but the phone does not implement is never advertised. [docs/MCP-PHONE.md](docs/MCP-PHONE.md)
-covers setup and the wire; [docs/MCP-SURFACE.md](docs/MCP-SURFACE.md) is the action-by-action
-contract.
-
 ## Presence
 
 Presence is the optional layer behind the alpha gate. When it is enabled and its model is
@@ -174,7 +153,7 @@ the app creates or changes one on the host.
 - **To the gateway:** the text of each turn, the per-request voice instructions, the declared
   entity scope, approval answers, and the reads behind profiles, sessions and the app-skill
   install. The bearer key travels only to the gateway you configured.
-- **On the tailnet:** the phone-tools MCP server and, only after you confirm a share, a one-time
+- **On the tailnet:** only after you confirm a share, a one-time
   file offer. The file is staged, hashed, capped at 100 MB, expires after five minutes, and is
   served once; text under 8,000 bytes travels inline instead. Nothing is sent until you press
   **SEND**.
@@ -189,8 +168,8 @@ the app creates or changes one on the host.
 The app writes on the phone: preferences, the encrypted key, downloaded model files, local logs,
 the read-only `VOX.md` mirror when Presence runs, and a staged copy of a file while an offer is
 open — deleted when the offer ends. The app itself writes nothing on the gateway. The agent may
-write there as part of a flow you start — install the app skill, add the phone-tools entry, or
-author `VOX.md`. Phone actions change the phone only through the granted tool.
+write there as part of a flow you start — install the app skill, or author
+`VOX.md`.
 
 The one way microphone audio leaves the phone is the optional remote recognition endpoint: if
 you select it and supply a URL, the audio for a turn is sent to that URL. No other path uploads
@@ -209,8 +188,7 @@ model and how to report a vulnerability.
 - It cannot carry approvals on the `/v1/responses` fallback route.
 - It needs the Presence model (2.6 GB); on a phone below 8 GB of memory it may fail to load, and
   Presence cannot answer or act.
-- It cannot use phone tools without the alpha set, a one-time setup with the agent and a grant
-  for the group; the listener is down when no call or setup attempt is open.
+- It cannot act on the phone: it sets no timers, reads no contacts and opens no apps.
 - It cannot create or edit profiles; the host owns them.
 - It cannot be installed from F-Droid yet.
 - It cannot recognise a language the installed recognition model does not cover. The default is
@@ -218,25 +196,15 @@ model and how to report a vulnerability.
 
 ## Where this is going
 
-Six milestones, in this order, each defined by something you could say after updating. No dates: a
-release ships when its gate is green.
+The order of the next releases, each with one promise. No dates: a release ships when its promise is
+met.
 
-1. **The gate** — the app's own latency measured, good runs recorded instead of only failures, and the
-   documentation brought back in line with the code.
-2. **Promote what already works** — approvals, the digital assistant, phone tools, turn-taking,
-   continuous listening and Presence. Most of this is built and switched off; it leaves the gate as it
-   proves out, not on a schedule.
-3. **Small builds that stop the app misleading you** — a refused key named as a refused key, a
-   question asked mid-run actually shown, the last few turns kept so silence is not mistaken for an
-   answer.
-4. **How a reply is spoken** — phrasing that does not reset every two seconds.
-5. **Interruption that keeps the work** — it can be interrupted, and what it was doing survives.
-6. **Localisation readiness** — every string in a resource, verified with a pseudo-locale, so the next
-   release can be translation rather than archaeology.
+1. **0.11, smaller and honest** — phone tools removed, and the app says who made it.
+2. **0.12, faster** — speech starts within a second of the agent's words arriving.
+3. **0.13, interruption** — you can cut in without losing anything.
+4. **0.14, fits your phone** — the app chooses the best setup your phone can run.
 
-The full plan, with effort classes and exit criteria: [`ROADMAP.md`](ROADMAP.md). The reasoning behind
-it, including the two independent reviews that reshaped it: [`docs/PLAN-MVP.md`](docs/PLAN-MVP.md) and
-[`docs/SECOND-OPINIONS-2026-11-13.md`](docs/SECOND-OPINIONS-2026-11-13.md).
+Presence and languages move forward alongside. The full plan: [`ROADMAP.md`](ROADMAP.md).
 
 ## Where the rest of the documentation is
 
@@ -246,8 +214,7 @@ What is being built next, and how to pick it up: [ROADMAP.md](ROADMAP.md) is the
 [docs/INDEX.md](docs/INDEX.md) is the map: every living document with what it answers, and the
 historical records kept separately. Start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for
 how the pieces fit together and where the phone/host boundary is. Feature documents:
-[docs/PRESENCE.md](docs/PRESENCE.md), [docs/MCP-PHONE.md](docs/MCP-PHONE.md),
-[docs/MCP-SURFACE.md](docs/MCP-SURFACE.md), [docs/RUNS-ROUTE.md](docs/RUNS-ROUTE.md),
+[docs/PRESENCE.md](docs/PRESENCE.md), [docs/RUNS-ROUTE.md](docs/RUNS-ROUTE.md),
 [docs/APP-SKILL.md](docs/APP-SKILL.md), [docs/MODELS-SCREEN.md](docs/MODELS-SCREEN.md).
 
 ## License and credits
