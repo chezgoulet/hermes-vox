@@ -6,11 +6,6 @@ import com.hermesvox.core.ApprovalChoices
  * #282 — one approval as the UI needs it. The controller owns the wire/gate model;
  * this is the small immutable snapshot the host renders, so a later event cannot
  * mutate the card under the user's finger.
- *
- * The phone's cards use the same model ([PhoneApproval.Card.prompt]) — every action at Ask, not
- * only a special one: the same voice allowlist answers them, and the only difference is the two
- * words on the buttons ([labels]), which are the owner's language rather than the gateway's choice
- * words.
  */
 class ApprovalPrompt(
     val runId: String,

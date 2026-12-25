@@ -1,5 +1,7 @@
 # Your agent acting on your phone
 
+> **Historical — kept as a record.** Phone tools was removed in 0.11. Nothing here describes the current build.
+
 **Phone tools** lets the **agent** act on the Android phone this conversation is happening on.
 The agent is the Hermes instance on your **gateway** (the Hermes API server) that answers the
 voice turns; the phone is Vox. When Phone tools is on, Vox runs a small **MCP** (Model Context

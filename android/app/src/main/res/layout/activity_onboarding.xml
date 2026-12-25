@@ -63,6 +63,16 @@
             android:text="@string/hv_sub"
             android:gravity="center" />
 
+        <!-- Said before any key is typed: this is not the official Hermes app. -->
+        <TextView
+            android:id="@+id/ob_independent"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            style="@style/TextVox.Body"
+            android:text="@string/hv_independent"
+            android:gravity="center" />
+
         <!-- ====================================================================
              #120-A: the "how this works" step. Shown on a TRUE first run (no
              stored endpoint); replaced by the connection form once the user taps
