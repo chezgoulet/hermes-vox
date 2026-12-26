@@ -22,7 +22,6 @@ class AlphaGateTest {
     }
 
     private val P = AlphaGate.FeatureSet.PRESENCE
-    private val L = AlphaGate.FeatureSet.CONTINUOUS_LISTENING
 
     @Test fun presence_is_the_first_set_and_every_set_has_its_own_key() {
         assertEquals(P, AlphaGate.FeatureSet.entries.first())
@@ -32,12 +31,9 @@ class AlphaGateTest {
     }
 
     /** 0.9.1 soak: the panel states the trade it asks for, in measured round numbers. */
-    @Test fun the_panel_says_what_presence_and_continuous_listening_cost() {
+    @Test fun the_panel_says_what_presence_costs() {
         assertTrue(P.blurb, P.blurb.contains("While a call is live it holds about 3 GB of memory."))
-        assertTrue(L.blurb, L.blurb.contains("Costs about 300 MB more memory during a call."))
-        // Each cost lives on its own set: Presence does not claim the listening, nor the reverse.
-        assertFalse(P.blurb.contains("300 MB"))
-        assertFalse(L.blurb.contains("3 GB"))
+        assertTrue(P.blurb, P.blurb.contains("costs about 300 MB more memory during a call."))
         // The panel row shows the blurb itself, so this is the text on screen.
         val panel = File("src/main/java/com/hermesvox/AlphaPanel.kt").readText()
         assertTrue(panel.contains("this.text = set.blurb"))
@@ -60,20 +56,20 @@ class AlphaGateTest {
     }
 
     @Test fun master_on_and_one_set_selected_enables_exactly_that_set() {
-        val turns = AlphaGate.FeatureSet.TURN_TAKING
-        val s = Fake(mutableMapOf(AlphaGate.KEY_MASTER to true, turns.key to true))
-        assertTrue(AlphaGate.allows(s, turns))
-        assertFalse(AlphaGate.allows(s, P))
+        val s = Fake(mutableMapOf(AlphaGate.KEY_MASTER to true, P.key to true))
+        assertTrue(AlphaGate.allows(s, P))
         assertEquals(1, AlphaGate.selectedCount(s))
+        s.putBoolean(P.key, false)
+        assertFalse(AlphaGate.allows(s, P))
     }
 
-    @Test fun master_off_returns_everything_to_off_and_keeps_the_selections() {
-        val s = Fake(mutableMapOf(AlphaGate.KEY_MASTER to true, P.key to true, L.key to true))
+    @Test fun master_off_returns_everything_to_off_and_keeps_the_selection() {
+        val s = Fake(mutableMapOf(AlphaGate.KEY_MASTER to true, P.key to true))
         assertTrue(AlphaGate.allows(s, P))
         s.putBoolean(AlphaGate.KEY_MASTER, false)
         AlphaGate.FeatureSet.entries.forEach { assertFalse(AlphaGate.allows(s, it)) }
-        // The tester's picks survive, so turning Alpha back on restores the same sets.
-        assertEquals(2, AlphaGate.selectedCount(s))
+        // The tester's pick survives, so turning Alpha back on restores Presence.
+        assertEquals(1, AlphaGate.selectedCount(s))
         s.putBoolean(AlphaGate.KEY_MASTER, true)
         assertTrue(AlphaGate.allows(s, P))
     }
@@ -144,7 +140,8 @@ class AlphaGateTest {
         val s = Fake(mutableMapOf(PresenceGate.KEY_PRESENCE_ENABLED to true))
         AlphaGate.migrate(s, presenceModelInstalled = true)
         assertTrue(AlphaGate.allows(s, P))
-        assertFalse("continuous capture shipped off and was not on", AlphaGate.allows(s, L))
+        assertFalse("continuous listening is not a selection of its own",
+            s.m.containsKey("alpha_set_continuous_listening"))
     }
 
     @Test fun an_upgrade_that_chose_presence_without_its_model_was_not_running_it() {
@@ -159,16 +156,14 @@ class AlphaGateTest {
         assertFalse(AlphaGate.masterOn(s))
     }
 
-    @Test fun an_upgrade_with_continuous_capture_on_keeps_the_choice_but_it_is_inert_without_presence() {
+    @Test fun an_upgrade_with_continuous_capture_on_keeps_the_switch_but_does_not_promote_presence() {
         val s = Fake(mutableMapOf(PresenceGate.KEY_PRESENCE_ENABLED to false, ContinuousCapture.KEY to true))
         AlphaGate.migrate(s, presenceModelInstalled = false)
-        // The tester's pick survives, but the dependency refuses it: an earlier build cannot
-        // leave continuous listening running with no being to hear for.
-        assertTrue("the stored selection is kept", AlphaGate.selected(s, L))
-        assertFalse("and is inert until Presence is selected", AlphaGate.allows(s, L))
+        // The stored switch survives inside Presence's settings, but Presence was not running,
+        // so the migration does not turn the alpha set on.
+        assertTrue("the stored switch is kept", s.getBoolean(ContinuousCapture.KEY, false))
         assertFalse(AlphaGate.allows(s, P))
-        s.putBoolean(P.key, true)
-        assertTrue(AlphaGate.allows(s, L))
+        assertFalse(AlphaGate.masterOn(s))
     }
 
     @Test fun the_legacy_enhanced_choice_counts_as_presence_running() {
@@ -191,38 +186,29 @@ class AlphaGateTest {
     }
 
     /**
-     * D38: continuous listening is how the being hears, so it belongs with Presence. The stored
-     * preference is not enough — an earlier build could have left it selected without Presence.
+     * D29 + the owner's 2026-12-25 simplification: continuous listening and turn-taking are part
+     * of Presence. They keep their settings entries and have no alpha selection of their own.
      */
-    @Test fun continuous_listening_cannot_run_without_presence() {
-        val s = Fake(mutableMapOf(AlphaGate.KEY_MASTER to true, L.key to true))
-        assertFalse("selected alone is inert", AlphaGate.allows(s, L))
-        assertEquals(
-            "Requires Presence: continuous listening is how the being hears.",
-            AlphaGate.dependencyRefusal(s, L),
-        )
-        s.putBoolean(P.key, true)
-        assertNull("Presence makes it reachable", AlphaGate.dependencyRefusal(s, L))
-        assertTrue(AlphaGate.allows(s, L))
-        // Turning Presence off leaves the stored selection in place but inert.
-        s.putBoolean(P.key, false)
-        assertTrue(AlphaGate.selected(s, L))
-        assertFalse(AlphaGate.allows(s, L))
-        // The master still rules everything.
-        s.putBoolean(AlphaGate.KEY_MASTER, false)
-        assertFalse(AlphaGate.allows(s, L))
+    @Test fun continuous_listening_and_turn_taking_have_no_alpha_selection_of_their_own() {
+        val gate = File(src, "AlphaGate.kt").readText()
+        assertFalse("no set", gate.contains("CONTINUOUS_LISTENING"))
+        assertFalse("no set", gate.contains("TURN_TAKING"))
+        assertFalse("no old selection key", gate.contains("alpha_set_continuous_listening"))
+        assertFalse("no old selection key", gate.contains("alpha_set_turn_taking"))
+        assertFalse("no dependency rule left", gate.contains("dependencyRefusal"))
     }
 
-    /** The picker refuses the impossible selection where the user makes it, with the reason on screen. */
-    @Test fun the_picker_refuses_continuous_listening_without_presence() {
+    /** The settings entries stay; they are dimmed with Presence, so one switch governs both. */
+    @Test fun continuous_listening_and_turn_taking_are_settings_under_presence() {
+        val s = File(src, "SettingsActivity.kt").readText()
+        for (row in listOf("row_mic_continuous", "row_mic_semantic", "row_backchannel")) {
+            assertTrue(row, s.contains("gate(R.id.$row, presence)"))
+        }
+        val vc = File(src, "VoiceController.kt").readText()
+        assertTrue(vc.contains("val listeningAlpha = AlphaGate.allows(context, AlphaGate.FeatureSet.PRESENCE)"))
+        assertTrue(vc.contains("val turnTaking = AlphaGate.allows(context, AlphaGate.FeatureSet.PRESENCE)"))
         val panel = File(src, "AlphaPanel.kt").readText()
-        assertTrue("the row asks the one dependency question", panel.contains("AlphaGate.dependencyRefusal("))
-        assertTrue("a refused tap does not store the preference", panel.contains("if (refusal != null)"))
-        assertTrue("the row shows the returned line", panel.contains("text = if (inert) \"Inert — \$why\" else why"))
-        val gate = File(src, "AlphaGate.kt").readText()
-        assertTrue("the line says why", gate.contains("Requires Presence: continuous listening is how the being hears."))
-        assertTrue("allows() refuses the stale preference too",
-            gate.contains("dependencyRefusal(r, set) == null"))
+        assertFalse("the picker has no dependency left to refuse", panel.contains("dependencyRefusal"))
     }
 
     /**
@@ -251,21 +237,26 @@ class AlphaGateTest {
 
     /**
      * The panel is drawn from [AlphaGate.FeatureSet.entries], so the list the owner sees is this
-     * list: three sets since 0.11, and no row left behind for the sets that graduated or left.
+     * list: one set since the 2026-12-25 simplification, and no row left behind for the sets
+     * that graduated or left.
      */
     @Test fun the_panel_lists_every_set_and_no_stale_row() {
         assertEquals(
-            listOf("Presence", "Continuous listening", "Turn-taking"),
+            listOf("Presence"),
             AlphaGate.FeatureSet.entries.map { it.label },
         )
-        assertEquals(3, AlphaGate.FeatureSet.entries.size)
+        assertEquals(1, AlphaGate.FeatureSet.entries.size)
         assertEquals(
-            listOf("PRESENCE", "CONTINUOUS_LISTENING", "TURN_TAKING"),
+            listOf("PRESENCE"),
             AlphaGate.FeatureSet.entries.map { it.name },
         )
         val gate = File(src, "AlphaGate.kt").readText()
         assertFalse(gate.contains("alpha_set_profiles"))
         assertFalse(gate.contains("alpha_set_sessions"))
+        assertFalse("Continuous listening is a Presence setting, not an alpha set",
+            gate.contains("CONTINUOUS_LISTENING"))
+        assertFalse("Turn-taking is a Presence setting, not an alpha set",
+            gate.contains("TURN_TAKING"))
         assertFalse("Phone tools was removed in 0.11", gate.contains("PHONE_TOOLS"))
         assertFalse("Wake word left the panel (R1.1)", gate.contains("WAKE_WORD"))
         assertFalse("Wake word left the panel (R1.1)", gate.contains("alpha_set_wake_word"))

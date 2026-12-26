@@ -1621,3 +1621,13 @@ Set 2026-12-21, by the owner.
 **The decision.** The planned move to MIT (D55/D57) is withdrawn before 0.10.0 ships. Hermes Vox remains **GPL-3.0**, including 0.10.0 and future releases; the 0.10.0 title remains **The Reset Release**. `LICENSE`, `NOTICE`, README, CONTRIBUTING, GOVERNANCE, F-Droid metadata, app skill and the in-app release note state GPL-3.0. The DCO (`Signed-off-by`) replaces the CLA and remains; the CLA retirement, M2 clean-room and M3 audit remain in force. Prior releases remain GPL-3.0. Piper restoration is a separate engineering lane, not a licence blocker.
 
 **Why.** The owner (2026-12-21): "Let's keep GPL going forward." The MIT path required removing Piper and its espeak-ng phonemization; that pulled the rug out from users who relied on Piper voices, and the self-hosted/privacy audience values the copyleft guarantee. MIT plus DCO would also have been a one-way door: once 0.10.0 shipped under MIT with outside contributions, a GPL-only future would have been impractical. Numbered D61 to leave D58–D60 for the 2026-12-21 roadmap branch.
+
+## D62 — One Presence toggle under Alpha; continuous listening and turn-taking are its settings
+
+Set 2026-12-25, by the owner. Supersedes D38's four-set panel and its one dependency; supersedes the three-set 0.11 panel.
+
+**The decision.** Alpha Features keeps a single set, **Presence**. Continuous listening and turn-taking are part of Presence: they keep their own settings entries in Hearing, but they have **no alpha toggles of their own**. Phone tools was already removed in 0.11 (D59). The alpha panel lists one row; the old `dependencyRefusal` question disappears because continuous listening can no longer be selected without Presence.
+
+**Why.** The owner (2026-12-25): "I'd like to make a single presence toggle under alpha features and continuous listening and turn taking just part of presence rather than separate things. They can have their own settings entries, but they don't need their own alpha toggles." The separate toggles made one unfinished capability look like three independent experiments and asked the tester to maintain a dependency the code already enforced. One toggle names what the tester is actually turning on.
+
+**What does not change.** The settings entries stay, and both remain off when Presence is not allowed. The 0.13 graduation (interruption works with Presence off and no model) and 0.14 dissolution (continuous listening into the recogniser) remain behaviour changes, not extra alpha toggles. Upgrades carry Presence only when it was actually running; stored continuous-capture and acknowledgement preferences survive inside Presence.

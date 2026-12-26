@@ -12,12 +12,11 @@ import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
 
 /**
- * #402/D29: the Alpha panel — the slide-out that lists the feature sets marked alpha, Presence
- * at the top, each selectable on its own. It opens when the master switch is turned on and from
- * the master row afterwards.
+ * #402/D29: the Alpha panel — the slide-out that lists the feature set marked alpha: Presence.
+ * It opens when the master switch is turned on and from the master row afterwards.
  *
- * It writes only the per-set selections ([AlphaGate.FeatureSet.key]). [advice] is the hardware
- * check's line for a set (#403) — shown, never acted on: the panel advises and the user selects.
+ * It writes only the per-set selection ([AlphaGate.FeatureSet.key]). [advice] is the hardware
+ * check's line for the set (#403) — shown, never acted on: the panel advises and the user selects.
  */
 class AlphaPanel(
     private val act: AppCompatActivity,
@@ -30,7 +29,7 @@ class AlphaPanel(
 
     private lateinit var list: LinearLayout
 
-    /** Rebuild every row, so a dependency line appears or clears with the switch that caused it. */
+    /** Rebuild every row from the gate's list, so the panel cannot name a set the gate does not. */
     private fun renderRows() {
         if (!::list.isInitialized) return
         list.removeAllViews()
@@ -42,8 +41,9 @@ class AlphaPanel(
         val root = VoxSheet.root(act)
         VoxSheet.header(root, "ALPHA FEATURES", "Close alpha features", { d.dismiss() })
         root.addView(TextView(act, null, 0, R.style.HvRowValue).apply {
-            text = "Unfinished features, for testers. Each set stays off until you select it, " +
-                "and turning Alpha features off stops all of them."
+            text = "Unfinished features, for testers. Presence stays off until you select it, " +
+                "and turning Alpha features off stops it. Continuous listening and turn-taking " +
+                "are its settings in Hearing."
             setPadding(0, dp(8), 0, dp(12))
         })
         list = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
@@ -81,32 +81,11 @@ class AlphaPanel(
                 setPadding(0, dp(6), 0, 0)
             })
         }
-        // A dependency the switch cannot satisfy is stated here, in one line, before it is tried.
-        AlphaGate.dependencyRefusal(reader, set)?.let { why ->
-            val inert = AlphaGate.selected(reader, set)
-            text.addView(TextView(act, null, 0, R.style.HvRowValue).apply {
-                this.text = if (inert) "Inert — $why" else why
-                setTextColor(color(R.color.hv_warn))
-                setPadding(0, dp(6), 0, 0)
-            })
-        }
         row.addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        var adjusting = false
         row.addView(SwitchCompat(act).apply {
             contentDescription = set.label
             isChecked = AlphaGate.selected(reader, set)
-            setOnCheckedChangeListener { button, on ->
-                if (adjusting) return@setOnCheckedChangeListener
-                // Refuse in the picker, not only in allows(): selecting it without Presence
-                // would store a preference that can never run.
-                val refusal = if (on) AlphaGate.dependencyRefusal(AlphaGate.reader(prefs), set) else null
-                if (refusal != null) {
-                    adjusting = true
-                    button.isChecked = false
-                    adjusting = false
-                    renderRows()
-                    return@setOnCheckedChangeListener
-                }
+            setOnCheckedChangeListener { _, on ->
                 prefs.edit().putBoolean(set.key, on).apply()
                 renderRows()
                 onChange()
