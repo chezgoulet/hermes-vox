@@ -70,7 +70,7 @@ this file uses, and what each one is in this app:
 | **Presence** | The optional on-device layer that gives the agent a body and asides on this phone. Expression only | (docs/ARCHITECTURE.md `It is expression, never authority`) |
 | **Being** | What is drawn on screen: the particle figure and its motion, driven by the call's state | (docs/ARCHITECTURE.md `6,000 stateless particles`) |
 | **Alpha features** | The one master switch that lets unfinished subsystems run at all. Off on a fresh install | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `DEFAULT_MASTER = false`) |
-| **Set** | One named group inside Alpha (Presence, Continuous listening, Turn-taking) that switches one unfinished subsystem on | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_presence"`) |
+| **Set** | One named group inside Alpha that switches one unfinished subsystem on. There is one set: Presence | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_presence"`) |
 | **Tailnet** | The owner's private Tailscale network — the only network the app's file offers bind to | (android/app/src/main/java/com/hermesvox/Tailnet.kt `object Tailnet`) |
 | **Session** | A conversation thread the gateway keeps. Picking one continues that thread instead of starting a new one | (android/app/src/main/java/com/hermesvox/Sessions.kt `fun commandFor`) |
 | **Command** | A `/name` word in the commands sheet that acts on this conversation or on the agent | (android/app/src/main/java/com/hermesvox/CommandCatalog.kt `enum class Group`) |
@@ -335,14 +335,16 @@ Presence; then About & Diagnostics last. Each section has one restore row, and r
 | UI | Key | Default | What it changes | Reference |
 |---|---|---|---|---|
 | Alpha features | `alpha_features` | false | The master gate for everything unfinished. Off: every alpha row is dimmed and takes no tap, and nothing alpha runs. Turning it on slides out the panel of feature sets | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `KEY_MASTER = "alpha_features"`) |
-| Presence (set) | `alpha_set_presence` | false | Listed first in the panel. Lets Presence run (its own switch then applies). Its description states the cost: about 3 GB of memory while a call is live | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_presence"`) |
-| Continuous listening (set) | `alpha_set_continuous_listening` | false | Lets continuous capture (default on) and semantic endpointing (opt-in, default off) run. Requires Presence, because it is how the being hears: selected without Presence it is inert, and the picker refuses the tap with that line. Its description states about 300 MB more memory during a call | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_continuous_listening"`) |
-| Turn-taking (set) | `alpha_set_turn_taking` | false | The being keeps up mid-conversation: a soft acknowledgement while you talk at length, a quick word to stop it told apart from a new question, and the thread picked up after you cut in. Its acknowledgements need continuous listening; the set itself adds no second gate dependency | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_turn_taking"`) |
+| Presence (set) | `alpha_set_presence` | false | The one set in the panel. Lets Presence run (its own switch then applies), and with it Presence's continuous-listening and turn-taking settings in Hearing. Its description states the costs: about 3 GB of memory while a call is live, and about 300 MB more for continuous listening | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_presence"`) |
 
-Turning the master off keeps the selections, so turning it back on restores the same sets. The
+Continuous listening and turn-taking are **Presence settings in Hearing**, not alpha sets: they
+keep their own entries, lose their separate alpha toggles, and are dimmed with Presence when it is
+off. The old dependency rule is structural now.
+
+Turning the master off keeps the selection, so turning it back on restores Presence. The
 master switch is the row immediately above the alpha block, the block holds every gated section
 (Presence) contiguously before About, and in Hearing the tone, continuous-capture and
-semantic-endpointing rows are dimmed too. The wake word preview and its set were removed in 0.10.0;
+semantic-endpointing rows (and the acknowledgement rate) are dimmed with Presence. The wake word preview and its set were removed in 0.10.0;
 Set Digital Assistant to Hermes Vox is an ordinary Settings row, reachable with the master off.
 The block's rows, their sections and their sets are one table
 (android/app/src/main/java/com/hermesvox/AlphaBlock.kt `val ROWS`), so the list, the dimming and
