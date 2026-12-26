@@ -118,12 +118,12 @@
 
 # ---- the 0.9.1 release-truth lane: the facts this release rests on ----
 
-- id: alpha-three-sets
-  says: "lists three sets"
+- id: alpha-one-set
+  says: "lists one set"
   doc: docs/MILESTONES.md
   file: android/app/src/main/java/com/hermesvox/AlphaGate.kt
-  match: 'PRESENCE\([\s\S]*CONTINUOUS_LISTENING\([\s\S]*TURN_TAKING\('
-  absent: 'PHONE_TOOLS|WAKE_WORD|DIGITAL_ASSISTANT|PROFILES\(|SESSIONS\('
+  match: 'PRESENCE\('
+  absent: 'CONTINUOUS_LISTENING|TURN_TAKING|PHONE_TOOLS|WAKE_WORD|DIGITAL_ASSISTANT|PROFILES\(|SESSIONS\('
 
 - id: alpha-block-is-every-gated-section
   says: "the alpha block"
@@ -132,11 +132,12 @@
   match: 'Row\("presence"'
   absent: 'Row\("phone"|Row\("wake"|Row\("assistant"'
 
-- id: alpha-one-dependency
-  says: "four sets and one dependency"
+- id: alpha-no-separate-toggle
+  says: "no alpha toggles of their own"
   doc: docs/DECISIONS.md
   file: android/app/src/main/java/com/hermesvox/AlphaGate.kt
-  match: 'if \(set == FeatureSet\.CONTINUOUS_LISTENING && !selected\(r, FeatureSet\.PRESENCE\)\)'
+  match: 'Continuous listening and turn-taking are part of Presence'
+  absent: 'dependencyRefusal'
 
 # ---- the three policy documents: the claims a reader relies on ----
 

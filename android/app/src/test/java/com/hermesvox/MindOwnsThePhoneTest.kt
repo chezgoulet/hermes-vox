@@ -34,9 +34,9 @@ class MindOwnsThePhoneTest {
     fun no_alpha_set_can_keep_a_voice_turn_off_the_wire() {
         val turn = vc.substringAfter("private fun runStreamedTurn(")
             .substringBefore("private fun emitEvents(")
-        // Presence and continuous listening change what the phone does around the turn, never whether the
+        // Presence changes what the phone does around the turn, never whether the
         // mind is asked. A gate here would recreate the second actor.
-        for (set in listOf("PRESENCE", "CONTINUOUS_LISTENING")) {
+        for (set in listOf("PRESENCE")) {
             assertFalse(
                 "AlphaGate.FeatureSet.$set must not decide whether the mind is asked",
                 turn.contains("AlphaGate.FeatureSet.$set"),

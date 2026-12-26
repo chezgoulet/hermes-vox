@@ -34,10 +34,12 @@ simply needed doing (D31).
 ## The alpha gate
 
 There is **one gate for everything unfinished**: **Enable Alpha Features**. It is **off on a fresh
-install**, and it sits immediately above the alpha block at the end of Settings. Its panel lists three sets — **Presence**, **Continuous listening** and **Turn-taking** — each selected on its own, so a tester can take one without taking all.
+install**, and it sits immediately above the alpha block at the end of Settings. Its panel lists one set — **Presence** — selected on its own. Continuous listening and turn-taking are part of Presence: they keep their own settings entries in Hearing, but they have no alpha toggles of their own.
 
-When the master is off, the settings those sets cover are **dimmed and unreachable**: not hidden, and
-not silently running. Continuous listening requires Presence, because it is how the being hears. Quiet calls (#325) is not a set; it is its own switch, off by default.
+When the master is off, the settings Presence covers are **dimmed and unreachable**: not hidden, and
+not silently running. The old separate dependency — continuous listening requires Presence — is
+structural now, because listening and turn-taking live inside Presence. Quiet calls (#325) is not a
+set; it is its own switch, off by default.
 
 **Sessions** and **Switching profiles** left the gate on 2026-11-06 (D39), so `/sessions` and the
 profile switcher are on for every install. **Set Digital Assistant to Hermes Vox** left the gate in
@@ -48,13 +50,14 @@ were removed in 0.10.0 (R1.1); no detector ships.
 `Presence` remains the feature's public name in copy and release notes. "Alpha Features" is the gate,
 not the name. "Enhanced Realtime" is retired as vocabulary.
 
-The panel **shrinks as each set graduates**, and the schedule lives in one place: `ROADMAP.md`. Three
-remain after 0.11 (Phone tools removed). Turn-taking leaves in 0.13, continuous listening in 0.14, and
-Presence when it meets its own bar. When it is empty the gate goes, because there is nothing left
-behind it. A promotion changes no behaviour of the set it promotes — otherwise the promotion is
-unproven by construction.
+The panel **shrinks as the feature graduates**, and the schedule lives in one place: the roadmap.
+**Presence** is the one set left after 0.11; continuous listening and turn-taking are its settings,
+and 0.13 makes interruption work with Presence off and no model, and 0.14 dissolves continuous
+listening into the recogniser. Presence leaves when it meets its own bar. When the gate is empty it
+goes, because there is nothing left behind it. A promotion changes no behaviour of the feature it
+promotes — otherwise the promotion is unproven by construction.
 
-### What each set is, and what it still needs
+### What the set is, and what it still needs
 
 The panel must match reality. A set that turns on nothing is worse than an absent one, and a set that
 is finished belongs in the app rather than behind a switch.
@@ -62,11 +65,11 @@ is finished belongs in the app rather than behind a switch.
 - **Presence** — the being speaks its own short lines while the agent works; it may read what the
   phone is doing and may not act on it. *Needs:* a model decision (`#562` — 2,588 MB and 5.6 s to
   produce eleven to thirty-one character lines) and a conversation that behaves (`#217`, `#559`).
-- **Continuous listening** — the mic stays open and the recogniser is read continuously. *Needs:* a
-  recogniser that keeps up (`#569`), the lane itself (`#228`, `#229`), and re-measured budgets
-  (`#405`).
-- **Turn-taking** — acknowledgement while you speak, yielding when you interrupt, resuming after.
-  *Needs:* continuous listening, and `#242` (classify the overlap, do not measure its level).
+  Its **continuous listening** setting keeps the mic open and the recogniser read continuously;
+  *needs* a recogniser that keeps up (`#569`), the lane itself (`#228`, `#229`), and re-measured
+  budgets (`#405`). Its **turn-taking** setting covers acknowledgement while you speak, yielding
+  when you interrupt, and resuming after; *needs* continuous listening and `#242` (classify the
+  overlap, do not measure its level).
 
 The **Digital assistant** is no longer a set: its Settings row asks Android for the role with the
 alpha master off and grants nothing by itself; one device tap on each OEM remains a card. The

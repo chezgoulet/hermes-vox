@@ -966,11 +966,11 @@ class VoiceController(private val context: Context, private val session: HermesS
                 // rebuilt line relearns. See EchoFloor and docs/BARGE-WHY-0.7-WORKED.md.
                 val echoFloor = EchoFloor()
                 // #228 — continuous capture, read ONCE per call: the recorder stays open and
-                // the live stream is fed every 100 ms instead of every 900 ms. Behind the Alpha
-                // gate (#402/D29): its switch defaults on, but nothing runs unless the tester has
-                // turned Alpha on and selected continuous listening.
+                // the live stream is fed every 100 ms instead of every 900 ms. It is Presence's
+                // listening setting: its switch defaults on, but nothing runs unless Presence is
+                // allowed.
                 val liveStt = stt as? LiveStt
-                val listeningAlpha = AlphaGate.allows(context, AlphaGate.FeatureSet.CONTINUOUS_LISTENING)
+                val listeningAlpha = AlphaGate.allows(context, AlphaGate.FeatureSet.PRESENCE)
                 val continuousOn = listeningAlpha && micBool(ContinuousCapture.KEY, ContinuousCapture.DEFAULT_ON)
                 val continuous = ContinuousCapture.active(continuousOn, liveStt != null)
                 // #229 — semantic endpointing, its own switch, and it engages only on fresh
@@ -987,9 +987,9 @@ class VoiceController(private val context: Context, private val session: HermesS
                     VoxLog.w("event=endpoint-semantic skip reason=no-continuous-capture")
                 VoxLog.d("event=capture-continuous on=$continuous partialMs=${ContinuousCapture.cadenceMs(continuous)} " +
                     "semantic=${semantic?.eagerness?.key ?: "off"}")
-                // #245 — acknowledgements while the caller talks. Turn-taking set only, and only
+                // #245 — acknowledgements while the caller talks. A Presence setting, and only
                 // on continuous capture: a pause inside an utterance is not observable at 900 ms.
-                val turnTaking = AlphaGate.allows(context, AlphaGate.FeatureSet.TURN_TAKING)
+                val turnTaking = AlphaGate.allows(context, AlphaGate.FeatureSet.PRESENCE)
                 val ackRate = if (turnTaking && continuous) Backchannel.Rate.of(prefString(Backchannel.KEY_RATE, Backchannel.DEFAULT.key))
                     else Backchannel.Rate.OFF
                 val ackLedger = Backchannel.Ledger()
@@ -1355,7 +1355,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                     // turn-taking on, what they ARE decides what happens: a listening sound
                     // continues the cut reply, a word or two stops and listens (no turn), a
                     // sentence is a new turn. Without it every carry is a turn, as before.
-                    if (seeded != null && AlphaGate.allows(context, AlphaGate.FeatureSet.TURN_TAKING)) {
+                    if (seeded != null && AlphaGate.allows(context, AlphaGate.FeatureSet.PRESENCE)) {
                         val kind = Overlap.classify(cleaned)
                         val nowAt = android.os.SystemClock.uptimeMillis()
                         val proceed = when (kind) {
@@ -2568,7 +2568,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                 val sync = if (voiceTurn) ErDrift.sync(erPresence.drainSoulActions(),
                     heardMood?.let { ErDrift.Vibe(mood = it.vibeMood, energy = it.vibeEnergy) } ?: ErDrift.Vibe()) else ""
                 // #243: a voice turn after a barge carries where the cut landed, once.
-                val resume = if (voiceTurn && AlphaGate.allows(context, AlphaGate.FeatureSet.TURN_TAKING))
+                val resume = if (voiceTurn && AlphaGate.allows(context, AlphaGate.FeatureSet.PRESENCE))
                     resumeSlot.take(android.os.SystemClock.uptimeMillis()) else null
                 if (resume != null) VoxLog.d("event=resume-offer heardChars=${resume.first.heard.length} " +
                     "unsaidChars=${resume.first.unsaid.length} ageMs=${android.os.SystemClock.uptimeMillis() - resume.first.atMs}")
@@ -3547,7 +3547,7 @@ class VoiceController(private val context: Context, private val session: HermesS
 
     /** #243: a voice barge leaves a mark the next voice turn picks up; anything else clears it. */
     private fun markInterruption(reason: String) {
-        if (reason !in Resume.BARGE_REASONS || !AlphaGate.allows(context, AlphaGate.FeatureSet.TURN_TAKING)) {
+        if (reason !in Resume.BARGE_REASONS || !AlphaGate.allows(context, AlphaGate.FeatureSet.PRESENCE)) {
             resumeSlot.clear(); return
         }
         val (gen, assembled) = liveReply

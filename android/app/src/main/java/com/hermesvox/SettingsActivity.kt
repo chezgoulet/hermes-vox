@@ -222,7 +222,7 @@ class SettingsActivity : AppCompatActivity() {
      * Dim and disable every alpha surface the gate does not allow — dimmed, not hidden, and a
      * disabled row takes no tap, so it is unreachable. The rows of the alpha block come from
      * [AlphaBlock], so the list and the gate cannot disagree about what is in it; the Hearing
-     * rows that only mean something with Presence or continuous listening are gated too.
+     * rows that are Presence's listening and turn-taking settings are gated with it too.
      */
     private fun refreshAlpha() {
         val r = AlphaGate.reader(prefs)
@@ -234,9 +234,8 @@ class SettingsActivity : AppCompatActivity() {
             "On · $n of ${AlphaGate.FeatureSet.entries.size} selected — tap to choose"
         }
         val presence = AlphaGate.allows(r, AlphaGate.FeatureSet.PRESENCE)
-        val listening = AlphaGate.allows(r, AlphaGate.FeatureSet.CONTINUOUS_LISTENING)
         // The block, row by row: one gate, one answer per row, and the section closes under the
-        // owner if its set is switched off while he is in it.
+        // owner if the set is switched off while he is in it.
         for (row in AlphaBlock.ROWS) {
             val allowed = AlphaGate.allows(r, row.set)
             resources.getIdentifier(row.row, "id", packageName)
@@ -244,15 +243,15 @@ class SettingsActivity : AppCompatActivity() {
             if (!allowed && currentSection == row.section) showGroupList()
         }
         gate(R.id.row_er_hears, presence)
-        gate(R.id.row_mic_continuous, listening)
-        gate(R.id.row_mic_semantic, listening)
-        gate(R.id.row_backchannel, AlphaGate.allows(r, AlphaGate.FeatureSet.TURN_TAKING))
+        gate(R.id.row_mic_continuous, presence)
+        gate(R.id.row_mic_semantic, presence)
+        gate(R.id.row_backchannel, presence)
         // Quiet calls is its own Hearing setting now: no Alpha set, no master gate.
         refreshGrpVals()
     }
 
-    /** #245: the acknowledgement rate — Off / Sparse / Normal, one tap to the next. Behind the
-     *  turn-taking set; the row is dimmed and takes no tap without it. */
+    /** #245: the acknowledgement rate — Off / Sparse / Normal, one tap to the next. It is a
+     *  Presence setting; the row is dimmed and takes no tap without Presence. */
     private fun bindBackchannelRate() {
         val value = findViewById<TextView>(R.id.set_backchannel_val) ?: return
         fun show() { value.text = Backchannel.Rate.of(prefs.getString(Backchannel.KEY_RATE, null)).label }
