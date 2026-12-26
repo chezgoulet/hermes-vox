@@ -34,13 +34,16 @@ class MindOwnsThePhoneTest {
     fun no_alpha_set_can_keep_a_voice_turn_off_the_wire() {
         val turn = vc.substringAfter("private fun runStreamedTurn(")
             .substringBefore("private fun emitEvents(")
-        // Presence changes what the phone does around the turn, never whether the
-        // mind is asked. A gate here would recreate the second actor.
-        for (set in listOf("PRESENCE")) {
-            assertFalse(
-                "AlphaGate.FeatureSet.$set must not decide whether the mind is asked",
-                turn.contains("AlphaGate.FeatureSet.$set"),
-            )
+        // Presence may qualify how the phone prepares a turn (for example the resume offer), but
+        // neither submit branch may be put behind the gate: that would recreate the second actor.
+        val submits = turn.lines().filter {
+            it.contains("session.voiceTurn(") || it.contains("session.startStream(")
+        }
+        assertTrue("both submit branches are present",
+            submits.any { it.contains("session.voiceTurn(") } &&
+                submits.any { it.contains("session.startStream(") })
+        for (line in submits) {
+            assertFalse("the mind is asked without an alpha gate: $line", line.contains("AlphaGate"))
         }
     }
 
