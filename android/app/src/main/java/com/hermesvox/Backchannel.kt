@@ -30,8 +30,9 @@ package com.hermesvox
  * keeps the frames but does not let the VAD reset the silence count ([vadMuted]), so the
  * endpoint arrives exactly when it would have without the clip.
  *
- * Behind the Alpha gate's turn-taking set ([AlphaGate.FeatureSet.TURN_TAKING]) and continuous
+ * Behind the Presence alpha gate ([AlphaGate.FeatureSet.PRESENCE]) and continuous
  * capture (#228), whose 100 ms cadence is what makes "a pause inside an utterance" observable.
+ * The acknowledgement rate is its own setting in Hearing; it has no alpha toggle of its own.
  *
  * Timing is fitted to English; the research note (RESEARCH-2026-10 §5) is clear that
  * backchannel timing does not transfer between languages, so this policy says nothing about

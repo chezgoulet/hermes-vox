@@ -10,8 +10,8 @@ package com.hermesvox
  * read at most four times a second, and no hypothesis existed before the VAD opened a segment.
  *
  * Continuous capture changes two things, both behind [KEY]. D29/#402: the switch defaults ON,
- * and the whole feature sits behind the Alpha gate ([AlphaGate.FeatureSet.CONTINUOUS_LISTENING]),
- * so a call without Alpha behaves exactly as it did. A tester can still run continuous capture
+ * and the whole feature sits inside the Presence alpha gate ([AlphaGate.FeatureSet.PRESENCE]),
+ * so a call without Presence behaves exactly as it did. A tester can still run continuous capture
  * with the existing 800 ms endpointing by turning semantic endpointing off:
  *
  *  1. **The cadence.** The live stream is fed and its partial read every [PARTIAL_MS], and that
