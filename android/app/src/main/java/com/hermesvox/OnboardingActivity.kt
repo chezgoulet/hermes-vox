@@ -52,6 +52,8 @@ class OnboardingActivity : AppCompatActivity() {
     private lateinit var key: EditText
     private lateinit var model: EditText
     private lateinit var scope: EditText
+    private val certificatePicker = CertificateFilePicker(this)
+    private lateinit var serverTrust: ServerTrustRow
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val pre = getSharedPreferences("hv", Context.MODE_PRIVATE)
@@ -75,6 +77,8 @@ class OnboardingActivity : AppCompatActivity() {
         // Re-entering onboarding on an existing install shows what is declared
         // (blank when nothing is), so the field is never a surprising blank.
         scope.setText(prefs.getString(SessionScope.PREF, "").orEmpty())
+
+        serverTrust = ServerTrustRow(this, findViewById(R.id.server_cert_block), url, prefs, certificatePicker)
 
         // #120-A: returning users (endpoint already stored) go straight to the
         // connection form; a true first run sees the explainer step first.
@@ -174,15 +178,19 @@ class OnboardingActivity : AppCompatActivity() {
         val btn = findViewById<Button>(R.id.connect); btn.isEnabled = false; btn.text = "Verifying…"
         thread {
             val session = HermesSession(u, k, route)
+            var certificateProblem: String? = null
             val probe = try {
                 HostEntity.answer(200, session.ping())
             } catch (e: Throwable) {
+                certificateProblem = com.hermesvox.core.ServerTrust.explain(e)
                 HostEntity.Answer.Refused(-1, e.message.orEmpty())
             }
             runOnUiThread {
                 btn.isEnabled = true; btn.text = getString(R.string.hv_connect_verify)
                 if (probe is HostEntity.Answer.Refused) {
                     // Nothing is saved on a failed probe, exactly as before.
+                    serverTrust.refresh()
+                    certificateProblem?.let { offerServerCertificate(it); return@runOnUiThread }
                     Toast.makeText(this, "Could not reach the entity — check URL + key", Toast.LENGTH_LONG).show()
                     return@runOnUiThread
                 }
@@ -207,6 +215,19 @@ class OnboardingActivity : AppCompatActivity() {
                 AppSkillInstall.offerOnce(this, prefs, session, versionName()) { goMain() }
             }
         }
+    }
+
+    /** #629: the server answered, but its certificate is not one this phone accepts. "Check URL +
+     *  key" would be wrong advice, and the way out is on this form. */
+    private fun offerServerCertificate(problem: String) {
+        if (isFinishing || isDestroyed) return
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Certificate not accepted")
+            .setMessage(problem)
+            .setPositiveButton("Fetch it") { _, _ -> serverTrust.fetch() }
+            .setNeutralButton("Choose file") { _, _ -> serverTrust.chooseFile() }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     /** The host's name when a verify has adopted one; the old `model` value only while it has not. */

@@ -4245,7 +4245,8 @@ class VoiceController(private val context: Context, private val session: HermesS
             else ProfileReach.observe(pingCode, pingBody, u.trimEnd('/'), StreamRoute.currentProfile())
         } catch (e: Throwable) {
             // The CLASS NAME is the diagnosis when there is no message. Never "unknown".
-            pingRe = ConnectionPhase.reason(e.javaClass.simpleName, e.message)
+            pingRe = com.hermesvox.core.ServerTrust.explain(e)
+                ?: ConnectionPhase.reason(e.javaClass.simpleName, e.message)
         }
         var streamCode = ConnectionPhase.NOT_RUN; var streamRe = ""
         if (includeStream) {
@@ -4274,7 +4275,8 @@ class VoiceController(private val context: Context, private val session: HermesS
                     c.disconnect()
                 }
             } catch (e: Throwable) {
-                streamRe = ConnectionPhase.reason(e.javaClass.simpleName, e.message)
+                streamRe = com.hermesvox.core.ServerTrust.explain(e)
+                    ?: ConnectionPhase.reason(e.javaClass.simpleName, e.message)
             }
         }
         // The host's missing-profile 404 is its own state — not a bad route, key or network.

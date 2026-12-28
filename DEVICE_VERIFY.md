@@ -48,7 +48,8 @@ to keep it working:
    no rebuild and no cleartext. The anchor is deliberately not trusted for every
    host: a user CA is exactly what a work proxy or a hostile profile would use.
    A LAN gateway with a self-signed certificate is no longer trusted — use a
-   certificate the system store trusts, or `tailscale serve`.
+   certificate the system store trusts, `tailscale serve`, or approve your own CA in the app
+   (docs/SERVER-CERTIFICATE.md).
 2. **Put any HTTPS terminator in front of it** — Caddy, Traefik with a real
    certificate, or Cloudflare Tunnel — and enter that HTTPS URL.
 

@@ -387,9 +387,17 @@ class ProfileDialogs(
         is ProfilesAsk.Result.Failed -> a.seen
     }
 
+    /** A connection to the gateway with the owner's TLS choices for its origin, like every other
+     *  gateway request. */
+    private fun gateway(url: String): HttpURLConnection {
+        val c = URL(url).openConnection() as HttpURLConnection
+        if (c is javax.net.ssl.HttpsURLConnection) com.hermesvox.core.MtlsConfig.applyIfConfigured(c, url)
+        return c
+    }
+
     /** `GET <base>/v1/profiles` with this connection's own key: status and body, or -1. */
     private fun fetch(base: String, key: String, scope: String): Pair<Int, String> = try {
-        val c = URL(HostProfiles.rootBase(base).trimEnd('/') + HostProfiles.PATH).openConnection() as HttpURLConnection
+        val c = gateway(HostProfiles.rootBase(base).trimEnd('/') + HostProfiles.PATH)
         try {
             c.requestMethod = "GET"
             c.connectTimeout = HostProfiles.TIMEOUT_MS
@@ -449,7 +457,7 @@ class ProfileDialogs(
         var phase = "connect"
         val t0 = System.currentTimeMillis()
         return try {
-            val c = URL(urlBase.trimEnd('/') + ProfilesAsk.PATH).openConnection() as HttpURLConnection
+            val c = gateway(urlBase.trimEnd('/') + ProfilesAsk.PATH)
             try {
                 c.requestMethod = "POST"
                 c.connectTimeout = ProfilesAsk.TIMEOUT_MS
@@ -540,7 +548,7 @@ class ProfileDialogs(
      * missing route, so a 404 is read, not just counted.
      */
     private fun probeOnce(url: String, key: String): Pair<Int, String> = try {
-        val c = URL(url).openConnection() as HttpURLConnection
+        val c = gateway(url)
         try {
             c.requestMethod = "GET"
             c.connectTimeout = ProfilesAsk.PROBE_TIMEOUT_MS

@@ -30,6 +30,7 @@ class SettingsActivity : AppCompatActivity() {
     private val prefs by lazy { getSharedPreferences("hv", Context.MODE_PRIVATE) }
     // WS1: which nested sub-view is currently shown (null = the Settings home list).
     private var currentSection: String? = null
+    private val certificatePicker = CertificateFilePicker(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (prefs.getString("theme", "system") == "dark") AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
@@ -445,6 +446,8 @@ class SettingsActivity : AppCompatActivity() {
             // nothing and describe a value unrelated to the profile being edited.
             (view as android.view.ViewGroup)
                 .addView(layoutInflater.inflate(R.layout.mtls_certificate, view, false))
+            // The server certificate is per origin too, and is added here for the same reason.
+            view.addView(layoutInflater.inflate(R.layout.server_certificate, view, false))
             val eurl = view.findViewById<EditText>(R.id.d_url)
             val emodel = view.findViewById<EditText>(R.id.d_model)
             val ekey = view.findViewById<EditText>(R.id.d_key)
@@ -467,6 +470,9 @@ class SettingsActivity : AppCompatActivity() {
             eurl.setText(initialUrl)
             ekey.setText(SecureStore.decrypt(prefs.getString("key", "").orEmpty()).orEmpty())
             escope.setText(prefs.getString(SessionScope.PREF, "").orEmpty())
+            ServerTrustRow(this, view.findViewById(R.id.server_cert_block), eurl, prefs, certificatePicker) {
+                refreshEntityVal()
+            }
 
             val initialOrigin = com.hermesvox.core.MtlsConfig.originOf(initialUrl)
             // The origin the certificate on screen was chosen FOR — not the origin the
@@ -583,7 +589,8 @@ class SettingsActivity : AppCompatActivity() {
 
             val dlg = AlertDialog.Builder(this)
                 .setTitle("Entity")
-                .setView(view)
+                // Two certificate rows make this taller than a small screen with the keyboard up.
+                .setView(android.widget.ScrollView(this).apply { addView(view) })
                 .setPositiveButton("Save", null)
                 .setNegativeButton("Cancel", null)
                 .create()
@@ -1145,9 +1152,15 @@ class SettingsActivity : AppCompatActivity() {
                 " · no certificate (${reason.token})"
             else -> ""
         }
+        // #629: this origin is verified by a certificate the owner approved, not the system store.
+        val server = when {
+            origin == null || com.hermesvox.core.ServerTrust.stored(prefs, origin) == null -> ""
+            else -> " · own server certificate" +
+                (com.hermesvox.core.ServerTrust.failureFor(origin)?.let { " (${it.token})" } ?: "")
+        }
         // L6: while the stored key is plaintext (the Keystore refused it), the row says so.
         val plain = if (SecureStore.isDegraded(prefs.getString("key", null))) " · ${SecureStore.DEGRADED_TAG}" else ""
-        findViewById<TextView>(R.id.set_entity_val).text = "$u · ${storedEntityName()} · $who$mtls$plain"
+        findViewById<TextView>(R.id.set_entity_val).text = "$u · ${storedEntityName()} · $who$mtls$server$plain"
     }
 
     /** The host's adopted name, or the old `model` value until a verify gives one. */
@@ -1782,6 +1795,7 @@ class SettingsActivity : AppCompatActivity() {
         bindRemoteTextField(R.id.stt_remote_url, KEY_STT_REMOTE_URL) { it.trim() }
         bindRemoteTextField(R.id.stt_remote_model, KEY_STT_REMOTE_MODEL) { it.trim() }
         bindRemoteTextField(R.id.stt_remote_key, KEY_STT_REMOTE_KEY) { sealSttKey(it) }
+        ServerTrustRow(this, findViewById(R.id.server_cert_block), findViewById(R.id.stt_remote_url), prefs, certificatePicker)
         findViewById<LinearLayout>(R.id.row_test_stt_conn).setOnClickListener { testRemoteStt() }
         refreshSttRemotePanel()
     }

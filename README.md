@@ -48,7 +48,8 @@ you run.
   `arm64-v8a` and `armeabi-v7a` libraries.
 - A Hermes gateway you operate, and its `API_SERVER_KEY`. The app verifies the connection with a
   real request to `GET /v1/models`; a wrong address or key fails before anything is saved.
-- A network route from the phone to the gateway. HTTPS is required except for a tailnet
+- A network route from the phone to the gateway. A private CA or a self-signed certificate is
+  approved in the app ([docs/SERVER-CERTIFICATE.md](docs/SERVER-CERTIFICATE.md)). HTTPS is required except for a tailnet
   MagicDNS name (`*.ts.net`) while Tailscale is connected. A tailnet is a private network run by
   a mesh VPN; Tailscale is the one whose addresses the app's own servers recognise and bind to.
   A VPN or tailnet you control is the intended setup.

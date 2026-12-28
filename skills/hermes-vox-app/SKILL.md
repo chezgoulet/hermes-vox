@@ -364,6 +364,7 @@ the section's own refusal cannot disagree.
 | Profiles (the commands sheet, under *The agent*; the agent's name on the main screen also opens it) | `profiles`, `profile_active`, `profile_scoped` | the current connection, saved on first open | Saved connections — name, address (`https://host/p/<profile>` for a Hermes profile), key, model, scope, and the profile's own voice and look — one active at a time. It opens as a **sheet on the commands scaffold**: each row is the agent you would be talking to — its name, then the agent name, the model and the voice under it — the active one carries **IN USE**, and a switch closes the sheet and ends a live call first. It is a **picker, not a connection editor**: profiles are configured on the host, so there is no add row and no connection edit row — the writes it has are local: long-pressing a row opens **Rename profile** (duplicates stay in the dialog as an inline error), and the same dialog carries **Remove**, which forgets that saved connection on this phone (address, key, model, scope and its VOX.md) after a confirmation. The profile itself stays on the host, and the row in use is refused — switch first — so a live session never points at an address the app has forgotten. A host that serves none says "No profiles yet. Profiles are set up on the host, not on this phone.", and `Refresh from host` is the one action. The list is asked in conversation on connect and on an explicit refresh: the agent answers a `[[vox:profiles]]` turn with one `vox-profiles` block, every name is proved with `/v1/models`, and the proven list is cached — opening the switcher is instant and never waits on a model turn, and a refresh inside 60 s is refused. A refresh during a call waits for the call to end. A profile the host stopped serving is marked unavailable, never deleted. After Settings → Entity saves a changed address, the active profile is offered one rename to match it; *Keep name* leaves it unchanged and nothing is renamed silently. The header and the call notification name the connection **once** — *Hermes-Agent* for the built-in default, the profile's own label otherwise, nothing appended — and the model pill rests empty rather than repeating a name the title already carries; the header itself is display only | (android/app/src/main/java/com/hermesvox/MainActivity.kt `agentName.setOnClickListener { profiles.showSwitcher() }`)`) |
 | Test entity connection | — | — | One probe of `/v1/models` (+ optionally `/v1/responses`), reported as ok / warming / key / FAILED | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `testConnectionAsync`) |
 | Client certificate (mTLS) | `mtls_alias_<host>:<port>` | none | A certificate the app presents to a gateway that asks for one, stored per **origin** (host + port) — one device setting, not per profile, and not shown in the profile editor. **Choose** opens Android's own certificate picker; the row then names the certificate's subject and expiry, not the KeyChain alias. Changing the gateway address never carries it to the new host: Save clears it there and the row says *"Address changed — choose the certificate again"* (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `Address changed — choose the certificate again`). The private key stays in KeyChain — only a `PrivateKey` handle is ever used | (android/app/src/main/java/com/hermesvox/core/MtlsConfig.kt `PREF_PREFIX = "mtls_alias_"`) |
+| Server certificate | `server_trust_<host>:<port>` | none (system store) | Lets the phone accept a gateway whose certificate comes from a private CA or signs itself. **Choose file** reads a PEM or DER file, **Fetch** asks the server; both show the SHA-256 and store nothing until **Trust**. For that **origin** only the approved certificate then counts: not the system store, not CAs installed in Android. Approving a CA survives a renewal, approving the server's own certificate is an exact pin. The same row is on the first-run form and in the remote STT panel | (android/app/src/main/java/com/hermesvox/core/ServerTrust.kt `const val PREF_PREFIX = "server_trust_"`) |
 | Entity endpoint | `url` | "" | The gateway base URL; also decides whether the app is "configured" | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `AppSkillInstall.ask(this, s, versionName(), AppSkill.profileOf(prefs.getString("url", "").orEmpty()))`)`) |
 | Entity name | `agent_name` | the host's `data[0].id`, else `model` | The name above the being and in Settings → Entity. It is **read-only and host-derived**: the same `GET /v1/models` probe as connect adopts `data[0].id`; a 200 with no id says "connected, but the host did not name itself" and keeps the fallback. It is not the request route | (android/app/src/main/java/com/hermesvox/OnboardingActivity.kt `HostEntity.answer`) |
 | Teach your agent this app | (action) | — | Asks the agent to install this skill on its gateway, or copies the `hermes skills install …` command (with `-p <profile>` for a profile address) | (android/app/src/main/java/com/hermesvox/AppSkill.kt `fun command`) |
@@ -1042,6 +1043,12 @@ connection went to a different host or port — a redirect), `origin-unverified`
 The sanity check that matters is the HOST half of the guard: a 30x to another host must get
 no certificate (android/app/src/test/java/com/hermesvox/core/MtlsEntityTest.kt `fun aRedirectToAnotherHostGetsNoCertificate()`).
 
+The other direction, the server's certificate:
+
+| Event | Meaning | Bad values | Reference |
+|---|---|---|---|
+| `event=server-trust state=refused reason=<token> host=<host:port>` | An origin with an approved server certificate was refused, before the key was sent. Written once per state change | Always a real failure: `server-cert-mismatch`, `server-cert-expired`, `ca-signature-unsupported` (Android lacks the CA's algorithm: approve the intermediate), `trusted-cert-unreadable` (choose it again), `origin-mismatch` (a redirect) | (android/app/src/main/java/com/hermesvox/core/ServerTrust.kt `event=server-trust state=refused reason=`) |
+
 ### J. Approvals
 
 | Event | Meaning | Bad values | Reference |
@@ -1359,8 +1366,20 @@ log), then match the signature.
 - **Do:** open the certificate row, choose the certificate again, and Save. If it says
   `key-unavailable`, re-install the certificate in Android (Settings → Security → Encryption &
   credentials) — the app cannot recover a revoked key. Do not suggest disabling TLS
-  verification or a custom trust manager: server verification is the platform's and must stay
-  that way (android/app/src/main/java/com/hermesvox/core/MtlsConfig.kt `fun applyIfConfigured(`).
+  verification: there is no such switch. A server certificate the phone does not trust is 8.18
+  (android/app/src/main/java/com/hermesvox/core/MtlsConfig.kt `fun applyIfConfigured(`).
+
+### 8.18 The gateway has a private CA or a self-signed certificate
+
+- **Signature:** first run says "Certificate not accepted"
+  (android/app/src/main/java/com/hermesvox/OnboardingActivity.kt `Certificate not accepted`), or the connection
+  test's debug line says the phone does not trust the server's certificate
+  (android/app/src/main/java/com/hermesvox/core/ServerTrust.kt `This phone does not trust the server's certificate.`).
+- **Cause:** the system store does not vouch for the certificate. Installing the CA in Android
+  helps only for `ts.net` names.
+- **Do:** Settings → Entity & Connection → Entity → **Server certificate**: *Choose file* with the
+  CA (preferred, it survives renewals) or *Fetch*, and compare the SHA-256 with the original
+  before *Trust*. "Different host name" means the address must be the name on the certificate.
 
 ---
 

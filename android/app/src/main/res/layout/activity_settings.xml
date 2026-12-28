@@ -852,6 +852,8 @@
                         android:textColorHint="@color/hv_text_dim"
                         android:textSize="16sp" />
 
+                    <include layout="@layout/server_certificate" />
+
                     <LinearLayout
                         android:id="@+id/row_test_stt_conn"
                         android:layout_width="match_parent"

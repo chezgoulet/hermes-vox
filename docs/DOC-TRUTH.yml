@@ -276,13 +276,33 @@
   says: "resolves to Android's platform trust manager"
   doc: docs/MTLS-PER-ORIGIN.md
   file: android/app/src/main/java/com/hermesvox/core/MtlsConfig.kt
-  match: 'ctx\.init\(arrayOf<KeyManager>\(km\), null, null\)'
+  match: 'val trust = serverTrust\?\.let \{[^\n]*\n\s*ctx\.init\(arrayOf<KeyManager>\(km\), trust, null\)'
 
 - id: mtls-save-never-inherits
   says: "An alias is only ever written by an explicit choice made"
   doc: docs/MTLS-PER-ORIGIN.md
   file: android/app/src/main/java/com/hermesvox/core/MtlsConfig.kt
   match: 'fun saveAlias\('
+
+# ---- the approved server certificate (#629): docs/SERVER-CERTIFICATE.md ----
+
+- id: server-trust-per-origin
+  says: "It is for one origin"
+  doc: docs/SERVER-CERTIFICATE.md
+  file: android/app/src/main/java/com/hermesvox/core/ServerTrust.kt
+  match: 'putString\(PREF_PREFIX \+ origin\.key'
+
+- id: server-trust-only-the-approved
+  says: "Only the approved certificate counts there."
+  doc: docs/SERVER-CERTIFICATE.md
+  file: android/app/src/main/java/com/hermesvox/core/ServerTrust.kt
+  match: 'load\(null, null\)\s+anchors\.forEachIndexed'
+
+- id: server-trust-no-hostname-verifier
+  says: "`HostnameVerifier` in this app"
+  doc: docs/SERVER-CERTIFICATE.md
+  file: android/app/src/main/java/com/hermesvox/core/ServerTrust.kt
+  absent: '[hH]ostnameVerifier'
 
 # ---- the 0.9.1 release-truth lane: the facts this release rests on ----
 
