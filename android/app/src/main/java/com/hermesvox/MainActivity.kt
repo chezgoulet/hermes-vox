@@ -2289,17 +2289,34 @@ open class MainActivity : AppCompatActivity() {
      * inherit; the first one is adopted from the live prefs when it is seeded.
      */
     private fun migrateScopedProfiles() {
-        if (prefs.getBoolean(Profiles.PREF_SCOPED, false)) return
+        val deviceWide = ScopedPrefs.reader(prefs)
         val list = profiles.list()
-        if (list.isEmpty()) return
-        val migrated = ProfileScope.migrate(list, ScopedPrefs.reader(prefs))
-        prefs.edit().apply {
-            putBoolean(Profiles.PREF_SCOPED, true)
-            if (migrated != list) putString(Profiles.PREF_LIST, Profiles.encode(migrated))
-        }.apply()
-        if (migrated != list) {
-            refreshHeaderFromRegistry()
-            VoxLog.d("event=profile-scoped-migrate profiles=${migrated.size}")
+        var out = list
+        var changed = false
+        if (!prefs.getBoolean(Profiles.PREF_SCOPED, false) && list.isNotEmpty()) {
+            out = ProfileScope.migrate(list, deviceWide)
+            changed = out != list
+            prefs.edit().putBoolean(Profiles.PREF_SCOPED, true).apply()
+            if (changed) {
+                refreshHeaderFromRegistry()
+                VoxLog.d("event=profile-scoped-migrate profiles=${out.size}")
+            }
+        }
+        // #388: the speech-rate axis is newer than the profile-scoped migration. Backfill
+        // each existing profile from its own voice even when PREF_SCOPED already ran, then
+        // give the active profile's live pref a value if it has none.
+        val withRates = if (out.isNotEmpty()) ProfileScope.backfillSpeechRate(out, deviceWide) else out
+        if (withRates != out) {
+            out = withRates
+            changed = true
+            VoxLog.d("event=profile-speech-rate-backfill profiles=${out.size}")
+        }
+        val liveRate = ProfileScope.backfillActiveSpeechRate(out, profiles.activeName(), deviceWide)
+        if (changed || liveRate != null) {
+            prefs.edit().apply {
+                if (changed) putString(Profiles.PREF_LIST, Profiles.encode(out))
+                if (liveRate != null) ScopedPrefs.write(this, SpeechRate.PREF, liveRate)
+            }.apply()
         }
     }
 

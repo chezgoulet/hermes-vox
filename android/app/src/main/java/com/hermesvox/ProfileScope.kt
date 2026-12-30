@@ -16,9 +16,11 @@ package com.hermesvox
  *    [Group] so the doc, the switcher line and the Settings rows all say the same three
  *    things, but their storage stays the record's fields — moving them would break every
  *    saved record for no gain.
- *  * **voice** — the TTS engine ([tts]), the delivery register ([voice]) and each engine's
- *    chosen speaker id ([VoiceSpeakers] keys). The speaker id is per engine *inside* a
- *    profile, so Supertonic's id 7 and Piper's id 7 never mix.
+ *  * **voice** — the TTS engine ([tts]), the delivery register ([voice]), the persisted
+ *    speech-rate axis ([SpeechRate.PREF], 0.7–2.0 in 0.1 steps, backfilled from the
+ *    register for profiles written before #388) and each engine's chosen speaker id
+ *    ([VoiceSpeakers] keys). The speaker id is per engine *inside* a profile, so
+ *    Supertonic's id 7 and Piper's id 7 never mix.
  *  * **look** — the being: the visual category and its five scalars, the cycle-all switch,
  *    the resting shape and whether it cycles, and the three state shapes
  *    ([AvatarView.KEY_SHAPE_SPEAKING] and friends).
@@ -68,6 +70,9 @@ object ProfileScope {
         // ---- voice -------------------------------------------------------------------
         Scoped("tts", Kind.TEXT, Group.VOICE),
         Scoped("voice", Kind.TEXT, Group.VOICE),
+        // #388: the one persisted speech-rate axis. The Delivery register still owns the
+        // system voice's pitch; its speed presets move this axis (Bright 1.1, Deep 0.9).
+        Scoped(SpeechRate.PREF, Kind.NUMBER, Group.VOICE),
         Scoped(VoiceSpeakers.key(SherpaVoice.PIPER), Kind.WHOLE, Group.VOICE),
         Scoped(VoiceSpeakers.key(SherpaVoice.SUPERTONIC), Kind.WHOLE, Group.VOICE),
         // The fr-FR voices (#477): their speaker selection is a profile's for the same
@@ -126,20 +131,94 @@ object ProfileScope {
         val own = LinkedHashMap(p.own)
         for (k in KEYS) {
             if (!own[k.key].isNullOrBlank()) continue
-            val v = deviceWide(k)?.trim().orEmpty()
+            val v = if (k.key == SpeechRate.PREF) {
+                // #388: an existing profile's own voice outranks the device-wide rate —
+                // backfill before adopting the device-wide default. If it has no voice of
+                // its own yet, take the explicit device-wide axis, else derive it from the
+                // device-wide register that will speak for it.
+                val ownVoice = p.own["voice"]?.trim().orEmpty()
+                val deviceRate = deviceWide(k)?.trim().orEmpty()
+                when {
+                    ownVoice.isNotEmpty() -> SpeechRate.format(SpeechRate.presetFor(ownVoice))
+                    deviceRate.isNotEmpty() -> SpeechRate.format(SpeechRate.parse(deviceRate))
+                    else -> SpeechRate.format(SpeechRate.presetFor(deviceWide(BY_KEY.getValue("voice"))))
+                }
+            } else {
+                deviceWide(k)?.trim().orEmpty()
+            }
             if (v.isNotEmpty()) own[k.key] = v
         }
         return p.copy(own = own)
     }
 
     /**
+     * #388: add the speech-rate axis to a profile written before it existed, derived from
+     * that profile's own `voice` before any device-wide value is adopted. An existing valid
+     * `speech_rate` is kept (normalized onto the grid); an own voice decides the legacy
+     * preset even when the device-wide rate is something else; only a profile with neither
+     * falls back to the device-wide rate/register.
+     */
+    fun backfillSpeechRate(
+        p: Profiles.Profile,
+        deviceWide: (Scoped) -> String? = { null },
+    ): Profiles.Profile {
+        val own = LinkedHashMap(p.own)
+        val existing = own[SpeechRate.PREF]?.trim().orEmpty()
+        if (existing.isNotEmpty()) {
+            own[SpeechRate.PREF] = SpeechRate.format(SpeechRate.parse(existing))
+            return p.copy(own = own)
+        }
+        val ownVoice = own["voice"]?.trim().orEmpty()
+        val deviceRate = deviceWide(BY_KEY.getValue(SpeechRate.PREF))?.trim().orEmpty()
+        val rate = when {
+            ownVoice.isNotEmpty() -> SpeechRate.presetFor(ownVoice)
+            deviceRate.isNotEmpty() -> SpeechRate.parse(deviceRate)
+            else -> SpeechRate.presetFor(deviceWide(BY_KEY.getValue("voice")))
+        }
+        own[SpeechRate.PREF] = SpeechRate.format(rate)
+        return p.copy(own = own)
+    }
+
+    /** [backfillSpeechRate] for every profile in the registry. */
+    fun backfillSpeechRate(
+        list: List<Profiles.Profile>,
+        deviceWide: (Scoped) -> String? = { null },
+    ): List<Profiles.Profile> = list.map { backfillSpeechRate(it, deviceWide) }
+
+    /**
+     * #388: the active profile's live `speech_rate` pref, when it is still unset. Null means
+     * the live pref already holds a value (never overwrite one made in Settings). An active
+     * profile's own rate wins; otherwise its own voice, then the live voice, decides the
+     * legacy preset.
+     */
+    fun backfillActiveSpeechRate(
+        list: List<Profiles.Profile>,
+        active: String,
+        deviceWide: (Scoped) -> String?,
+    ): String? {
+        val rateKey = scoped(SpeechRate.PREF) ?: return null
+        val live = deviceWide(rateKey)?.trim().orEmpty()
+        val validLive = live.toFloatOrNull()
+        if (validLive != null && validLive.isFinite()) return null
+        val p = list.firstOrNull { it.name.equals(active.trim(), ignoreCase = true) }
+        val ownRate = p?.own?.get(SpeechRate.PREF)?.trim().orEmpty()
+        if (ownRate.isNotEmpty()) return SpeechRate.format(SpeechRate.parse(ownRate))
+        val ownVoice = p?.own?.get("voice")?.trim().orEmpty()
+        val voice = ownVoice.ifEmpty { deviceWide(BY_KEY.getValue("voice"))?.trim().orEmpty() }
+        return SpeechRate.format(SpeechRate.presetFor(voice))
+    }
+
+    /**
      * The first load: every profile with no values of its own inherits the device-wide ones, once
      * ([adopt] is what makes them its own). A profile that already owns something is left exactly
      * as it is — inheriting again would undo an edit, which is the failure this rule exists to
-     * prevent.
+     * prevent — except that a missing `speech_rate` is backfilled from its own voice (#388).
      */
     fun migrate(list: List<Profiles.Profile>, deviceWide: (Scoped) -> String?): List<Profiles.Profile> =
-        list.map { if (it.own.isEmpty()) adopt(it, deviceWide) else it }
+        list.map { p ->
+            val backfilled = backfillSpeechRate(p, deviceWide)
+            if (p.own.isEmpty()) adopt(backfilled, deviceWide) else backfilled
+        }
 
     /**
      * Everything a switch writes into the live prefs: the whole connection ([Profiles.toPrefs] —

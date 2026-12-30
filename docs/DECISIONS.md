@@ -1687,3 +1687,20 @@ Set 2026-12-30, by the owner (cleanup decision 7, option B).
 **The decision.** Numeric speech measurements are recorded as evidence, but the owner's listening
 pass is the acceptance for speech, not hard numeric gates. Existing diagnostics may still print
 pass/fail per row; they do not replace the listening pass.
+
+## D70 — Speech rate is one persisted axis; provider profiles own bases and limits
+
+Set 2026-12-30, by the owner (#388 pure model, 0.11).
+
+**The decision.** Voice speed has one persisted per-profile axis, `speech_rate` (0.7–2.0 in 0.1
+steps, default 1.0). Delivery presets move that axis rather than multiplying it: Natural 1.0,
+Bright 1.1, Deep 0.9. A missing value falls back to the register's legacy rate within 0.02 of the
+old output (Bright 1.12 → 1.1, Deep 0.88 → 0.9), and at WARM mood the displayed value, the stored
+axis and the effective user speed are the same number. Supertonic composes `user × mood × base`;
+System TTS composes `user × base` with pitch from the `voice` register, and mood never moves
+system-voice output. Provider defaults and limits stay with #651's future per-provider profile
+seam, not this policy. `speech_rate` is a `ProfileScope` VOICE key: existing profiles backfill it
+from each profile's own voice before any device-wide adoption, the active profile's live pref is
+backfilled, and the backfill also runs on an already-migrated install (`PREF_SCOPED` already set).
+This step ships the pure policy, profile key/backfill and tests only; the Settings control and
+engine wiring belong to the speed-control lane.

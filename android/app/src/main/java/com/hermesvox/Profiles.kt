@@ -39,8 +39,9 @@ object Profiles {
     /** Set once the one-time per-profile inheritance has run ([ProfileScope.migrate]). */
     const val PREF_SCOPED = "profile_scoped"
 
-    /** The connection prefs a profile owns. Voice and look are per profile too — see
-     *  [ProfileScope] and the record's [Profile.own]. The model and provider are here. */
+    /** The connection prefs a profile owns. Voice (including `speech_rate`) and look are
+     *  per profile too — see [ProfileScope] and the record's [Profile.own]. The model and
+     *  provider are here. */
     const val K_URL = "url"
     const val K_KEY = "key"
     const val K_MODEL = "model"
