@@ -5,7 +5,7 @@
 - **The plan:** `../ROADMAP.md`, the plan of record since 2026-12-21, and `PLAN-MVP.md` for older
   reasoning about what the first good call needs.
 - **The record:** `../TRACKER-STATE.md`, `REGRESSION.md` (twelve paths), `BASELINE.md`,
-  `BEHAVIOUR-MATRIX.md`, `TTS-FIDELITY.md`.
+  `BEHAVIOUR-MATRIX.md`, `TTS-FIDELITY.md`, `SPEECH-PROFILE-BASELINE.md`.
 - **Release notes:** `RELEASE-0.10.1.md` (current patch), `RELEASE-0.10.0.md` (The Reset Release),
   and the 0.9.1 series notes.
 - **The research:** `RESEARCH-2026-10-voice-agents.md` (read as historical — it predates `Overlap` and
