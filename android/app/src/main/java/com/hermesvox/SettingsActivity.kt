@@ -123,9 +123,6 @@ class SettingsActivity : AppCompatActivity() {
         // UI/UX pass: the model store is its own screen, and the home row is its door — one
         // step, not a section holding a single "open the store" row.
         if (section == SECTION_MODELS) { openModelsStore(); return }
-        // #511: Phone tools is the same shape. Its section used to hold two rows, one of which only
-        // opened the screen that had the grants; the screen is the section now, one tap from home.
-        if (section == SECTION_PHONE) { openPhoneTools(); return }
         // Transcription folded into Hearing and the screen settings into Appearance: an old
         // link (a banner, the debug harness) still lands where those rows live now.
         val target = when (section) {
@@ -190,7 +187,6 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<android.view.View>(R.id.row_grp_presence)?.setOnClickListener { showSection(SECTION_PRESENCE) }
         findViewById<android.view.View>(R.id.row_grp_visuals)?.setOnClickListener { showSection(SECTION_VISUALS) }
         findViewById<android.view.View>(R.id.row_grp_assistant)?.setOnClickListener { showSection(SECTION_ASSISTANT) }
-        findViewById<android.view.View>(R.id.row_grp_phone)?.setOnClickListener { showSection(SECTION_PHONE) }
         findViewById<android.view.View>(R.id.row_grp_about)?.setOnClickListener { showSection(SECTION_ABOUT) }
     }
 
@@ -226,7 +222,7 @@ class SettingsActivity : AppCompatActivity() {
      * Dim and disable every alpha surface the gate does not allow — dimmed, not hidden, and a
      * disabled row takes no tap, so it is unreachable. The rows of the alpha block come from
      * [AlphaBlock], so the list and the gate cannot disagree about what is in it; the Hearing
-     * rows that only mean something with Presence or continuous listening are gated too.
+     * rows that are Presence's listening and turn-taking settings are gated with it too.
      */
     private fun refreshAlpha() {
         val r = AlphaGate.reader(prefs)
@@ -238,13 +234,8 @@ class SettingsActivity : AppCompatActivity() {
             "On · $n of ${AlphaGate.FeatureSet.entries.size} selected — tap to choose"
         }
         val presence = AlphaGate.allows(r, AlphaGate.FeatureSet.PRESENCE)
-        val listening = AlphaGate.allows(r, AlphaGate.FeatureSet.CONTINUOUS_LISTENING)
-        val phoneTools = AlphaGate.allows(r, AlphaGate.FeatureSet.PHONE_TOOLS)
-        // Turning the set off while a server is up closes it now, setup window included: a
-        // listener that outlives the owner's choice is the one thing the gate must not allow.
-        if (!phoneTools) PhoneMcp.closeNow()
         // The block, row by row: one gate, one answer per row, and the section closes under the
-        // owner if its set is switched off while he is in it.
+        // owner if the set is switched off while he is in it.
         for (row in AlphaBlock.ROWS) {
             val allowed = AlphaGate.allows(r, row.set)
             resources.getIdentifier(row.row, "id", packageName)
@@ -252,15 +243,15 @@ class SettingsActivity : AppCompatActivity() {
             if (!allowed && currentSection == row.section) showGroupList()
         }
         gate(R.id.row_er_hears, presence)
-        gate(R.id.row_mic_continuous, listening)
-        gate(R.id.row_mic_semantic, listening)
-        gate(R.id.row_backchannel, AlphaGate.allows(r, AlphaGate.FeatureSet.TURN_TAKING))
+        gate(R.id.row_mic_continuous, presence)
+        gate(R.id.row_mic_semantic, presence)
+        gate(R.id.row_backchannel, presence)
         // Quiet calls is its own Hearing setting now: no Alpha set, no master gate.
         refreshGrpVals()
     }
 
-    /** #245: the acknowledgement rate — Off / Sparse / Normal, one tap to the next. Behind the
-     *  turn-taking set; the row is dimmed and takes no tap without it. */
+    /** #245: the acknowledgement rate — Off / Sparse / Normal, one tap to the next. It is a
+     *  Presence setting; the row is dimmed and takes no tap without Presence. */
     private fun bindBackchannelRate() {
         val value = findViewById<TextView>(R.id.set_backchannel_val) ?: return
         fun show() { value.text = Backchannel.Rate.of(prefs.getString(Backchannel.KEY_RATE, null)).label }
@@ -355,9 +346,6 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        // #429 lane 2: the Phone tools sheet's folder picker. Routed before this screen's own
-        // assistant-role result, which is the only other request this activity starts.
-        if (PhoneToolsSheet.handleActivityResult(this, requestCode, resultCode, data)) return
         if (requestCode != REQ_ASSISTANT) return
         refreshAssistant()
         if (AssistantRole.state(this) == AssistantRole.State.HELD) {
@@ -377,15 +365,6 @@ class SettingsActivity : AppCompatActivity() {
             }
             .setNegativeButton("Not now", null)
             .show()
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray,
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        PhoneToolsSheet.handlePermissionResult(this, requestCode)
     }
 
     private fun bindSectionRestoreRows() {
@@ -1625,15 +1604,6 @@ class SettingsActivity : AppCompatActivity() {
         startActivity(android.content.Intent(this, ModelsActivity::class.java))
     }
 
-    /**
-     * The one Phone tools screen (#511). One tap from the Settings home row, no section in between:
-     * the state, the setup, the grant groups and Recent actions are all on it, and it is the sheet
-     * the first-run offer opens, so there is one screen and one set of words.
-     */
-    private fun openPhoneTools() {
-        PhoneToolsSheet(this).show()
-    }
-
     override fun onResume() {
         super.onResume()
         refreshCallQuiet()   // #325: back from the Do Not Disturb access screen
@@ -1650,34 +1620,6 @@ class SettingsActivity : AppCompatActivity() {
         // elsewhere) and restart the preview only if the Being section is the one on screen.
         bindBeingPreview()
         syncPreview()
-        PhoneToolsSheet.refreshOpen()   // #421: a DND grant made in system settings shows at once
-        refreshPhoneTools()
-    }
-
-    /**
-     * Phone tools (#453/#511): the home row's one line.
-     *
-     * The state line is [PhoneBootstrap.Step] — the same value the one screen draws — read the way
-     * that screen reads it: [PhoneBootstrap.settled] folds the handshake the record kept into the
-     * in-flight progress and then applies the clock. The progress alone is per-process, so reading
-     * only its step would say *Not set up* after a restart while the screen, which folds the
-     * record's handshake in, said *Connected*.
-     */
-    private fun refreshPhoneTools() {
-        runCatching {
-            val allowed = AlphaGate.allows(prefs, AlphaGate.FeatureSet.PHONE_TOOLS)
-            // One record, one function, both places: the same call the screen makes, so the row and
-            // the screen cannot disagree about whether this phone is set up — including after a
-            // restart, when this process has no attempt but the record still holds the handshake.
-            val now = System.currentTimeMillis()
-            val record = PhoneSetupStore.read(this)
-            val step = PhoneBootstrap.settled(
-                PhoneBootstrapStore.progress(),
-                record.handshakeAt,
-                now,
-            ).step
-            findViewById<TextView>(R.id.set_phone_grpval)?.text = PhoneToolsView.stepLine(step, allowed)
-        }
     }
 
     /** #225: the preview stops at onPause, not at onDestroy — a backgrounded Settings screen
@@ -1727,9 +1669,6 @@ class SettingsActivity : AppCompatActivity() {
             // #329: the role's real state, read from Android (never remembered in a pref).
             findViewById<TextView>(R.id.set_assistant_grpval)?.text =
                 AssistantRole.summary(AssistantRole.state(this), AssistantRole.otherHolderLabel(this))
-            // #453: where the phone stands — the home list's last line, so the state it shows is
-            // the one the flow is in when the list is drawn.
-            refreshPhoneTools()
         } catch (_: Throwable) {
             // never let a subtitle populate crash the settings screen
         }
@@ -2920,10 +2859,8 @@ class SettingsActivity : AppCompatActivity() {
         const val SECTION_ABOUT = "about"
         const val SECTION_PRESENCE = "presence"
         const val SECTION_ASSISTANT = "assistant"
-        /** #453: the answer to "what may my agent do with my phone, and is it set up yet". */
-        const val SECTION_PHONE = "phone"
 
-        /** The section containers, by section. Transcription, Voice models, Phone tools and the old
+        /** The section containers, by section. Transcription, Voice models and the old
          *  Appearance & Layout section have none of their own any more (see [showSection]). */
         val SECTION_VIEWS = mapOf(
             SECTION_ENTITY to R.id.sec_entity, SECTION_SPEECH to R.id.sec_speech,

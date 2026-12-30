@@ -18,35 +18,24 @@ class PresenceContextTest {
         soul: String = "beat",
         speaking: Boolean = false,
         lastLine: String = "On it.",
-        actions: List<String> = listOf("timer(remaining=3m12s)"),
         clock: String = "18:42",
         battery: Int? = 62,
         online: Boolean = true,
         dnd: Boolean = false,
-    ) = PresenceContext.block(soul, speaking, lastLine, actions, clock, battery, online, dnd)
+    ) = PresenceContext.block(soul, speaking, lastLine, clock, battery, online, dnd)
 
     @Test fun the_shape_is_what_the_brief_asked_for() {
         val b = block()
         assertTrue(b, b.startsWith("presence: soul=beat | speaking=false | last_line=\"On it.\""))
-        assertTrue(b, b.contains("\nlocal_actions: timer(remaining=3m12s)"))
         assertTrue(b, b.endsWith("\ndevice: 18:42, battery 62%, online, dnd=off"))
     }
 
-    @Test fun it_stays_under_the_budget_even_with_a_long_line_and_many_actions() {
-        val b = block(
-            lastLine = "x".repeat(300),
-            actions = listOf("timer(remaining=23h59m)", "alarm(at=07:30)", "volume=100%", "dnd=on"),
-        )
+    @Test fun it_stays_under_the_budget_even_with_a_long_line() {
+        val b = block(lastLine = "x".repeat(300))
         assertTrue("${b.length} chars:\n$b", b.length <= PresenceContext.MAX_CHARS)
         // The load-bearing parts survive the trim; the quote is what shrinks.
         assertTrue(b, b.contains("presence: soul=beat"))
         assertTrue(b, b.contains("device: 18:42, battery 62%, online, dnd=off"))
-    }
-
-    @Test fun an_empty_registry_says_none_rather_than_going_missing() {
-        // "empty is fine for now" — but the mind must be able to tell "nothing is running" from
-        // "the phone said nothing about it".
-        assertTrue(block(actions = emptyList()).contains("\nlocal_actions: none"))
     }
 
     @Test fun no_transcript_text_ever_appears() {

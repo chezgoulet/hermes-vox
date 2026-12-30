@@ -1579,6 +1579,39 @@ note carries the D55 line and reasons verbatim. No tag, release, or site change 
 **Why.** D55 (2026-12-16) directs the move; M3's audit left the legacy blob and the living
 GPL-only prose as the remaining tree-scan blockers, both cleared here.
 
+## D58 — What Vox is, now that there is an official app
+
+Set 2026-12-21, by the owner.
+
+**The decision.** Nous Research released Hermes Mobile on 2026-12-16. Vox is the best open,
+self-hosted voice for your own Hermes agent on Android, with no closed cloud needed, and Presence is
+its lab. It serves the owner's household and the community that formed around it. Every three months
+the two are compared on one phone; if the official app has good on-device voice, Vox becomes the
+Presence lab and offers its voice work upstream.
+
+## D59 — Phone tools is removed
+
+Set 2026-12-21, by the owner. Supersedes D34–D37 and the Phone tools half of D38.
+
+**The decision.** The feature leaves in 0.11 with its server, settings and permissions. The code is
+kept on a tagged commit. No second app is started for it. What stands from D38: the phone parses
+nothing, every voice turn goes to the mind, and Presence never acts.
+
+**Why.** It was about a quarter of the app's code and took more commits in November than the core
+voice files, for something outside what the app is for.
+
+## D60 — The roadmap of 2026-12-21
+
+Set 2026-12-21, by the owner. Replaces D50's series and amends D47 and D51.
+
+**The decision.** `ROADMAP.md` carries one release thread (0.11 smaller and honest, 0.12 faster, 0.13
+interruption, 0.14 fits your phone), with Presence, languages and small fixes alongside. Stable
+releases are first published as a candidate, for three testers' approval or seven days. Presence
+speaks instant prepared lines first and live commentary about real events in longer waits, with
+models sized to the phone.
+
+**Amends D38.** Continuous listening loses its Presence requirement when it is dissolved in 0.14.
+
 **Withdrawn in part 2026-12-21 by D61.** The MIT licence flip and MIT prose/metadata are reverted; the DCO, CLA retirement, M2 clean-room and M3 audit remain. Hermes Vox is GPL-3.0, including 0.10.0.
 
 ## D61 — Hermes Vox stays GPL-3.0; the MIT relicense is withdrawn
@@ -1588,3 +1621,69 @@ Set 2026-12-21, by the owner.
 **The decision.** The planned move to MIT (D55/D57) is withdrawn before 0.10.0 ships. Hermes Vox remains **GPL-3.0**, including 0.10.0 and future releases; the 0.10.0 title remains **The Reset Release**. `LICENSE`, `NOTICE`, README, CONTRIBUTING, GOVERNANCE, F-Droid metadata, app skill and the in-app release note state GPL-3.0. The DCO (`Signed-off-by`) replaces the CLA and remains; the CLA retirement, M2 clean-room and M3 audit remain in force. Prior releases remain GPL-3.0. Piper restoration is a separate engineering lane, not a licence blocker.
 
 **Why.** The owner (2026-12-21): "Let's keep GPL going forward." The MIT path required removing Piper and its espeak-ng phonemization; that pulled the rug out from users who relied on Piper voices, and the self-hosted/privacy audience values the copyleft guarantee. MIT plus DCO would also have been a one-way door: once 0.10.0 shipped under MIT with outside contributions, a GPL-only future would have been impractical. Numbered D61 to leave D58–D60 for the 2026-12-21 roadmap branch.
+
+## D62 — One Presence toggle under Alpha; continuous listening and turn-taking are its settings
+
+Set 2026-12-25, by the owner. Supersedes D38's four-set panel and its one dependency; supersedes the three-set 0.11 panel.
+
+**The decision.** Alpha Features keeps a single set, **Presence**. Continuous listening and turn-taking are part of Presence: they keep their own settings entries in Hearing, but they have **no alpha toggles of their own**. Phone tools was already removed in 0.11 (D59). The alpha panel lists one row; the old `dependencyRefusal` question disappears because continuous listening can no longer be selected without Presence.
+
+**Why.** The owner (2026-12-25): "I'd like to make a single presence toggle under alpha features and continuous listening and turn taking just part of presence rather than separate things. They can have their own settings entries, but they don't need their own alpha toggles." The separate toggles made one unfinished capability look like three independent experiments and asked the tester to maintain a dependency the code already enforced. One toggle names what the tester is actually turning on.
+
+**What does not change.** The settings entries stay, and both remain off when Presence is not allowed. The 0.13 graduation (interruption works with Presence off and no model) and 0.14 dissolution (continuous listening into the recogniser) remain behaviour changes, not extra alpha toggles. Upgrades carry Presence only when it was actually running; stored continuous-capture and acknowledgement preferences survive inside Presence.
+
+## D63 — Sentence-aware chunking and the per-provider profile land in 0.11
+
+Set 2026-12-30, by the owner (cleanup decision 1, option A).
+
+**The decision.** Sentence-aware chunking and a per-provider speech profile land in **0.11**, not
+0.12. The 0.12 roadmap row is rewritten so 0.12 tunes and measures that work on the real baseline
+instead of claiming the chunker as a new 0.12 unit. **Why.** Moving the mechanism forward lets 0.12
+spend its time on synthesis-ahead, the recorded baseline and before/after evidence rather than on
+the chunker itself.
+
+## D64 — Full-screen mode (#608) moves to the 0.12 cycle
+
+Set 2026-12-30, by the owner (cleanup decision 2, option B).
+
+**The decision.** `#608` moves from "after 0.14" into the 0.12 cycle. The 0.13 and 0.14 promises
+are unchanged.
+
+## D65 — 0.11 localisation includes the contract, ratchet, extraction/resolver and preliminary French + Spanish
+
+Set 2026-12-30, by the owner (cleanup decision 3, option C).
+
+**The decision.** The 0.11 localisation scope includes the string contract (`#528`), the
+literal-count ratchet, extraction/resolver, and preliminary comprehensive French and Spanish
+coverage. Full L4 approval for a language remains a separate bar; this is the foundation and
+preliminary coverage in 0.11.
+
+## D66 — #629 is a bespoke clear-on-address-edit implementation, not PR #648 as-is
+
+Set 2026-12-30, by the owner (cleanup decision 4, option B).
+
+**The decision.** `#629` is implemented as a bespoke clear-on-address-edit change. It targets 0.11
+if capacity allows, otherwise 0.12. PR #648 is not taken as-is.
+
+## D67 — Probes and live connections may both select per-profile client certificates
+
+Set 2026-12-30, by the owner (cleanup decision 5, option B).
+
+**The decision.** Per-profile client certificates are adopted: probes and live connections may both
+select per-profile client certificates. This supersedes the earlier follow-up recommendation to
+keep certificates device-wide per origin only until a deployment requires more.
+
+## D68 — The Presence bundle stays default-off until device evidence; A′ provisional snapshot
+
+Set 2026-12-30, by the owner (cleanup decision 6, option A).
+
+**The decision.** The Presence bundle stays default-off until device evidence. The A′ provisional
+snapshot is recorded as provisional, not as device evidence.
+
+## D69 — Numeric speech measurements are recorded; owner listening pass is the acceptance
+
+Set 2026-12-30, by the owner (cleanup decision 7, option B).
+
+**The decision.** Numeric speech measurements are recorded as evidence, but the owner's listening
+pass is the acceptance for speech, not hard numeric gates. Existing diagnostics may still print
+pass/fail per row; they do not replace the listening pass.

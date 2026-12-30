@@ -10,8 +10,7 @@ import java.io.File
  *
  * A local grammar used to match the caller's words before the mind was asked, so a regex on the
  * phone was a second actor and "set a timer" never reached the mind, with Presence on or off. The
- * turn path now has no local branch: every voice turn is submitted, and the mind decides whether to
- * call the `phone` tool with that path's grant and card.
+ * turn path has no local branch: every voice turn is submitted.
  */
 class MindOwnsThePhoneTest {
 
@@ -25,7 +24,6 @@ class MindOwnsThePhoneTest {
         // No parser, no local dispatch, no early return that keeps a turn off the wire.
         assertFalse("the turn path must not parse the caller's words", turn.contains("LocalActionGrammar"))
         assertFalse("the turn path must not take a local action", turn.contains("takeLocalAction"))
-        assertFalse("the turn path must not run the phone's owner lane", turn.contains("localActions.run"))
         // Both submit branches are the mind: a voice turn through voiceTurn, a typed turn through
         // startStream. There is no third branch for a phrase such as "set a timer".
         assertTrue(turn.contains("session.voiceTurn(turnText, instructions, reasoning)"))
@@ -36,13 +34,18 @@ class MindOwnsThePhoneTest {
     fun no_alpha_set_can_keep_a_voice_turn_off_the_wire() {
         val turn = vc.substringAfter("private fun runStreamedTurn(")
             .substringBefore("private fun emitEvents(")
-        // Presence, continuous listening and Phone tools change what the phone can do around the
-        // turn, never whether the mind is asked. A gate here would recreate the second actor.
-        for (set in listOf("PRESENCE", "CONTINUOUS_LISTENING", "PHONE_TOOLS")) {
-            assertFalse(
-                "AlphaGate.FeatureSet.$set must not decide whether the mind is asked",
-                turn.contains("AlphaGate.FeatureSet.$set"),
-            )
+        // Presence may qualify how the phone prepares a turn (for example the resume offer), but
+        // neither submit branch may be put behind the gate: that would recreate the second actor.
+        val lines = turn.lines()
+        val submits = lines.withIndex().filter { (_, line) ->
+            line.contains("session.voiceTurn(") || line.contains("session.startStream(")
+        }
+        assertTrue("both submit branches are present",
+            submits.any { it.value.contains("session.voiceTurn(") } &&
+                submits.any { it.value.contains("session.startStream(") })
+        for ((index, line) in submits) {
+            val window = lines.subList(maxOf(0, index - 4), index + 1).joinToString("\n")
+            assertFalse("the mind is asked without an alpha gate: $window", window.contains("AlphaGate"))
         }
     }
 

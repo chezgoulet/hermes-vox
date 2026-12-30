@@ -1,5 +1,7 @@
 # The `phone` tool's surface
 
+> **Historical — kept as a record.** Phone tools was removed in 0.11. Nothing here describes the current build.
+
 The phone exposes exactly **one** MCP tool, `phone`. This document is its contract: the action
 enum, the arguments each action reads, the fields each returns, the shapes a call can end in, the
 reason strings, the approval handshake, the audit, and the transport. `docs/MCP-PHONE.md` is the

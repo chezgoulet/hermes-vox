@@ -130,7 +130,8 @@ What the shipped bump touched:
   (Supertone Inc.), while its README says the accompanying model is under **OpenRAIL-M** — which
   is what `ModelCatalog.kt` records;
 - **French**: v3 supports 31 languages including `fr`. That is a first-party French voice in the
-  same engine as the ten-voice surface, and it belongs in 0.10's localisation plan (#518).
+  same engine as the ten-voice surface, and it belongs in 0.11's localisation work (#518, #528;
+  D65).
 
 ## What it does not say
 
@@ -166,3 +167,7 @@ next piece of work is:
 Piper was temporarily removed in 0.10.0 when sherpa-onnx 2.0.4 dropped its built-in espeak-ng
 frontend. 0.10.1 restores it with a side-by-side GPL-3.0 espeak-ng phonemizer; Supertonic 3 stays
 the default on-device voice while experimental, and the system voice remains the fallback.
+
+**Update 2026-12-30 (D63).** The owner has scheduled sentence-aware chunking and a per-provider
+chunk profile for **0.11**. That supersedes the "not needed and should not be built" disposition
+of the per-engine cap above; the Supertonic 3 model bump and its measurements stand.

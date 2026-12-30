@@ -2,8 +2,8 @@
 
 **Rebuilt 2026-11-13.** Current documents only.
 
-- **The plan:** `../ROADMAP.md` § *The series — rebuilt 2026-11-13* (six milestones, effort classes, no
-  durations) and `PLAN-MVP.md` for the reasoning behind them.
+- **The plan:** `../ROADMAP.md`, the plan of record since 2026-12-21, and `PLAN-MVP.md` for older
+  reasoning about what the first good call needs.
 - **The record:** `../TRACKER-STATE.md`, `REGRESSION.md` (twelve paths), `BASELINE.md`,
   `BEHAVIOUR-MATRIX.md`, `TTS-FIDELITY.md`.
 - **Release notes:** `RELEASE-0.10.1.md` (current patch), `RELEASE-0.10.0.md` (The Reset Release),
@@ -12,7 +12,7 @@
   `Resume`), `REVIEW-KYLLENE.md`, `SECOND-OPINIONS-2026-11-13.md`.
 - **The rules:** `../DECISIONS.md`, `GOVERNANCE.md`, `../SPRINT-PLAN.md` (superseded in sequence by the
   roadmap; still the description of how work is sequenced), `DOC-TRUTH.yml`.
-- **The past:** `archive/`, 126 files, one line each in [`ARCHIVE.md`](ARCHIVE.md). Nothing there is a
+- **The past:** `archive/`, 129 files, one line each in [`ARCHIVE.md`](ARCHIVE.md). Nothing there is a
   claim about the current build, and the gate does not check it.
 
 **Two rules for adding a document.** If it describes the current build, it goes here and DOC-TRUTH can

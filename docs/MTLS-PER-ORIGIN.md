@@ -21,8 +21,9 @@ only to a connection to that origin.
   certificate to the new origin. Save clears it there and the row says *"Address changed —
   choose the certificate again"*. An alias is only ever written by an explicit choice made
   on that origin (`MtlsConfig.saveAlias`).
-- It is one device setting. It is **not** per profile: the profile editor does not show the
-  row (a certificate per profile is a separate feature; see Follow-ups).
+- Today it is one device setting. It is **not** per profile: the profile editor does not show the
+  row. Per-profile client certificates are adopted for future work (D67, 2026-12-30; see
+  Follow-ups); until that lands, the device-wide origin choice is what ships.
 
 ## How to choose one
 
@@ -98,8 +99,9 @@ configured and `· no certificate (<token>)` when one is configured but cannot b
 - **IP-literal origins are not refused.** A certificate can be chosen for `https://1.2.3.4:8642`;
   a TLS certificate for an IP avoids name resolution but loses the tailnet's identity
   guarantees. See Follow-ups.
-- **No per-profile certificates.** The connection (address, key, scope) is the profile; the
-  certificate is a device-wide per-origin choice.
+- **No per-profile certificates yet.** Today the connection (address, key, scope) is the profile
+  and the certificate is a device-wide per-origin choice. Per-profile client certificates are
+  adopted for future work (D67).
 
 ## Where the logic lives
 
@@ -114,11 +116,10 @@ configured and `· no certificate (<token>)` when one is configured but cannot b
 
 ## Follow-ups (not in this change)
 
-1. **A certificate per profile.** Today's key is a device-wide origin choice. If profiles are
-   ever served by different CAs, the certificate belongs to the profile record beside url/key,
-   not to the origin. Recommendation: do it only when a real deployment needs it — one more
-   credential per profile multiplies the "which certificate am I sending" surface for no gain
-   on a single-gateway install.
+1. **A certificate per profile (adopted 2026-12-30, D67).** Today's key is a device-wide origin
+   choice. Per-profile client certificates are adopted: probes and live connections may both
+   select per-profile client certificates. When implemented, the certificate belongs to the
+   profile record beside url/key rather than to the origin.
 2. **Refusing IP-literal origins.** A host may be a literal IP today. Recommendation: warn,
    do not refuse — a lab gateway on `https://192.168.1.10:8642` with a CA-issued certificate is
    a legitimate setup, and refusing it would break the one case that has no DNS to get wrong.
