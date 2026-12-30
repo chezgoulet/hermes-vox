@@ -26,6 +26,19 @@ import java.util.Locale
  */
 object VoxLog {
     const val TAG = "HermesVox"
+
+    /**
+     * A decimal for a log line, always with a dot and never with the device's separator.
+     *
+     * `"%.2f".format(x)` uses the *default* locale: on a French handset the same line reads
+     * `rtf=0,68`, and every reader of a field log — a grep, `scripts/field-log-turns.py`, an
+     * issue quoting a number — takes the comma as the end of the value. #569 found it on
+     * `event=stt-rtf`; the same expression sat on seven other log lines that are parsed the
+     * same way. Display text (a slider's value, a clock) stays locale-aware — it is read by a
+     * person, not by a parser; only the log pins the separator.
+     */
+    fun num(x: Float, decimals: Int = 2): String =
+        String.format(Locale.ROOT, "%.${decimals}f", x)
     private var file: File? = null
     // Single persistent writer held across appends (opened lazily in append mode,
     // closed only by rotation). Guards the reopen-per-line syscall churn the old
@@ -52,13 +65,30 @@ object VoxLog {
     @Volatile private var writesSinceCheck = 0
     private val rotationLock = Object()
 
+    /** True once this process has installed the file log. */
+    @Volatile private var ready = false
+
+    /**
+     * Install the file log for THIS PROCESS. Called from [VoxApplication.onCreate] so every
+     * entry point — a service, a receiver, the assist activity, Settings after a process
+     * restart — writes a file, not only logcat.
+     *
+     * It used to be called from `MainActivity.onCreate` alone, and the hole that left is the
+     * one a support export falls into: a session that reached Settings without the main screen
+     * wrote nothing to `hermes-vox.log`, and "Send full log" honestly reported
+     * `no runtime log` — on a build that was logging the whole time. Idempotent, because both
+     * call sites now run in a normal launch; the second call only refreshes the preferences.
+     */
     fun init(context: Context) {
+        val prefs = context.getSharedPreferences("hv", Context.MODE_PRIVATE)
+        debugFile = prefs.getBoolean("debug_log", false)
+        verboseNeverPrune = debugFile   // 0.6.10: verbose ON = never prune (see the field doc)
+        if (ready) return
         file = File(context.filesDir, "logs/hermes-vox.log")
         file?.parentFile?.mkdirs()
-        debugFile = context.getSharedPreferences("hv", Context.MODE_PRIVATE).getBoolean("debug_log", false)
-        verboseNeverPrune = debugFile   // 0.6.10: verbose ON = never prune (see the field doc)
         rotateIfNeeded()   // K2: check on open — a previous run may have left an oversized file
         setUncaughtHandler()
+        ready = true
     }
 
     fun setDebugFile(on: Boolean) {

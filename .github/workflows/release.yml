@@ -73,7 +73,7 @@ jobs:
         # submodule with NDK r28c, onnxruntime from Maven Central. Never the prebuilt AAR
         # (scripts/fetch-runtime.sh) — F-Droid's rebuild could not match it.
         run: |
-          test ! -e android/app/libs/sherpa-onnx-1.13.6.aar || { echo "::error::prebuilt sherpa AAR present"; exit 1; }
+          test ! -e android/app/libs/sherpa-onnx-2.0.4.aar || { echo "::error::prebuilt sherpa AAR present"; exit 1; }
           yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358" > /dev/null
           ANDROID_HOME="$ANDROID_SDK_ROOT" ANDROID_NDK="$ANDROID_SDK_ROOT/ndk/28.2.13676358" bash scripts/build-sherpa-from-source.sh
 
@@ -134,7 +134,7 @@ jobs:
         # submodule with NDK r28c, onnxruntime from Maven Central. Never the prebuilt AAR
         # (scripts/fetch-runtime.sh) — F-Droid's rebuild could not match it.
         run: |
-          test ! -e android/app/libs/sherpa-onnx-1.13.6.aar || { echo "::error::prebuilt sherpa AAR present"; exit 1; }
+          test ! -e android/app/libs/sherpa-onnx-2.0.4.aar || { echo "::error::prebuilt sherpa AAR present"; exit 1; }
           yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358" > /dev/null
           ANDROID_HOME="$ANDROID_SDK_ROOT" ANDROID_NDK="$ANDROID_SDK_ROOT/ndk/28.2.13676358" bash scripts/build-sherpa-from-source.sh
 

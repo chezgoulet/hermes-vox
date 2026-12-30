@@ -63,14 +63,14 @@ tag. That comparison is the F-Droid submission step (`docs/FDROID.md`).
 | Kotlin | 2.2.21 | `android/build.gradle`, `kotlin-stdlib` in `android/app/build.gradle` |
 | SDK | compileSdk 34, minSdk 24, targetSdk 34 | `android/app/build.gradle` |
 | ABIs | `arm64-v8a`, `armeabi-v7a` only | `android/app/build.gradle` (`abiFilters`) |
-| Speech runtime source | sherpa-onnx `v1.13.6`, commit `1cb484af5e69d3c7803c1eb0b3b5ab8041e0e911` | `third_party/sherpa-onnx` (submodule), checked by `scripts/build-sherpa-from-source.sh` |
+| Speech runtime source | sherpa-onnx `v2.0.4`, commit `4d40f91e0ddedf4bc7937aee5a2ca5862785a745` | `third_party/sherpa-onnx` (submodule), checked by `scripts/build-sherpa-from-source.sh` |
 | NDK | r28c, `28.2.13676358` | `scripts/build-sherpa-from-source.sh` |
 | onnxruntime | `com.microsoft.onnxruntime:onnxruntime-android:1.27.0`, SHA-256 `077dec5e2d821234c7dc0aba584bec8f999854b546c754cab93a90741c56fbeb` | `android/app/build.gradle`, `scripts/build-sherpa-from-source.sh` |
-| Development sherpa AAR | `sherpa-onnx-1.13.6.aar`, SHA-256 `0012d9a28f15bd6fb966b62b70a75da3990512fdccce28b83098248ce4be1698` | `scripts/fetch-runtime.sh` |
+| Development sherpa AAR | `sherpa-onnx-2.0.4.aar`, SHA-256 `1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc` | `scripts/fetch-runtime.sh` |
 | On-device runtime | `com.google.ai.edge.litertlm:litertlm-android:0.16.1` | `android/app/build.gradle` |
 | Archives | `org.apache.commons:commons-compress:1.26.2` | `android/app/build.gradle` |
 
-The pinned AAR is gitignored (`android/app/libs/sherpa-onnx-1.13.6.aar`); a clean checkout has
+The pinned AAR is gitignored (`android/app/libs/sherpa-onnx-2.0.4.aar`); a clean checkout has
 none, and both `:app` and `:bench` fail to compile with `Unresolved reference 'k2fsa'` until
 `scripts/fetch-runtime.sh` has fetched and verified it. That error reads like a broken branch and
 is only a missing download.

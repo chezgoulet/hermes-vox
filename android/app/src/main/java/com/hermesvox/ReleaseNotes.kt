@@ -47,6 +47,21 @@ internal object ReleaseNotes {
 
     val ENTRIES: List<ReleaseNote> = listOf(
         ReleaseNote(
+            versionCode = 152,
+            versionName = "0.10.0",
+            title = "The Reset Release",
+            bullets = listOf(
+                "A reset release: a little polish, a little cleanup, dusting off the cobwebs, and getting development momentum rolling again. Versioning, governance and the roadmap are reset so they make sense from here. Thank you to everyone who contributed, tested and filed issues along the way.",
+                "Nothing on the alpha panel is a switch that does nothing, and it answers me when it acknowledges.",
+                "The wake word preview and its enrolment screen are gone: there was no detector behind them. A future wake word will return with one.",
+                "Set Digital Assistant to Hermes Vox is no longer an alpha experiment. It sits in Settings and works with Alpha features off; Android grants the role, never Vox itself.",
+                "Judge when you finish (semantic endpointing) now defaults off and stays available as an opt-in switch in Hearing.",
+                "Acknowledgement sounds use only clips that are installed; a missing clip is logged as reason=clip-missing with its name instead of failing silently.",
+                "The on-device voice is Supertonic, with the system voice as the fallback; the Piper voices were removed.",
+            ),
+        ),
+
+        ReleaseNote(
             versionCode = 142,
             versionName = "0.8.1",
             title = "The headset release",
@@ -125,7 +140,7 @@ internal object ReleaseNotes {
             bullets = listOf(
                 "Short replies no longer hold the call. A reply under four seconds of audio could sit on \"The entity is working\" for two minutes; it now starts and finishes in a second or two.",
                 "The call shows what it is waiting for — connecting, loading speech recognition, loading voice models, loading the local model — and goes green when all of it is ready.",
-                "Piper is the recommended voice; Supertonic is marked experimental until its dropped words are understood.",
+                "Supertonic is the on-device voice; the system voice remains the fallback.",
                 "The screen names the connection once: Hermes-Agent for the built-in default, the profile's label otherwise.",
                 "A saved profile can be removed, and Settings no longer shrinks the call into a small window.",
                 "Mood markers are never spoken aloud.",

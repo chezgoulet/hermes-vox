@@ -40,7 +40,7 @@ internal class TtsEngineHost(
     data class State(
         /** What the user asked for (the pref token). */
         val requested: String = "",
-        /** The engine that would speak next ("system", "piper", …; "" = none). */
+        /** The engine that would speak next ("system", "supertonic", …; "" = none). */
         val engine: String = "",
         val ready: Boolean = false,
         /** Non-empty = spoken replies are OFF, and this is why. */
@@ -356,7 +356,7 @@ internal class TtsEngineHost(
         if (wanted != null && wanted != current && modelPresent(wanted)) return wanted
         // An explicit "system" preference still has a usable local voice installed: the
         // point of a degradation is that SOMETHING speaks, and the line names it.
-        return listOf("piper", "supertonic").firstOrNull { it != current && modelPresent(it) }
+        return listOf("supertonic").firstOrNull { it != current && modelPresent(it) }
     }
 
     /**

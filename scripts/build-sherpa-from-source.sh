@@ -13,8 +13,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
-SHERPA_TAG=v1.13.6
-SHERPA_COMMIT=1cb484af5e69d3c7803c1eb0b3b5ab8041e0e911
+SHERPA_TAG=v2.0.4
+SHERPA_COMMIT=4d40f91e0ddedf4bc7937aee5a2ca5862785a745
 ORT_VERSION=1.27.0   # must match the Gradle dependency in android/app/build.gradle
 ORT_SHA256=077dec5e2d821234c7dc0aba584bec8f999854b546c754cab93a90741c56fbeb
 ABIS="${SHERPA_ABIS:-arm64-v8a armeabi-v7a}"

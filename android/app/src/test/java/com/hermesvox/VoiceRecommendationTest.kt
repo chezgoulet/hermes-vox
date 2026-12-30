@@ -5,32 +5,31 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** #559: Piper is the recommended voice and the fresh-install default; Supertonic is
- *  experimental but still selectable, and a stored choice is never touched. */
+/** After Piper's removal, Supertonic is the only on-device voice and still
+ *  experimental; the default order resolves supertonic then the system voice. */
 class VoiceRecommendationTest {
     private fun spec(id: String) = ModelCatalog.blessed.first { it.id == id }
 
     @Test
-    fun piper_is_recommended_and_supertonic_is_not() {
-        assertTrue(spec("piper-lessac").recommended)
+    fun supertonic_is_experimental_and_not_required() {
         assertFalse(spec("supertonic").recommended)
         assertTrue(spec("supertonic").desc.contains("experimental"))
-        assertTrue(spec("piper-lessac").desc.contains("most consistent in the field"))
     }
 
     @Test
-    fun the_required_set_still_holds_exactly_one_voice() {
+    fun the_required_set_has_no_tts_voice() {
         val voices = ModelCatalog.required.filter { it.kind == "tts" }.map { it.id }
-        assertEquals(listOf("piper-lessac"), voices)
+        assertEquals(emptyList<String>(), voices)
     }
 
     @Test
-    fun an_unset_pref_prefers_piper_when_both_are_installed() {
-        assertEquals("piper", ModelCatalog.defaultTtsOf { it == "piper-lessac" || it == "supertonic" })
+    fun piper_rows_and_default_order_entries_are_gone() {
+        assertTrue(ModelCatalog.blessed.none { it.id.startsWith("piper-") })
+        assertTrue(ModelCatalog.TTS_DEFAULT_ORDER.none { it.first.contains("piper") || it.second.contains("piper") })
     }
 
     @Test
-    fun supertonic_alone_is_still_used_rather_than_the_system_voice() {
+    fun an_unset_pref_uses_supertonic_when_installed() {
         assertEquals("supertonic", ModelCatalog.defaultTtsOf { it == "supertonic" })
     }
 

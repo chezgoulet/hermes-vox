@@ -30,7 +30,7 @@ data class TtsOutcome(val end: TtsEnd, val code: String = "")
 
 /**
  * VoxTts abstracts the text-to-speech leg so the pipeline can pick a warm,
- * low-latency on-device voice (Kokoro/Piper via sherpa-onnx) when the models
+ * low-latency on-device voice (Kokoro via sherpa-onnx) when the models
  * are present, and ALWAYS fall back to the Android system TTS.
  *
  * Local-first: no cloud keys. On-device models are user-sideloaded to
@@ -223,7 +223,7 @@ class SystemTts(private val context: Context) : VoxTts {
 }
 
 /**
- * WarmTts — Kokoro/Piper via sherpa-onnx, local-first. The on-device runtime
+ * WarmTts — Kokoro via sherpa-onnx, local-first. The on-device runtime
  * + model are OPTIONAL and user-sideloaded; when absent this reports isWarm=false
  * so the pipeline uses SystemTts (never a broken turn, never a cloud key).
  */
@@ -252,14 +252,13 @@ class WarmTts(private val context: Context) : VoxTts {
     companion object {
         // Well-known local model names the app looks for under filesDir/tts.
         const val KOKORO = "kokoro-en.onnx"
-        const val PIPER = "voice-en.onnx"
     }
 }
 
 /**
  * #373: build EXACTLY the engine [token] names, or null when this build cannot run it.
  * No substitution happens here — [TtsPolicy] decides what a missing engine means, and
- * the caller must be able to tell "asked for Piper, got Piper" from "asked for Piper,
+ * the caller must be able to tell "asked for Supertonic, got Supertonic" from "asked for it,
  * got the system voice".
  */
 fun ttsEngineFor(context: Context, token: String): VoxTts? = try {
@@ -268,14 +267,14 @@ fun ttsEngineFor(context: Context, token: String): VoxTts? = try {
     when {
         // Kokoro's runtime is a stub (isWarm is always false); it can never speak.
         local == "kokoro" -> WarmTts(context).takeIf { it.isWarm }
-        // A catalogue voice token (piper, supertonic, piper-siwis, piper-tom, piper-upmc).
+        // A catalogue voice token (supertonic).
         voice != null -> SherpaTts(context, voice)
         else -> SystemTts(context)
     }
 } catch (_: Throwable) { null }
 
 /** Builds the configured VoxTts, HONORING the `tts` pref (#31). `system` yields
- *  SystemTts, `piper` yields SherpaTts (when the Piper model is installed, else an
+ *  SystemTts, `supertonic` yields SherpaTts (when the model is installed, else an
  *  honest fallback to System), and `kokoro` yields the Kokoro backend (WarmTts)
  *  when it can honestly produce audio, else an honest fallback to System. An
  *  unknown/blank token resolves to SystemTts — never a silent or ignore-the-pref

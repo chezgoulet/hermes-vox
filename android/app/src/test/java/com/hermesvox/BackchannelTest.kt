@@ -65,6 +65,35 @@ class BackchannelTest {
         Backchannel.Rate.entries.forEach { assertEquals(it, Backchannel.Rate.of(it.key)) }
     }
 
+    @Test fun `a false play reports the clip name and clip-missing`() {
+        val ok = B.fireLog(true, "mm_soft", "sparse", 9_000L, 300L, 1)
+        assertTrue(ok, ok.contains("fired=true"))
+        assertTrue(ok, ok.contains("clip=mm_soft"))
+        assertFalse(ok, ok.contains("reason=clip-missing"))
+
+        val missing = B.fireLog(false, "mm_hm", "sparse", 9_000L, 300L, 1)
+        assertTrue(missing, missing.contains("fired=false"))
+        assertTrue(missing, missing.contains("reason=clip-missing"))
+        assertTrue(missing, missing.contains("clip=mm_hm"))
+        assertTrue(missing, missing.contains("rate=sparse"))
+        assertTrue(missing, missing.contains("talkMs=9000"))
+        assertTrue(missing, missing.contains("pauseMs=300"))
+        assertTrue(missing, missing.contains("recent=1"))
+    }
+
+    @Test fun `the backchannel caller uses the mapper and preserves its ledger`() {
+        val vc = java.io.File("src/main/java/com/hermesvox/VoiceController.kt").readText()
+        val caller = vc.substringAfter("if (Backchannel.tryFire(moment, ackRate, ackLedger)) {")
+            .substringBefore("// B2 (revised)")
+        assertTrue("tryFire still records the ledger", vc.contains("if (Backchannel.tryFire(moment, ackRate, ackLedger)) {"))
+        assertTrue("playback is preserved", caller.contains("val clip = ErClips.clipFor(\"warm\", ackRotate++)"))
+        assertTrue("play result is checked", caller.contains("val played = ErClips.play(context, clip)"))
+        assertTrue("the mapper owns the log line",
+            caller.contains("VoxLog.d(Backchannel.fireLog(played, clip, ackRate.key,"))
+        assertFalse("the old bare fired=false line is gone",
+            caller.contains("event=backchannel fired=\$played"))
+    }
+
     /**
      * The acceptance shape, simulated: a 70 s monologue at 100 ms frames, with hesitation
      * pauses (after "and"/"so"), clause-end pauses, and one turn-ending pause. The loop

@@ -264,8 +264,8 @@ is the release's measure of Presence; it gates nothing by itself.
   mark, used once.
 - It cannot act on the phone. It reads the action registry and device state; the mind is what
   sets, cancels or changes anything.
-- It cannot listen in the background or wake on a phrase. The wake word is a separate set, and its
-  detector is not installed.
+- It cannot listen in the background or wake on a phrase. The wake word preview and its enrolment
+  screen were removed in 0.10.0, and no detector is installed.
 - It cannot keep its own memory of the relationship. The soul has a rolling conversation with no
   facts in it; identity comes from VOX.md and facts come from the mind.
 - It cannot repair a bad VOX.md on the phone. The gateway authors it; the phone only mirrors it.

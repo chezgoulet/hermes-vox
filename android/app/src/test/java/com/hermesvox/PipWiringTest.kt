@@ -84,7 +84,7 @@ class PipWiringTest {
         val receiver = src.substringAfter("private val pipReceiver = object : BroadcastReceiver()")
             .substringBefore("\n    }\n")
         assertTrue(receiver.contains("endCall()"))
-        assertFalse("a second teardown", receiver.contains("liveController?.stop()"))
+        assertFalse("a second teardown", receiver.contains("liveController?.stop("))
         assertFalse(receiver.contains("VoiceService.stop("))
     }
 

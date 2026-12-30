@@ -538,6 +538,21 @@ open class MainActivity : AppCompatActivity() {
         0
     }
 
+    /** Regression path 2's witness ([ColdFrame]): the first frame after process start, logged once. */
+    private fun noteColdFrame() {
+        val createdAt = android.os.SystemClock.uptimeMillis()
+        val decor = window.decorView
+        decor.viewTreeObserver.addOnDrawListener(object : android.view.ViewTreeObserver.OnDrawListener {
+            override fun onDraw() {
+                // A draw listener cannot remove itself while the tree is dispatching it.
+                decor.post { decor.viewTreeObserver.removeOnDrawListener(this) }
+                if (!ColdFrame.take()) return
+                val now = android.os.SystemClock.uptimeMillis()
+                VoxLog.d(ColdFrame.line(now - android.os.Process.getStartUptimeMillis(), now - createdAt))
+            }
+        })
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         applyTheme(prefs.getString("theme", "system")!!)
         super.onCreate(savedInstanceState)
@@ -547,6 +562,7 @@ open class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         VoxLog.init(applicationContext)
         CrashLog.init(applicationContext)
+        noteColdFrame()
         // The phone's handoff actions (message/dial/launch) need the window that owns the call:
         // the being to speak the dial line, the one hang-up teardown, and the PiP host. They are
         // attached for exactly as long as this screen exists; the application context alone
@@ -878,7 +894,7 @@ open class MainActivity : AppCompatActivity() {
             // No call started, so the controller's pipeline is not needed. Drop it so a
             // later attempt after the user installs/enables a voice builds a fresh leg
             // instead of reusing this terminal refusal.
-            liveController?.stop()
+            liveController?.stop(SampleStore.StopSignal.ENDED)
             liveController = null
             return
         }
@@ -1031,7 +1047,7 @@ open class MainActivity : AppCompatActivity() {
         closeReadiness(green = false, line = null)
         if (v.failed == CallReadiness.Leg.VOICE) {
             VoxLog.w("event=call-refused reason=${v.line}")
-            liveController?.stop()
+            liveController?.stop(SampleStore.StopSignal.ENDED)
             liveController = null
         }
         setStatus(line ?: v.line.replaceFirstChar { it.uppercase() }, true)
@@ -1065,8 +1081,7 @@ open class MainActivity : AppCompatActivity() {
         mainHandler.removeCallbacks(routeRebuildTask)
         callHandler.removeCallbacks(callTicker)
         clearOperation()
-        liveController?.setVoiceChannelOpen(false)
-        liveController?.stop(); liveController = null
+        endVoiceLine()
         stopVoiceWake()
         releaseVoiceFocus()        // C3: abandon symmetrically with the wake-lock release
         unregisterRouteCallback()  // C3: route callback lives exactly as long as the call
@@ -2189,7 +2204,7 @@ open class MainActivity : AppCompatActivity() {
             if (!callLive) return
             VoxLog.d("event=audio-route action=stop-old-line")
             old.setVoiceChannelOpen(false)
-            old.stop()
+            old.stop(SampleStore.StopSignal.REPLACED)
             liveController = null
             // 250ms: let the old AudioRecord/AudioTrack fully detach before the fresh
             // composition re-opens (both halves re-init against the new default route).
@@ -2338,9 +2353,7 @@ open class MainActivity : AppCompatActivity() {
             active?.let { if (ConversationReset.plan(ConversationReset.Trigger.SETTINGS, it.callLive).endCall) it.endCall() }
             session?.resetConversation()
             LatencyStats.resetSessionTurns()   // C3: a reset conversation is a fresh session
-            liveController?.setVoiceChannelOpen(false)
-            liveController?.stop()
-            liveController = null
+            endVoiceLine()
             active?.stopVoiceWake()   // #13: conversation reset ends the call -> release the wake lock
             active?.releaseVoiceFocus()
             active?.unregisterRouteCallback()
@@ -2361,6 +2374,20 @@ open class MainActivity : AppCompatActivity() {
             resetActiveConversation()
             a?.connectFromPrefs()
             VoxLog.d("event=entity-saved callEnded=$wasLive")
+        }
+
+        /** Stop the live line for an ENDED call. In the route-rebuild window between
+         *  REPLACED and the replacement there is no controller, so the replaced line's
+         *  carried snapshot is flushed instead — never left to be discarded or inherited. */
+        private fun endVoiceLine() {
+            val c = liveController
+            if (c != null) {
+                c.setVoiceChannelOpen(false)
+                c.stop(SampleStore.StopSignal.ENDED)
+                liveController = null
+            } else {
+                VoiceController.flushCarriedSample()
+            }
         }
 
         /** 0.6.7 Tier 1: push a presence-voice mode change from Settings to the
@@ -3961,9 +3988,7 @@ open class MainActivity : AppCompatActivity() {
         // do NOT stop the liveController here. Stop only when there's no active call.
         if (!callLive) {
             VoxLog.d("event=activity-stop reason=no-live-call controller-stopped")
-            liveController?.setVoiceChannelOpen(false)
-            liveController?.stop()
-            liveController = null   // #19: stopped controller is terminal (exec shut down) — never re-arm it
+            endVoiceLine()   // #19: stopped controller is terminal (exec shut down) — never re-arm it
             stopVoiceWake()         // #13: no active call -> drop the wake lock (no Doze hold)
             releaseVoiceFocus()     // C3: abandon symmetrically with the wake-lock release
             unregisterRouteCallback()

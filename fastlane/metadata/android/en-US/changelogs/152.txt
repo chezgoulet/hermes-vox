@@ -1,0 +1,3 @@
+Nothing on the alpha panel is a switch that does nothing, and it answers me when it acknowledges.
+
+The wake word preview and its enrolment screen are gone; there was no detector behind them. Set Digital Assistant to Hermes Vox is no longer an alpha experiment and works with Alpha features off. Semantic endpointing now defaults off and remains an opt-in switch. Acknowledgement sounds use only installed clips, and a missing clip is logged with its name. Supertonic is the on-device voice, with the system voice as the fallback; the Piper voices were removed.
