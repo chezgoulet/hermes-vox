@@ -3,7 +3,7 @@ name: hermes-vox-app
 description: "Teach and operate Hermes Vox, the Android voice client. Use when someone asks what the app can do, where a setting lives, what a log line means, why a call, transcript, voice, model download, phone action, approval or Presence layer misbehaves, or how to check that one of those answers is still true."
 version: 2.0.0
 author: Hermes Vox maintainers
-license: GPL-3.0
+license: GPL-3.0-only
 ---
 
 # Hermes Vox — the app, for an agent that has never seen it
@@ -29,7 +29,7 @@ skill would be fetched as a support file on install and then drift.
 
 **One rule for answering.** Never tell a person a feature exists because this file mentions a
 setting; read the row's reference. The most useful answers this file makes possible are the ones
-that say what is absent (section 3) or merely a preview (the wake word).
+that say what is absent (section 3) or what has been removed (the wake word preview).
 
 ---
 
@@ -42,7 +42,7 @@ facts, then the words this file uses for the rest of it.
    There is no hosted service and nothing to sign up for (README.md `no account, no hosted service`).
 2. **By default, hearing and speaking happen on the phone.** Silero VAD (voice-activity detection:
    when speech starts and stops), Whisper/Parakeet/Nemotron STT (speech to text) and
-   Supertonic/Piper TTS (text to speech) run on-device, fully offline (docs/ARCHITECTURE.md `Recognition is on-device through`);
+   Supertonic TTS (text to speech) runs on-device, fully offline (docs/ARCHITECTURE.md `Recognition is on-device through`);
    the two opt-in exceptions are in the table in section 4.
 3. **The thinking happens on your gateway** (the mind — the Hermes server). The app sends the
 turn's text to `/v1/runs`
@@ -70,7 +70,7 @@ this file uses, and what each one is in this app:
 | **Presence** | The optional on-device layer that gives the agent a body and asides on this phone. Expression only | (docs/ARCHITECTURE.md `It is expression, never authority`) |
 | **Being** | What is drawn on screen: the particle figure and its motion, driven by the call's state | (docs/ARCHITECTURE.md `6,000 stateless particles`) |
 | **Alpha features** | The one master switch that lets unfinished subsystems run at all. Off on a fresh install | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `DEFAULT_MASTER = false`) |
-| **Set** | One named group inside Alpha (Presence, Continuous listening, Phone tools, …) that switches one unfinished subsystem on | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_presence"`) |
+| **Set** | One named group inside Alpha (Presence, Continuous listening, Turn-taking, Phone tools) that switches one unfinished subsystem on | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_presence"`) |
 | **Tailnet** | The owner's private Tailscale network — the only network the phone's MCP listener binds | (android/app/src/main/java/com/hermesvox/Tailnet.kt `object Tailnet`) |
 | **MCP**, the **phone tool** | Model Context Protocol: the wire the gateway's agent uses to call the one tool named `phone` on this device | (android/app/src/main/java/com/hermesvox/PhoneMcp.kt `event=phone-mcp start`) |
 | **Session** | A conversation thread the gateway keeps. Picking one continues that thread instead of starting a new one | (android/app/src/main/java/com/hermesvox/Sessions.kt `fun commandFor`) |
@@ -128,11 +128,11 @@ answer. State it plainly, in these words; none of them is a bug report.
   Obtainium and F-Droid, always with our own signature (docs/DECISIONS.md `Google Play is dropped`).
 - **No iOS, no desktop.** Android only; the reusable core that a port would have needed was
   removed (docs/DECISIONS.md `Desktop and iOS are out of scope`).
-- **No wake word that listens.** The wake word is a **preview**: an engine seam whose only
-  implementation never detects anything, plus an enrolment screen that records takes into an
-  encrypted store. Nothing is trained and nothing listens in the background
-  (docs/WAKE-WORD.md `Nothing is trained and nothing listens`) (android/app/src/main/java/com/hermesvox/wake/WakeWordEngine.kt `available = false`). If a
-  user says "it doesn't wake on Hey Hermes", the answer is "it cannot, by design yet".
+- **No wake word that listens.** The wake-word preview and its enrolment screen were **removed in
+  0.10.0**: there is no Wake word set, no Settings row, no enrolment and no detector
+  (docs/WAKE-WORD.md `The wake-word preview was **removed in 0.10.0** (R1.1).`) (android/app/src/main/java/com/hermesvox/AlphaGate.kt `PHONE_TOOLS(`). If a
+  user says "it doesn't wake on Hey Hermes", the answer is "it cannot; the preview was removed in
+  0.10.0 and no detector ships".
 - **No local mind.** The app never reasons, calls tools or stores long-term memory; Gemma
   only expresses (android/app/src/main/java/com/hermesvox/VoxExpress.kt `Gemma NEVER runs the agentic stream`).
 - **No consequential action the owner has not allowed.** The phone's MCP tool offers only the
@@ -191,8 +191,8 @@ answer. State it plainly, in these words; none of them is a bug report.
 | 3a | STT alternative | **remote** | optional OpenAI-compatible server; audio is POSTed to the URL the user typed | (android/app/src/main/java/com/hermesvox/RemoteStt.kt `audio never leaves the`) |
 | 3b | STT alternative | **remote (platform)** | Android `SpeechRecognizer`; the device's provider may process audio off-device — do not call it local | (android/app/src/main/java/com/hermesvox/VoiceController.kt `createSpeechRecognizer`) |
 | 4 | The mind | **remote** | your Hermes gateway: `POST /v1/runs` by default (a body `session_id` continues the conversation), falling back to `POST /v1/responses` on a 404, chained by `previous_response_id` | (docs/ARCHITECTURE.md `Only an admission that answers **404** falls back to this route, once.`) (android/app/src/main/java/com/hermesvox/core/HermesSession.kt `* previous_response_id on the next turn.`) |
-| 5 | TTS | on-device | Piper (recommended — most consistent in the field), Supertonic (experimental — may drop words; under investigation), or the System voice as fallback | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `fun defaultTtsOf(`) |
-| 6 | Presence (optional) | on-device | Gemma 4 E2B via LiteRT-LM on the GPU; speaks asides in the agent's mirrored voice | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("gemma-e2b", "Gemma 4 E2B (presence)", "express", "gemma-4-E2B-it.litertlm", 2588.1,`) |
+| 5 | TTS | on-device | Supertonic 3 (experimental), or the System voice as fallback | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `fun defaultTtsOf(`) |
+| 6 | Presence (optional) | on-device | Gemma 4 E2B via LiteRT-LM on the GPU; speaks asides in the agent's mirrored voice | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("gemma-e2b", "Gemma 4 E2B (presence)", "express", "gemma-4-E2B-it.litertlm", 2481.8,`) |
 | 7 | Avatar + words | on-device | GPU-drawn being and the speech-locked crawl | (docs/ARCHITECTURE.md `6,000 stateless particles`) |
 | 8 | Phone actions | on-device engine, plus a tailnet MCP listener while a call is live | timers, alarms, do-not-disturb, volume, media, device state, clipboard, files, calendar, a contacts lookup by name, the installed-apps list, notifications (a counts-per-app summary while a call is live, one notification's content by id, and dismissal), and handoffs: a text is composed for the owner's messaging app, the dialer opens with a number ready, apps launch or open, and an uninstall opens Android's own confirmation. **The phone takes no turns of its own**: every voice turn goes to the mind, which acts through one MCP tool and gets a result back. The one phrase it matches locally is an approval answer — a few words, never a search over a sentence (android/app/src/main/java/com/hermesvox/core/Approval.kt `never a phrase search over a sentence`). Nothing is sent or dialled by Vox. Every capability group is Off until the owner grants it, and the schema offers only what is granted | (android/app/src/main/java/com/hermesvox/PhoneEngine.kt `fun registry(`) (android/app/src/main/java/com/hermesvox/PhoneGrants.kt `val GROUPS: List<Group> = listOf(`) (android/app/src/main/java/com/hermesvox/AppsAccess.kt `const val ACTION_APPS = "apps"`) (android/app/src/main/java/com/hermesvox/PhoneNotifications.kt `const val ACTION_DISMISS = "notification_dismiss"`) |
 
@@ -326,14 +326,14 @@ the new model (android/app/src/main/java/com/hermesvox/MainActivity.kt `private 
 **Alpha gate** (it is about the build, not the agent); **Presence's own switches** (its on/off, its
 cadence, its asides, its narration voice, its reasoning effort — the layer belongs to the phone the
 agent is on); and **anything about the phone itself** — theme, screen layout, keep-screen-on, the
-microphone and hearing, the sound cues, the wake word. `docs/PRESENCE.md` states the same list.
+microphone and hearing, and the sound cues. `docs/PRESENCE.md` states the same list.
 
 **The home list, in order**: the ordinary sections first — Entity & Connection; **Hearing**,
 whose *Recognition* block holds the recogniser; **Voice models**, whose row opens the model store
 itself; **Voice & sounds**, the voice followed by the *Sound cues* block; **Appearance**, the
-*Screen* rows and then the *Being* block — then the alpha block, with the Alpha features switch
-immediately above it: Presence, Phone Tools, Wake word, Set Digital Assistant to Hermes Vox; then
-About & Diagnostics last. Each section has one restore row, and restoring asks first. A section's title is read from the home row that opened it
+*Screen* rows and then the *Being* block; **Set Digital Assistant to Hermes Vox** is an ordinary
+row before the gate — then the alpha block, with the Alpha features switch immediately above it:
+Presence, Phone Tools; then About & Diagnostics last. Each section has one restore row, and restoring asks first. A section's title is read from the home row that opened it
 (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `findViewById<TextView>(R.id.set_title).text = sectionTitle(target)`).
 
 ### Alpha features (one block near the end of Settings)
@@ -342,16 +342,15 @@ About & Diagnostics last. Each section has one restore row, and restoring asks f
 |---|---|---|---|---|
 | Alpha features | `alpha_features` | false | The master gate for everything unfinished. Off: every alpha row is dimmed and takes no tap, and nothing alpha runs. Turning it on slides out the panel of feature sets | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `KEY_MASTER = "alpha_features"`) |
 | Presence (set) | `alpha_set_presence` | false | Listed first in the panel. Lets Presence run (its own switch then applies). Its description states the cost: about 3 GB of memory while a call is live | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_presence"`) |
-| Continuous listening (set) | `alpha_set_continuous_listening` | false | Lets continuous capture and semantic endpointing run; both of their own switches default on. Requires Presence, because it is how the being hears: selected without Presence it is inert, and the picker refuses the tap with that line. Its description states about 300 MB more memory during a call | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_continuous_listening"`) |
+| Continuous listening (set) | `alpha_set_continuous_listening` | false | Lets continuous capture (default on) and semantic endpointing (opt-in, default off) run. Requires Presence, because it is how the being hears: selected without Presence it is inert, and the picker refuses the tap with that line. Its description states about 300 MB more memory during a call | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_continuous_listening"`) |
 | Turn-taking (set) | `alpha_set_turn_taking` | false | The being keeps up mid-conversation: a soft acknowledgement while you talk at length, a quick word to stop it told apart from a new question, and the thread picked up after you cut in. Its acknowledgements need continuous listening; the set itself adds no second gate dependency | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_turn_taking"`) |
 | Phone tools (set) | `alpha_set_phone_tools` | false | The mind acting on the phone: the MCP `phone` tool, its tailnet server and its grants. Independent of Presence — either can be taken without the other | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_phone_tools"`) |
-| Wake word (set) | `alpha_set_wake_word` | false | Saying the wake phrase wakes the app hands-free. Enrolment records the owner's takes into an encrypted store; nothing is trained yet and the detector is a preview. With the set off the row is dimmed and the capture path opens no microphone — off stops it listening, not just the row | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_wake_word"`) |
-| Digital assistant (set) | `alpha_set_digital_assistant` | false | Asks Android for the digital-assistant role, so the assistant gesture opens Vox. Android owns the role and the maker owns the button, so the row asks and points at Android's settings; it grants nothing by itself | (android/app/src/main/java/com/hermesvox/AlphaGate.kt `"alpha_set_digital_assistant"`) |
 
 Turning the master off keeps the selections, so turning it back on restores the same sets. The
 master switch is the row immediately above the alpha block, the block holds every gated section
-(Presence, Phone Tools, Wake word, Set Digital Assistant to Hermes Vox) contiguously before
-About, and in Hearing the tone, continuous-capture and semantic-endpointing rows are dimmed too.
+(Presence, Phone Tools) contiguously before About, and in Hearing the tone, continuous-capture and
+semantic-endpointing rows are dimmed too. The wake word preview and its set were removed in 0.10.0;
+Set Digital Assistant to Hermes Vox is an ordinary Settings row, reachable with the master off.
 The block's rows, their sections and their sets are one table
 (android/app/src/main/java/com/hermesvox/AlphaBlock.kt `val ROWS`), so the list, the dimming and
 the section's own refusal cannot disagree.
@@ -385,7 +384,7 @@ the section's own refusal cannot disagree.
 | Streaming partial transcripts | `partial_stt` | true | Runs partial decoding to end a turn early on a finished-sounding pause | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `set_partial_stt`) |
 | Voice-call echo routing | `tts_voice_usage` | **false** | On: playback uses the voice-communication usage so the platform AEC gets an echo reference; off (the field-A/B default) plays on the media stream and measured louder | (android/app/src/main/java/com/hermesvox/SherpaTts.kt `kill-switch`) |
 | Continuous capture (alpha) | `continuous_capture` | true, behind Alpha | Keeps the mic open and reads the recogniser every 100 ms; runs only with the continuous-listening set selected | (android/app/src/main/java/com/hermesvox/VoiceController.kt `listeningAlpha && micBool(ContinuousCapture.KEY`) |
-| Judge when you finish (alpha) | `semantic_endpoint` | true, behind Alpha | Ends the turn on a judgement of the partial instead of a fixed silence; needs continuous capture | (android/app/src/main/java/com/hermesvox/VoiceController.kt `listeningAlpha && micBool(SemanticEndpoint.KEY`) |
+| Judge when you finish (alpha) | `semantic_endpoint` | false, behind Alpha | Ends the turn on a judgement of the partial instead of a fixed silence; opt-in and needs continuous capture | (android/app/src/main/java/com/hermesvox/VoiceController.kt `listeningAlpha && micBool(SemanticEndpoint.KEY`) |
 | The soul hears your tone | `er_soul_hears` | true | Gemma's audio encoder reads the caller's tone; audio never leaves the phone. A hearing setting, not a Presence-behaviour one | (android/app/src/main/java/com/hermesvox/SoulAudio.kt `"er_soul_hears"`) |
 | Mic sensitivity (VAD) | `vad_threshold` | 0.50 | How sure Silero must be before a sound counts as speech | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `bindFloatSeekBar(R.id.set_seek_vad, R.id.set_mic_vad_val, "vad_threshold",`) |
 | Pause to end your turn | `vad_silence_ms` | 800 ms | Silence that closes an utterance | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `bindIntSeekBar(R.id.set_seek_silence, R.id.set_mic_silence_val, "vad_silence_ms",`) |
@@ -414,9 +413,9 @@ the section's own refusal cannot disagree.
 
 | UI | Key | Default | What it changes | Reference |
 |---|---|---|---|---|
-| Text-to-speech | `tts` | unset → best installed (`piper` → `supertonic` → a fr-FR voice → `system`); a stored choice is never rewritten | Which engine speaks | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `fun defaultTts(`) (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `"piper-lessac" to "piper",`) |
+| Text-to-speech | `tts` | unset → best installed (`supertonic` → `system`); a stored choice is never rewritten | Which engine speaks | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `fun defaultTts(`) (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `"supertonic" to "supertonic",`) |
 | Delivery | `voice` | `system` (shown as "Natural") | Synthesis register: Natural / Bright / Deep | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `private fun deliveryLabel(): String = when (prefs.getString("voice", "system")) {`) |
-| Speaker | `tts_speaker_<model>` | Supertonic F2 (id 1), Piper 0 | The engine's built-in voice, per engine. UPMC has two (Jessica, Pierre); Siwis and Tom have one, so their row hides | (android/app/src/main/java/com/hermesvox/VoiceSpeakers.kt `fun defaultId(engine: SherpaVoice): Int = when (engine) {`) |
+| Speaker | `tts_speaker_<model>` | Supertonic F2 (id 1) | The engine's built-in voice, per engine (ten Supertonic voices) | (android/app/src/main/java/com/hermesvox/VoiceSpeakers.kt `fun defaultId(engine: SherpaVoice): Int = 1`) |
 | Speak responses | `speak_responses` | true | Whether replies are voiced at all | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `speak.isChecked = prefs.getBoolean("speak_responses", true)`) |
 
 **Engine, register and speaker belong to the profile.** All three rows carry "· profile <name>", are
@@ -438,15 +437,6 @@ voice replies at all) stays device-wide: it is about how you use the phone, not 
 | Echo guard | `er_echo_skip_ms` | 700 ms | Silences barge capture for this long after Presence speaks, so the phone does not hear itself | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `val curEcho = prefs.getFloat("er_echo_skip_ms", 700f).toInt()`) |
 | Copy diagnostic summary | — | — | Puts the `vox-diag` block on the clipboard for a `presence-report`: build, preset, device, mind side, e2, session counters, on-device model. No transcript, key, URL or hostname. A metric the build cannot measure is omitted, never printed as zero; docs/PRESENCE-REPORTS.md lists what is excluded. This row is the one door to those bytes (`DiagnosticClipboard` copies one block from one collector) | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `row_presence_diag`) |
 | Resync VOX.md | (file, not pref) | not mirrored | Pulls the agent-authored voice-export and mirrors it read-only | (android/app/src/main/java/com/hermesvox/VoxSync.kt `event=vox-resync profile=`) |
-
-### Wake word (preview)
-
-| UI | Key | Default | What it changes | Reference |
-|---|---|---|---|---|
-| Wake word | (no pref) | "0 of 8 takes · not listening" | Records enrolment takes into an encrypted store; nothing is trained and nothing listens | (android/app/src/main/res/layout/activity_settings.xml `Wake word (preview`)`) |
-
-The row's subtitle is computed from the take count and the words "not listening"
-(android/app/src/main/java/com/hermesvox/SettingsActivity.kt `not listening`).
 
 ### Phone tools (the sheet behind the set)
 
@@ -504,9 +494,11 @@ layout and keep-screen-on stay device-wide: they are about the phone the agent i
 
 ### The phone's assistant
 
-The Settings home has one more row, in the alpha block: **Set Digital Assistant to Hermes Vox**
-(android/app/src/main/res/layout/activity_settings.xml `row_grp_assistant`). It is the only
-place the app ever asks for the role, and it asks nothing at first launch.
+The Settings home has one ordinary row before the alpha block: **Set Digital Assistant to Hermes
+Vox** (android/app/src/main/res/layout/activity_settings.xml `row_grp_assistant`). It is not an
+Alpha set: the row and its section are reachable with the Alpha master off. It is the only place
+the app ever asks for the role, it asks Android (never granting the role itself), and it asks
+nothing at first launch.
 
 | UI | Key | Default | What it changes | Reference |
 |---|---|---|---|---|
@@ -911,6 +903,7 @@ add it with a reference; if it contradicts a row here, the code wins.
 | `event=turn` | One line per settled turn with latency fields and `outcome=` | Cut outcomes: `reply-error`, `stream-lost`, `empty-reply`, `stopped`, `hush`, `barge-in`, `focus-loss`, `suppressed-inflight`; healthy: `stream-done`, `speak-done`, `text-only` | (android/app/src/main/java/com/hermesvox/VoiceController.kt `stream-done`) |
 | `event=turn-skip` † | A second settle for the same epoch was suppressed | Repeats = a double-settle path | (android/app/src/main/java/com/hermesvox/VoiceController.kt `turn-skip`) |
 | `event=lat` | Rolling p50/p95 per metric every 8 turns | Compare `first-audio` against the cadence target, p50 700 ms / p95 1.4 s (docs/DECISIONS.md `p50 ≤ 700 ms`) | (android/app/src/main/java/com/hermesvox/LatencyStats.kt `out += "event=lat label=$label metric=first-byte p50=${pct(firstByte,0.50)} p95=${pct(firstByte,0.95)} n=${firstByte.size}"`) |
+| `event=lat label=cold` | Once per process: process start → first frame (`ms=`) and onCreate → first frame (`createMs=`) — regression path 2 | Read `ms` after a force-stop and launch; compare with `am start -W` TotalTime | (android/app/src/main/java/com/hermesvox/ColdFrame.kt `metric=first-frame ms=${sinceProcessStartMs`) |
 | `event=file-offer route=` | A file was chosen: `route=offer / inline / refused / unreachable`, with `bytes=` | `refused` above 100 MB; `unreachable` = Tailscale down, no server started | (android/app/src/main/java/com/hermesvox/FileShare.kt `event=file-offer route=`) |
 | `event=file-offer serving` | The one-shot server bound; `port=`, `expires=` (epoch seconds) | — | (android/app/src/main/java/com/hermesvox/FileShare.kt `event=file-offer serving`) |
 | `event=file-offer served` / `transferred` | One complete response was written; `bytes=`, `sha256=` | — | (android/app/src/main/java/com/hermesvox/FileServer.kt `event=file-offer served`) |
@@ -939,7 +932,7 @@ add it with a reference; if it contradicts a row here, the code wins.
 
 | Event | Meaning | Bad values | Reference |
 |---|---|---|---|
-| `event=tts-retire` | The streaming synthesis worker retired after the last chunk | — | (android/app/src/main/java/com/hermesvox/VoiceController.kt `tts-retire`) |
+| `event=tts-retire` | The streaming synthesis worker retired after the last chunk; `queued=` chunks cut from the reply, `wrote=` chunks that produced audio, `full=` whether every queued chunk was handed over and wrote audio (regression path 5) | `full=false` on a reply nobody cut is a lost phrase | (android/app/src/main/java/com/hermesvox/VoiceController.kt `tts-retire`) |
 | `event=tts-drain` | #538: how a reply's track was played out before release — `result=played` (the head reached the end), `forced` (the head was stuck, so `stop()` played it out), `timeout`, or `not-playing`; with `writtenMs=`, `headMs=`, `waitedMs=` | `result=forced` on API 31+ = the start threshold did not take; `waitedMs` far above `writtenMs` = a slow route. Before #538 there was no line: a short reply waited ~124 s and `event=tts-retire … ms=` showed it | (android/app/src/main/java/com/hermesvox/SherpaTts.kt `event=tts-drain result=`) |
 | `event=tts-track` | #538: the stream track was built — `sr=`, `capacityMs=`, and `startFrames=` (the frames written before it starts; `default` below API 31, where the platform starts it only when the buffer is full) | `startFrames=default` on API 31+ | (android/app/src/main/java/com/hermesvox/SherpaTts.kt `event=tts-track sr=`) |
 | `event=reply-end` | A reply's one end event: `reason=done` or `reason=cancelled cause=<barge-in / hush / stop / …>`. Exactly one per `gen` | A second line for the same `gen` is a bug | (android/app/src/main/java/com/hermesvox/VoiceController.kt `reason=cancelled cause`) |
@@ -948,9 +941,9 @@ add it with a reference; if it contradicts a row here, the code wins.
 | `event=tts-speak-drop` | Synthesis finished after the reply was stopped, so the audio was dropped | Normal after a barge; on its own = a stop raced the synth | (android/app/src/main/java/com/hermesvox/SherpaTts.kt `tts-speak-drop`) |
 | `event=tts-speak-cut` | Playback was cut at sample `at=` of `of=` | — | (android/app/src/main/java/com/hermesvox/SherpaTts.kt `tts-speak-cut`) |
 | `event=tts-teardown` | The engine was torn down; `result=timeout` means a writer was still active | `result=timeout` = a stuck writer | (android/app/src/main/java/com/hermesvox/SherpaTts.kt `tts-teardown result=timeout`) |
-| `event=tts-speak` | One line per spoken utterance, naming the engine that spoke it — `engine=system / piper / supertonic`, `chars=`, `reason=` (`ok`, `one-shot`, `stream`, or the fallback reason) | `engine=none reason=…` = nothing could speak, and why; its absence is why "it went silent" could not be settled | (android/app/src/main/java/com/hermesvox/TtsEngineHost.kt `"event=tts-speak engine=$engineToken chars=${text.length} " +`) (android/app/src/main/java/com/hermesvox/SherpaTts.kt `VoxLog.d("event=tts-speak engine=${voice.modelId} reason=stream chars=${text.length}")`) |
+| `event=tts-speak` | One line per spoken utterance, naming the engine that spoke it — `engine=system / supertonic`, `chars=`, `reason=` (`ok`, `one-shot`, `stream`, or the fallback reason) | `engine=none reason=…` = nothing could speak, and why; its absence is why "it went silent" could not be settled | (android/app/src/main/java/com/hermesvox/TtsEngineHost.kt `"event=tts-speak engine=$engineToken chars=${text.length} " +`) (android/app/src/main/java/com/hermesvox/SherpaTts.kt `VoxLog.d("event=tts-speak engine=${voice.modelId} reason=stream chars=${text.length}")`) |
 | `event=tts-fail` | an utterance failed; `engine=` names it and `code=` is the engine's own error (a TextToSpeech error code, a sherpa exception message, `timeout`, or `silent` when the engine reported SPOKEN without ever becoming audible) | Any — one re-warm is attempted, then the leg degrades to the other engine; `code=track-unavailable` is the output path, not the engine, and spends nothing (`event=tts-recover-skip`) | (android/app/src/main/java/com/hermesvox/TtsEngineHost.kt `warn("event=tts-fail engine=$engineToken code=${out.code}")`) (android/app/src/main/java/com/hermesvox/SherpaTts.kt `VoxLog.w("event=tts-fail engine=${voice.modelId} reason=stream code=${e.message ?: e::class.java.simpleName}")`) |
-| `event=tts-fallback` | the requested voice cannot speak, so the system voice does — `from=` → `to=system`, `reason=` (`Piper model not installed`, `Piper could not start (…)`) | Expected when the model was never installed; the status line says the same thing | (android/app/src/main/java/com/hermesvox/TtsEngineHost.kt `warn("event=tts-fallback from=$local to=system reason=$why")`) |
+| `event=tts-fallback` | the requested voice cannot speak, so the system voice does — `from=` → `to=system`, `reason=` (`Supertonic model not installed`, `Supertonic could not start (…)`) | Expected when the model was never installed; the status line says the same thing | (android/app/src/main/java/com/hermesvox/TtsEngineHost.kt `warn("event=tts-fallback from=$local to=system reason=$why")`) |
 | `event=tts-ready` | an engine loaded and will speak; `engine=`, `reason=` (`ok` or the fallback note) | — | (android/app/src/main/java/com/hermesvox/TtsEngineHost.kt `event=tts-ready engine=`) |
 | `event=tts-recover` | a failed engine gets exactly ONE re-warm before the next utterance; `engine=`, `reason=`, `attempt=1` | Success clears the status line; a second failure degrades to the other engine instead of trying again | (android/app/src/main/java/com/hermesvox/TtsEngineHost.kt `warn("event=tts-recover engine=$failed reason=$reason attempt=$MAX_REWARMS")`) |
 | `event=tts-recover-skip` | a failure that is not the engine's (`reason=track-unavailable`), or one reported while a re-warm is already in flight (`state=warming`): logged, nothing rebuilt | — | (android/app/src/main/java/com/hermesvox/TtsEngineHost.kt `event=tts-recover-skip engine=${state.engine} reason=$reason`) |
@@ -1006,9 +999,9 @@ add it with a reference; if it contradicts a row here, the code wins.
 
 **Two `late` sites, two meanings.** `event=er-soul-drop reason=late` is a *turn or beat* render
 that lost the race to the mind's first text — the documented common case, and not the working
-lane (docs/PRESENCE-LATE-DIAGNOSIS.md ``Diagnosis for the 2026-10-20 field sessions (17 `er-soul-drop reason=late`, 0 guard``). `event=er-presence skip
+lane (docs/archive/PRESENCE-LATE-DIAGNOSIS.md ``Diagnosis for the 2026-10-20 field sessions (17 `er-soul-drop reason=late`, 0 guard``). `event=er-presence skip
 reason=late` is a *mid-run* line that arrived after the reply started; that one was addressed by
-pre-rendering the line before the slot opened (docs/PRESENCE-LATE-DIAGNOSIS.md ``## 1. There are two `late` sites, and the field's 17 are not the working lane``). When a
+pre-rendering the line before the slot opened (docs/archive/PRESENCE-LATE-DIAGNOSIS.md ``## 1. There are two `late` sites, and the field's 17 are not the working lane``). When a
 user says "it went quiet", look at `er-presence skip`; when they say "it didn't say anything
 before answering", look at `er-soul-drop`.
 
@@ -1074,28 +1067,24 @@ resumable over HTTP `Range` and refuses to install on a hash mismatch
 (android/app/src/main/java/com/hermesvox/ModelDownloader.kt `sha256 mismatch`).
 
 "Required" and "recommended" are the **same set** everywhere — the Settings badge, the store
-header and the install-all button all count the same three models
+header and the install-all button all count the same two models
 (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `val required`). That set is
-Silero VAD, Piper (en-US) and Whisper base.en: the offline voice needs all three
+Silero VAD and Whisper base.en
 (android/app/src/main/java/com/hermesvox/ModelsActivity.kt `ModelCatalog.required.filter { !ModelCatalog.isInstalled(this, it.id) }`).
 
 | Model id | Kind | Download | Required? | Notes | Reference |
 |---|---|---|---|---|---|
 | `silero-vad` | VAD | 0.6 MB | **yes** | Speech start/stop; without it barge-in is level-only | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("silero-vad", "Silero VAD", "vad", "silero_vad.onnx", 0.6,`) |
-| `supertonic` | TTS | 84.7 MB | no | Ten voices at 44.1 kHz; **experimental** — may drop words; under investigation (#559) | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("supertonic", "Supertonic · 10 voices (44.1 kHz)", "tts", "sherpa-onnx-supertonic-tts-int8-2026-03-06.tar.bz2", 84.7,`) |
+| `supertonic` | TTS | 128.8 MB | no | Supertonic 3: ten voices at 44.1 kHz; **experimental** | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("supertonic", "Supertonic 3 · 10 voices (44.1 kHz)", "tts", "sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2", 128.8,`) |
 | `whisper-base` | STT | 208.6 MB | **yes** | The blessed default recogniser | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("whisper-base", "Whisper base.en", "stt", "sherpa-onnx-whisper-base.en.tar.bz2", 208.6,`) |
 | `whisper-tiny` | STT | 118.1 MB | no | Fastest, least accurate | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("whisper-tiny", "Whisper tiny.en", "stt", "sherpa-onnx-whisper-tiny.en.tar.bz2", 118.1,`) |
 | `whisper-small` | STT | 635.7 MB | no | Most accurate Whisper, heaviest | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("whisper-small", "Whisper small.en", "stt", "sherpa-onnx-whisper-small.en.tar.bz2", 635.7,`) |
 | `parakeet-v2` | STT | 482.5 MB | no | Measured best accuracy+speed on the host bench; larger resident set, so not the default | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("parakeet-v2", "Parakeet TDT 0.6B v2 (int8)", "stt", "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2", 482.5,`) |
 | `nemotron-stream-160ms` | STT (streaming) | 463.9 MB | no | Opt-in streaming arm; ~900 MB resident. **Licence gate** | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec(NEMOTRON_STREAM_ID, "Nemotron Speech Streaming 0.6B (160 ms, int8)", "stt",`) |
-| `piper-lessac` | TTS | 82.0 MB | **yes** | **The recommended voice** — most consistent in the field (904 speakers, 8 curated in the picker) | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("piper-lessac", "Piper · en-US (LibriTTS-R, medium)", "tts", "vits-piper-en_US-libritts_r-medium.tar.bz2", 82.0,`) |
-| `piper-siwis` | TTS (fr-FR) | 67.2 MB | no | French voice, CC BY 4.0, one speaker; card in the row | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("piper-siwis", "Piper · fr-FR (Siwis, medium)", "tts", "vits-piper-fr_FR-siwis-medium.tar.bz2", 67.2,`) |
-| `piper-tom` | TTS (fr-FR) | 67.2 MB | no | French voice, **AGPLv3** (not CC0), one speaker | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("piper-tom", "Piper · fr-FR (Tom, medium)", "tts", "vits-piper-fr_FR-tom-medium.tar.bz2", 67.2,`) |
-| `piper-upmc` | TTS (fr-FR) | 80.4 MB | no | French voice, CC BY-SA 4.0, **two speakers** (Jessica, Pierre) | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("piper-upmc", "Piper · fr-FR (UPMC, medium)", "tts", "vits-piper-fr_FR-upmc-medium.tar.bz2", 80.4,`) |
 | `whisper-tiny-multi` | STT | 116.2 MB | no | Multilingual tiny: the language row appears for it | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("whisper-tiny-multi", "Whisper tiny (multilingual)", "stt", "sherpa-onnx-whisper-tiny.tar.bz2", 116.2,`) |
 | `whisper-base-multi` | STT | 207.6 MB | no | Multilingual base; the offer when an .en model cannot hear French | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("whisper-base-multi", "Whisper base (multilingual)", "stt", "sherpa-onnx-whisper-base.tar.bz2", 207.6,`) |
 | `whisper-small-multi` | STT | 639.4 MB | no | Multilingual small: most accurate, heaviest | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("whisper-small-multi", "Whisper small (multilingual)", "stt", "sherpa-onnx-whisper-small.tar.bz2", 639.4,`) |
-| `gemma-e2b` | Presence | 2588.1 MB | no | The on-device expression layer; needs a working GPU/CPU backend | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("gemma-e2b", "Gemma 4 E2B (presence)", "express", "gemma-4-E2B-it.litertlm", 2588.1,`) |
+| `gemma-e2b` | Presence | 2481.8 MB | no | The on-device expression layer; needs a working GPU/CPU backend | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("gemma-e2b", "Gemma 4 E2B (presence)", "express", "gemma-4-E2B-it.litertlm", 2481.8,`) |
 
 ### Licences that need acceptance
 
@@ -1107,14 +1096,13 @@ Silero VAD, Piper (en-US) and Whisper base.en: the offline voice needs all three
   (android/app/src/main/java/com/hermesvox/ModelLicences.kt `stored == spec.licence.name`).
 - **Gemma 4 E2B** carries no `ModelLicence` in its catalogue entry, and a null licence is
   treated as already accepted, so it downloads **without** an acceptance dialog
-  (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("gemma-e2b", "Gemma 4 E2B (presence)", "express", "gemma-4-E2B-it.litertlm", 2588.1,`)
+  (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("gemma-e2b", "Gemma 4 E2B (presence)", "express", "gemma-4-E2B-it.litertlm", 2481.8,`)
   (android/app/src/main/java/com/hermesvox/ModelLicences.kt `spec?.licence == null`). Do
   not tell a user they accepted a Gemma licence in this app — they did not.
 - **Supertonic**'s catalogue description names its upstream licence (OpenRAIL-M), but that is
   the model card's note, not a download gate
   (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `OpenRAIL-M`).
-- Everything else is permissively licensed upstream; the app itself is GPL-3.0 because
-  sherpa-onnx's TTS statically links espeak-ng (docs/RELEASE-0.9.0.md `- **GPL-3.0.** The app is GPL-3.0 because sherpa-onnx's TTS statically links`).
+- Everything else is permissively licensed upstream; the app itself is GPL-3.0, and the planned MIT relicense was withdrawn on 2026-12-21 (D61).
 
 ### What cannot co-exist comfortably on a small device
 
@@ -1149,10 +1137,10 @@ log), then match the signature.
   fails fast with `event=stream-turn-failed` (android/app/src/main/java/com/hermesvox/VoiceController.kt `stream-turn-failed`).
 - **Cause:** turns ride Android's HTTP stack, so the declared network-security policy applies:
   cleartext is refused for every host except tailnet MagicDNS names
-  (docs/RELEASE-0.9.0.md `plain HTTP is refused`) (android/app/src/main/res/xml/network_security_config.xml `cleartextTrafficPermitted="false"`).
+  (docs/archive/RELEASE-0.9.0.md `plain HTTP is refused`) (android/app/src/main/res/xml/network_security_config.xml `cleartextTrafficPermitted="false"`).
 - **Do:** serve the gateway over HTTPS (`tailscale serve`, Caddy, or any TLS terminator) and
   enter the HTTPS URL. For a tailnet certificate, install the CA and use the HTTPS name
-  (android/app/src/main/res/xml/network_security_config.xml `<certificates src="user"/>`). Do
+  (android/app/src/main/res/xml/network_security_config.xml `<certificates src="user" />`). Do
   not suggest uninstalling or downgrading.
 
 ### 8.2 The selected STT model "isn't working" — it never loaded
@@ -1182,9 +1170,9 @@ log), then match the signature.
 - **Signature:** `event=barge-stat` shows `sustainedMs`/`levelSustain` climbing with no
   `event=barge-in` (android/app/src/main/java/com/hermesvox/VoiceController.kt `// 0.9.1: per-second duty-cycle witness (event=barge-stat) for every`).
 - **Cause:** the interruption floor is derived from the reply's own echo; a much quieter
-  voice (Supertonic measures ~6.5 dB quieter than Piper) leaves almost no echo bed,
+  voice (Supertonic measures ~6.5 dB quieter than the removed Piper voice) leaves almost no echo bed,
   so the caller's voice alone must clear the floor, and the platform echo canceller ducks it
-  during playback (docs/RELEASE-0.9.0.md `measured from the reply's own echo`).
+  during playback (docs/archive/RELEASE-0.9.0.md `measured from the reply's own echo`).
 - **Do:** confirm the build includes the measured floor `EchoFloor`
   (android/app/src/main/java/com/hermesvox/EchoFloor.kt `0.030`), then lower Barge
   sensitivity a step and/or enable Level-only barge
@@ -1197,7 +1185,7 @@ log), then match the signature.
   (android/app/src/main/java/com/hermesvox/VoiceController.kt `gate-ceiling`).
 - **Cause:** the ceiling counts 60 s from the turn's **last sign of life** — a stream in flight,
   the reply speaking, or the voice worker running — with a ten-minute absolute backstop from
-  gate close (docs/RELEASE-0.9.0.md `60 seconds`). A turn that keeps working is never cut; one
+  gate close (docs/archive/RELEASE-0.9.0.md `60 seconds`). A turn that keeps working is never cut; one
   that stops doing anything is freed 60 s later.
 - **Do:** read `afterClose=` and `sinceAlive=` in the line. `sinceAlive` near 60 s means the
   turn really had stopped; `afterClose` near 600 s means the liveness flag never cleared
@@ -1210,7 +1198,7 @@ log), then match the signature.
   (android/app/src/main/java/com/hermesvox/VoiceController.kt `VoxLog.d("event=endpoint-extended ms=$elapsedMs")`).
 - **Cause:** the utterance clock starts at speech onset, not at mic-open, and past `vad_max_ms`
   the segment closes only on a real pause
-  (docs/RELEASE-0.9.0.md `utterance clock starts when you start speaking`). A clock that ran
+  (docs/archive/RELEASE-0.9.0.md `utterance clock starts when you start speaking`). A clock that ran
   from mic-open would close a sentence the caller was still in the middle of at the first
   >100 ms pause.
 - **Do:** if `endpoint-extended` arrives and the turn is still short, raise "Max speech per
@@ -1224,7 +1212,7 @@ log), then match the signature.
 - **Cause:** the greeting plays before any turn exists, so no turn gate is closed and the mic
   can transcribe the being's own voice. The app keeps the echo tail after a greeting out of
   the turn and stays quiet for the echo-guard window
-  (docs/RELEASE-0.9.0.md `own greeting`).
+  (docs/archive/RELEASE-0.9.0.md `own greeting`).
 - **Do:** if it recurs, raise the Echo guard
   (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `val curEcho = prefs.getFloat("er_echo_skip_ms", 700f).toInt()`).
 
@@ -1239,7 +1227,7 @@ log), then match the signature.
   overrules the one-shot probe (android/app/src/main/java/com/hermesvox/ConnectionPhase.kt `reconcile`).
 - **Do:** trust the live turns, not the probe: the probe forgives a 400 on its stream leg and
   a live stream overrules a one-shot AUTH verdict
-  (docs/RELEASE-0.9.0.md `connection test tells the truth`).
+  (docs/archive/RELEASE-0.9.0.md `connection test tells the truth`).
 
 ### 8.9 Asides are dropped as `late`
 
@@ -1248,11 +1236,11 @@ log), then match the signature.
 - **Cause:** the line must be rendered before the slot opens. Rendering it after the slot comes
   due leaves a ~2.5 s render between "due" and "delivered", and the mind's first text lands
   inside it. Turn renders are dropped by design for the same reason (the 900 ms gate)
-  (docs/PRESENCE-LATE-DIAGNOSIS.md ``## 1. There are two `late` sites, and the field's 17 are not the working lane``).
+  (docs/archive/PRESENCE-LATE-DIAGNOSIS.md ``## 1. There are two `late` sites, and the field's 17 are not the working lane``).
 - **Do:** the working lane pre-renders, so a `skip reason=late` there means a slow render or a
   fast mind, not a missing feature. If turn renders are dropped, that is the documented trade,
   not a fault; slowing "Presence while working" reduces the number of slots, not the drops
-  (docs/PRESENCE-LATE-DIAGNOSIS.md `too slow, not too late`).
+  (docs/archive/PRESENCE-LATE-DIAGNOSIS.md `too slow, not too late`).
 
 ### 8.10 Presence is silent through a long tool call
 
@@ -1261,7 +1249,7 @@ log), then match the signature.
   (android/app/src/main/java/com/hermesvox/ErPresence.kt `reason=cap`).
 - **Cause:** the cadence has a per-run cap, so a long run can reach it: a 76-second tool call
   produced one line, one canned "let me think", then 71 seconds of silence
-  (docs/RELEASE-0.9.0.md `76-second tool call`).
+  (docs/archive/RELEASE-0.9.0.md `76-second tool call`).
 - **Do:** set Presence while working to Chatty for a higher cap and a shorter interval
   (android/app/src/main/java/com/hermesvox/PresenceCadence.kt `CHATTY("chatty", 10_000L, 12, 3),`). A silent
   run with no `er-presence` line at all is a different fault: check `event=er-presence skip`.
@@ -1277,8 +1265,8 @@ log), then match the signature.
   documented slow one — ~1.8 s to first token on CPU versus ~0.3 s on GPU
   (android/app/src/main/java/com/hermesvox/GemmaExpress.kt `1.8s`); there is also a recorded
   **intermittent** start hang on the same build
-  (docs/RELEASE-0.9.0.md `intermittent rather than fixed`). A double-load of the model is
-  ruled out (docs/RELEASE-0.6.3.md `Gemma double-load`).
+  (docs/archive/RELEASE-0.9.0.md `intermittent rather than fixed`). A double-load of the model is
+  ruled out (docs/archive/RELEASE-0.6.3.md `Gemma double-load`).
 - **Do:** treat it as "Presence unavailable" rather than "broken call"; the app is normal
   operation. Restarting the app once often clears the hang. There is no setting that fixes a GPU
   the engine cannot use.
@@ -1308,7 +1296,7 @@ log), then match the signature.
   (android/app/src/main/java/com/hermesvox/VoiceController.kt `@Volatile private var gapHoldLogged = false // one reveal-hold line per gap`).
 - **Cause:** the crawl is paced by the playback head. A gap in synthesis looks like "everything
   has been said" unless the crawl holds its last honest position, which is what the hold line
-  records (docs/RELEASE-0.9.0.md `spoken transcript keeps its place`).
+  records (docs/archive/RELEASE-0.9.0.md `spoken transcript keeps its place`).
 - **Do:** if only `reveal-hold` appears, nothing is wrong. `reveal-fallback` means the cursor
   was lost; include the surrounding `tts-` lines when reporting it.
 - **Except a short reply on 0.9.1 (#538).** A reply with under 4 s of audio whose `reveal-hold`

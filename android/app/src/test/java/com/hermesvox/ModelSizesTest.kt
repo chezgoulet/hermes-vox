@@ -22,7 +22,7 @@ class ModelSizesTest {
     /** `Content-Length` of each pinned artifact, in bytes. */
     private val measuredBytes = mapOf(
         "silero-vad" to 643_854L,
-        "supertonic" to 84_692_981L,
+        "supertonic" to 128_774_318L,
         "whisper-tiny" to 118_071_777L,
         "whisper-tiny-multi" to 116_204_861L,
         "whisper-base" to 208_576_005L,
@@ -31,11 +31,7 @@ class ModelSizesTest {
         "whisper-small-multi" to 639_387_718L,
         "parakeet-v2" to 482_468_385L,
         ModelCatalog.NEMOTRON_STREAM_ID to 463_945_198L,
-        "piper-lessac" to 82_038_311L,
-        "piper-siwis" to 67_207_459L,
-        "piper-tom" to 67_202_955L,
-        "piper-upmc" to 80_422_639L,
-        "gemma-e2b" to 2_588_147_712L,
+        "gemma-e2b" to 2_481_831_936L,
     )
 
     @Test fun every_catalogued_size_is_the_measured_decimal_megabytes_of_its_artifact() {
@@ -58,7 +54,7 @@ class ModelSizesTest {
         // Guards against a size edit accidentally changing what "required" means.
         assertTrue(ModelCatalog.required.isNotEmpty())
         assertTrue(ModelCatalog.required.all { it.recommended })
-        for (id in listOf("piper-siwis", "piper-tom", "piper-upmc",
+        for (id in listOf("supertonic",
             "whisper-tiny-multi", "whisper-base-multi", "whisper-small-multi")) {
             val spec = ModelCatalog.blessed.first { it.id == id }
             assertEquals("$id stays an opt-in download", false, spec in ModelCatalog.required)

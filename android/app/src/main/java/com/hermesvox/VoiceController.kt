@@ -183,7 +183,7 @@ class VoiceController(private val context: Context, private val session: HermesS
     /** Why spoken replies are off, when they are. Empty when TTS is ready.
      *  TTS is an OUTPUT leg: its failure must never stop a call from starting. */
     @Volatile private var ttsIssue: String = ""
-    /** #373: spoken replies work, but not in the requested voice (e.g. the Piper model is
+    /** #373: spoken replies work, but not in the requested voice (e.g. the voice model is
      *  not installed, so the system voice speaks). Empty when the leg is clean. */
     @Volatile private var ttsNote: String = ""
     @Volatile private var sttReady = false
@@ -623,6 +623,14 @@ class VoiceController(private val context: Context, private val session: HermesS
     @Volatile private var waitHostRemainingMs: Long? = null
     /** The budget got its one "keep waiting" extension for this turn. */
     @Volatile private var waitBudgetExtended = false
+    // G0.3 sampler lifecycle: only a line whose listening loop actually started can
+    // contribute a sample. MainActivity owns the call boundary and passes its explicit
+    // ENDED-vs-REPLACED signal to stop(); a route-rebuild replacement inherits the prior
+    // line's snapshot via carriedSample until it starts listening or the call ends. The
+    // constructor never touches this state, so a probe/test controller cannot adopt it.
+    private var sampleLine = SampleStore.Line<PendingSample>()
+    // Same-track sample offset for the audible segment clock (guarded by cursorLock).
+    private var segmentSamplesOnTrack = 0
 
     init {
         // 0.8/M2.1: a PROBE-ONLY controller exists to ping the gateway and nothing
@@ -636,6 +644,36 @@ class VoiceController(private val context: Context, private val session: HermesS
         if (!probeOnly) initPipeline()
     }
 
+    /** Build the snapshot stamped into a call's sample (turns/outcome at stop time). */
+    private fun sampleSnapshot(): PendingSample {
+        val app = context.applicationContext ?: context
+        val prefs = app.getSharedPreferences("hv", Context.MODE_PRIVATE)
+        return PendingSample(
+            context = app,
+            build = PresenceDiagnosticCollect.versionName(app),
+            gate = if (AlphaGate.masterOn(prefs)) "on" else "off",
+            turns = LatencyStats.sessionTurns(),
+            outcome = LatencyStats.sessionOutcome().ifBlank { "none" },
+        )
+    }
+
+    /** Resolve the sampler at stop. The pure transition ([SampleStore.Line.stop]) decides
+     *  whether this stop writes a sample, carries it to a route-rebuild replacement, or
+     *  writes nothing (never-started line, already recorded). A genuine end writes
+     *  synchronously here, so a process death after hang-up cannot lose it. */
+    private fun resolveSampleOnStop(signal: SampleStore.StopSignal) {
+        try {
+            val toWrite = synchronized(sampleLock) {
+                val line = sampleLine.copy(carried = carriedSample)
+                val (next, write) = line.stop(signal) { sampleSnapshot() }
+                sampleLine = next
+                carriedSample = if (signal == SampleStore.StopSignal.REPLACED) next.carried else null
+                write
+            }
+            if (toWrite != null) writeSample(toWrite)
+        } catch (t: Throwable) { VoxLog.w("event=sample-failed reason=${t.javaClass.simpleName}") }
+    }
+
     /** The speech pipeline: TTS + STT + VAD, each loading its own on-device model.
      *  Built by [init] unless this controller exists only to probe the gateway. */
     private fun initPipeline() {
@@ -647,7 +685,7 @@ class VoiceController(private val context: Context, private val session: HermesS
         // TtsPolicy (requested engine when its model is installed, else the system voice
         // WITH the reason kept), replaces an engine that dies, and is the only thing that
         // ever releases one.
-        // Blessed default: auto-use the best installed on-device voice — Piper (#559: the
+        // Blessed default: auto-use the best installed on-device voice — Supertonic
         // consistent one in the field), else Supertonic — and System only when neither is present. An explicit
         // user choice in Settings always wins.
         val host = TtsEngineHost(
@@ -670,6 +708,15 @@ class VoiceController(private val context: Context, private val session: HermesS
             vad = SileroVadGate(context, micFloat("vad_threshold", 0.5f)); vad?.init {}
         }
         VoxLog.d("pipeline: stt=${stt?.name} sttReady=$sttReady vad=${vad?.isAvailable}")
+        // #209: the per-release baseline is taken "gate off, on a fresh install", and until now
+        // nothing wrote that state down — a row labelled gate-off was a claim about a switch no
+        // one could read back out of the log. One line, at assembly, says what the gate was on
+        // this call: the master, and each set with the dependency rule already applied.
+        val gatePrefs = context.getSharedPreferences("hv", Context.MODE_PRIVATE)
+        VoxLog.d("event=alpha-gate state=${if (AlphaGate.masterOn(gatePrefs)) "on" else "off"} " +
+            AlphaGate.FeatureSet.entries.joinToString(" ") {
+                "${it.name.lowercase()}=${AlphaGate.allows(gatePrefs, it)}"
+            })
     }
 
     /**
@@ -847,7 +894,16 @@ class VoiceController(private val context: Context, private val session: HermesS
             warmTries = 0
         }
         warmTries = 0
-        return if (stt != null) listenOffline() else postListen()   // on-device Whisper, else platform STT
+        val started = if (stt != null) listenOffline() else postListen()   // on-device Whisper, else platform STT
+        if (started) {
+            // This line actually opened listening: it now owns the call's single terminal
+            // sample. A snapshot carried from a line a route rebuild replaced is superseded.
+            synchronized(sampleLock) {
+                sampleLine = sampleLine.startListening()
+                carriedSample = null
+            }
+        }
+        return started
     }
 
     // --- On-device Whisper loop: capture mic -> VAD/silence -> transcribe -> turn ---
@@ -916,7 +972,7 @@ class VoiceController(private val context: Context, private val session: HermesS
             val hardMs = micInt("vad_max_hard_ms", EndpointRule.DEFAULT_HARD_MS).toLong()
             val minSpeechMs = micInt("vad_min_speech_ms", 300)
             val sourceName = if (source == MediaRecorder.AudioSource.VOICE_COMMUNICATION) "VOICE_COMMUNICATION(AEC/NS)" else "MIC"
-            VoxLog.d("mic: source=$sourceName threshold=${"%.2f".format(micFloat("vad_threshold", 0.5f))} silence=${silenceMs}ms minSpeech=${minSpeechMs}ms max=${maxMs}ms hard=${hardMs}ms")
+            VoxLog.d("mic: source=$sourceName threshold=${VoxLog.num(micFloat("vad_threshold", 0.5f))} silence=${silenceMs}ms minSpeech=${minSpeechMs}ms max=${maxMs}ms hard=${hardMs}ms")
             // 0.5.0.1 / H3: route the capture-loop submit through the guard. It re-checks
             // stopped/isShutdown AND catches the RejectedExecutionException from the check-
             // then-act race, so a start() racing teardown bails to `false` (don't open the
@@ -1134,8 +1190,8 @@ class VoiceController(private val context: Context, private val session: HermesS
                             if (Backchannel.tryFire(moment, ackRate, ackLedger)) {
                                 val clip = ErClips.clipFor("warm", ackRotate++)
                                 val played = ErClips.play(context, clip)
-                                VoxLog.d("event=backchannel fired=$played clip=$clip rate=${ackRate.key} " +
-                                    "talkMs=${at - speechStartAt} pauseMs=$silentMs recent=${ackLedger.recent(at)}")
+                                VoxLog.d(Backchannel.fireLog(played, clip, ackRate.key,
+                                    at - speechStartAt, silentMs.toLong(), ackLedger.recent(at)))
                             }
                         }
                         // B2 (revised): the old maxMs break chopped a long continuous
@@ -1278,7 +1334,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                         val feedMs = liveFeedDecodeMs.get()
                         val tailMs = if (finishAt > 0L) android.os.SystemClock.uptimeMillis() - finishAt else 0L
                         VoxLog.d("event=stt-rtf seg=$segId audioMs=$audioMs feedDecodeMs=$feedMs finishMs=$tailMs " +
-                            "rtf=${"%.2f".format(feedMs.toFloat() / audioMs)} feeds=${liveFeeds.get()} " +
+                            "rtf=${VoxLog.num(feedMs.toFloat() / audioMs)} feeds=${liveFeeds.get()} " +
                             "cadenceMs=${ContinuousCapture.cadenceMs(continuous)} reused=$reused")
                     }
                     val t = (text ?: "").trim()
@@ -1363,7 +1419,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                     val bargeGraceMs = micInt("barge_grace_ms", BargeGate.DEFAULT_GRACE_MS).toLong()
                     val levelOnlyMs = micInt("barge_level_only_ms", BargeGate.DEFAULT_LEVEL_ONLY_MS.toInt()).toLong()
                     val vadAvailable = (vad?.isAvailable == true)
-                    VoxLog.d("event=barge-watch mode=single-capture vad=${if (vadAvailable) "on" else "off"} rmsMin=${"%.2f".format(bargeRmsMin)} gen=$myGen")
+                    VoxLog.d("event=barge-watch mode=single-capture vad=${if (vadAvailable) "on" else "off"} rmsMin=${VoxLog.num(bargeRmsMin)} gen=$myGen")
                     // Fix 4: show what Hermes is about to be sent, before the reply exists.
                     main.post { listener?.onHeard(cleaned) }
                     main.post { runStreamedTurn(cleaned, myGen, fromVoice = true) }
@@ -1544,14 +1600,14 @@ class VoiceController(private val context: Context, private val session: HermesS
                                 // debug-file toggle on — the 0.6.4 field bug (the ER
                                 // verdict lines were invisible in the export for
                                 // exactly this reason). One line a second is cheap.
-                                VoxLog.d("event=barge-stat gen=$myGen ${it.render()} sustainedMs=${bf.sustainedMs} levelSustain=${bf.sustainedLevelMs} echo=${if (echoFloor.calibrated) "%.3f".format(echoFloor.echoLevel) else "-"}")
+                                VoxLog.d("event=barge-stat gen=$myGen ${it.render()} sustainedMs=${bf.sustainedMs} levelSustain=${bf.sustainedLevelMs} echo=${if (echoFloor.calibrated) VoxLog.num(echoFloor.echoLevel, 3) else "-"}")
                             }
                         } else bargeStat.reset()
                         // 0.6.2 echo guard: track glue playback end so the capture skip
                         // window (erEchoSkipMs) starts when the filler's tail is dying.
                         if (glueSpeaking) erEchoSkipSinceMs = readAt
                         if (bf.fired) {
-                            VoxLog.d("event=barge-in source=single-capture mode=${if (spk) "playback" else "generation"} rms=${"%.3f".format(bf.level)} vad=$vadSpeech gen=$myGen speaking=$spk")
+                            VoxLog.d("event=barge-in source=single-capture mode=${if (spk) "playback" else "generation"} rms=${VoxLog.num(bf.level, 3)} vad=$vadSpeech gen=$myGen speaking=$spk")
                             bargeDecisionAt = android.os.SystemClock.uptimeMillis()   // #D1: measure main-queue delay to the gate release
                             main.post { bargeIn() }
                         } else if (spk && bf.nearMiss &&
@@ -1564,7 +1620,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                             // accumulator (levelBar= its bar), which 0.4.0.2 never printed —
                             // sustainedMs= alone could not show why the escape stayed silent.
                             nearMissLoggedAtMs = readAt
-                            VoxLog.dd("event=barge-nearmiss gen=$myGen peakRms=${"%.3f".format(bf.peakRms)} vad=$vadSpeech sustainedMs=${bf.sustainedMs} floor=${"%.3f".format(bargeAudio.floor)} levelSustain=${bf.sustainedLevelMs} levelBar=${"%.3f".format(bargeAudio.levelFloor)} need=$levelOnlyMs")
+                            VoxLog.dd("event=barge-nearmiss gen=$myGen peakRms=${VoxLog.num(bf.peakRms, 3)} vad=$vadSpeech sustainedMs=${bf.sustainedMs} floor=${VoxLog.num(bargeAudio.floor, 3)} levelSustain=${bf.sustainedLevelMs} levelBar=${VoxLog.num(bargeAudio.levelFloor, 3)} need=$levelOnlyMs")
                         }
                     }
                     val gateLockedNow = android.os.SystemClock.uptimeMillis()
@@ -1617,7 +1673,7 @@ class VoiceController(private val context: Context, private val session: HermesS
         }
     }
 
-    fun stop() {
+    fun stop(signal: SampleStore.StopSignal) {
         listening = false
         // B3 (#421 step 3): a hangup releases the call's hold on the phone's MCP listener; a setup
         // window that is still open keeps it up until its own clock ends. The registry in
@@ -1677,6 +1733,13 @@ class VoiceController(private val context: Context, private val session: HermesS
         sttReady = false
         readiness.stop()
         voiceState.reset()
+        // G0.3 (#596/D54): keep a bounded, local copy of every fifth completed call and the
+        // first call after an install/upgrade — stamped build/gate/turns/outcome, never
+        // uploaded. MainActivity tells us explicitly whether this stop ENDED the call or a
+        // route rebuild REPLACED this line while the call stayed live; a genuine end writes
+        // synchronously (no deferral window a process death could lose), while REPLACED
+        // carries the snapshot forward and writes nothing mid-call.
+        resolveSampleOnStop(signal)
         stopped = true   // 0.5.0.1: terminal — fence every submit BEFORE shutdown
         // #19: a stopped controller is terminal — shut the executor down
         // (bounded/graceful) so its threads aren't leaked. Reuse-after-stop is
@@ -2550,6 +2613,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                 // change what abandoning an already-running turn means. Ask the session,
                 // which knows this profile's `/v1/runs` fallback, not the process default.
                 val route = session.route()
+                LatencyStats.setTurnRoute(route.name.lowercase())
                 // Promoted out of the try so the finally can decide whether a pending
                 // approval is still answerable after the loop ends.
                 var done = false
@@ -3186,9 +3250,10 @@ class VoiceController(private val context: Context, private val session: HermesS
         streamReplyGen = gen
         replyOwnsTrack = false
         if (sRunning && sClosed) sRunning = false   // re-arm a drained worker (stuck sRunning) so this new turn can start
-        synchronized(sLock) { sAccum.setLength(0); sQueue.clear(); sClosed = false; sFinal = false }
+        synchronized(sLock) { sAccum.setLength(0); sQueue.clear(); sQueued = 0; sClosed = false; sFinal = false }
         streamed = true
         sDone = java.util.concurrent.CountDownLatch(1)
+        resetSegmentTrackClock()
         try { (tts as? SherpaTts)?.startStreaming() } catch (_: Throwable) {}
         if (!sRunning) {
             sRunning = true
@@ -3211,6 +3276,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                 // tail plays out must not move the number this worker is about to report.
                 val speechEndForRender = turnSpeechEndAt
                 var chunkIdx = 0   // #D1: # chunks already handed to the engine
+                var wroteCount = 0 // path 5: # chunks that actually wrote audio (RetireWitness)
                 var retiring = false
                 try {
                     while (true) {
@@ -3262,6 +3328,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                                 val cut = glueSpeaking
                                 if (cut) { stopTts(); glueSpeaking = false }
                                 if (genCancelled || sClosed) { VoxLog.d("event=tts-stop gen=$turnGen worker-break chunkIdx=$chunkIdx"); break }
+                                resetSegmentTrackClock()
                                 try { (tts as? SherpaTts)?.startStreaming() } catch (_: Throwable) {}
                                 VoxLog.er("event=er-audio-handoff gen=$turnGen waitedMs=${android.os.SystemClock.uptimeMillis() - t0h} cut=$cut heard=$heard chunkIdx=$chunkIdx")
                             }
@@ -3290,10 +3357,12 @@ class VoiceController(private val context: Context, private val session: HermesS
                             // stream adopts the new engine and the phrase is tried once on it.
                             if (StreamSynthResult.adopt(result, genCancelled, sClosed)) {
                                 VoxLog.w("event=tts-stream-adopt engine=${ttsHost?.state?.engine ?: "-"} gen=$turnGen chunkIdx=$chunkIdx")
+                                resetSegmentTrackClock()
                                 try { (tts as? SherpaTts)?.startStreaming() } catch (_: Throwable) {}
                                 result = chunkOnce()
                             }
                             val wrote = result == ChunkResult.WROTE
+                            if (wrote) wroteCount++
                             val failure = StreamSynthResult.failureCode(result, genCancelled, sClosed)
                             if (failure != null) {
                                 // A streaming synth that returned no audio is an engine failure,
@@ -3341,7 +3410,9 @@ class VoiceController(private val context: Context, private val session: HermesS
                 }
                 sDone.countDown()
                 if (retiring) {
-                    VoxLog.d("event=tts-retire gen=$turnGen chunks=$chunkIdx ms=${android.os.SystemClock.uptimeMillis() - start}")
+                    val queued = synchronized(sLock) { sQueued }
+                    VoxLog.d("event=tts-retire gen=$turnGen chunks=$chunkIdx ms=${android.os.SystemClock.uptimeMillis() - start} " +
+                        RetireWitness.fields(chunkIdx, queued, wroteCount))
                     val rg = streamReplyGen
                     endReply(rg, ReplyLedger.End.DONE)
                     // Re-check sClosed AFTER finishStreaming so a late barge that landed
@@ -3375,7 +3446,7 @@ class VoiceController(private val context: Context, private val session: HermesS
             // Cut on a clause seam or at the 30-char cap (StreamTextChunker). The rule
             // reads the accumulated text only — never the clock, never where this delta
             // ended — so the same reply chunks identically however the network packs it.
-            StreamTextChunker.drain(sAccum) { sQueue.add(Chunk(gen, it)) }
+            StreamTextChunker.drain(sAccum) { sQueue.add(Chunk(gen, it)); sQueued++ }
             sLock.notifyAll()
         }
     }
@@ -3393,19 +3464,19 @@ class VoiceController(private val context: Context, private val session: HermesS
         synchronized(sLock) {
             // The end-of-turn flush: a genuine trailing full stop (held back because a
             // buffer-end dot is not a sentence end) and the short tail are spoken here.
-            for (tail in StreamTextChunker.flush(sAccum)) sQueue.add(Chunk(gen, tail))
+            for (tail in StreamTextChunker.flush(sAccum)) { sQueue.add(Chunk(gen, tail)); sQueued++ }
             sFinal = true
             sLock.notifyAll()
         }
     }
     private fun stopStreaming() {
         streamed = false
-        synchronized(sLock) { sQueue.clear(); sClosed = true; sFinal = false; sAccum.setLength(0); sLock.notifyAll() }
+        synchronized(sLock) { sQueue.clear(); sQueued = 0; sClosed = true; sFinal = false; sAccum.setLength(0); sLock.notifyAll() }
     }
 
     // ---- 0.5.0-previewA: speech-locked transcript (display only) ----
     // The transcript used to be driven by DELTA ARRIVAL (MainActivity.onDelta appended
-    // every SSE delta the instant it landed) while Piper renders the same text to audio
+    // every SSE delta the instant it landed) while TTS renders the same text to audio
     // over 8-15s — so the crawl ran sentences ahead of the voice. These fields account
     // for what the ENGINE has been given, in playback order, so the display can be paced
     // by the playback head instead. Nothing in the audio/turn path reads them.
@@ -3420,8 +3491,13 @@ class VoiceController(private val context: Context, private val session: HermesS
 
     /** New turn: a fresh cursor (and an un-frozen one). */
     private fun armTranscript() {
-        synchronized(cursorLock) { chunkStats.clear(); spokenSb.setLength(0) }
+        synchronized(cursorLock) { chunkStats.clear(); spokenSb.setLength(0); segmentSamplesOnTrack = 0 }
         frozenChars = null; audioStartedAt = 0L; headEverMoved = false; revealedChars = 0
+    }
+
+    /** The playback track was recreated: audio offsets count from 0 again. */
+    private fun resetSegmentTrackClock() {
+        synchronized(cursorLock) { segmentSamplesOnTrack = 0 }
     }
 
     /** A phrase is next on the playback track (called from the engine thread, before its
@@ -3436,13 +3512,29 @@ class VoiceController(private val context: Context, private val session: HermesS
         // → the crash the maintainer saw when the reply rendered. Guard: refuse the
         // segment, keep the cursor honest with what has already been registered.
         if (samples <= 0 || text.isEmpty()) return
+        // G0.1/G0.2: one reply speech segment (SherpaTts only — onAudioSegment is wired
+        // only on that engine, so a system/fallback voice reports segs=0). The engine
+        // reports the phrase before its blocking write, which on the persistent streaming
+        // track can be up to a ~4 s buffer ahead of playback: convert registration time
+        // to audible start using the buffered lead (samples already on the track minus
+        // the playback head). Duration comes from the live stream's actual sample rate.
+        val sherpa = tts as? SherpaTts
+        val sr = sherpa?.streamSampleRate ?: 0
+        val now = android.os.SystemClock.uptimeMillis()
+        val played = try { sherpa?.playedSamples() ?: 0 } catch (_: Throwable) { 0 }
+        val audibleAt: Long
+        val durationMs: Long
         synchronized(cursorLock) {
+            audibleAt = LatencyStats.audibleSegmentStart(now, segmentSamplesOnTrack, played, sr)
+            durationMs = if (sr > 0) samples * 1000L / sr else 0L
+            segmentSamplesOnTrack += samples
             val sep = if (spokenSb.isNotEmpty()) 1 else 0
             chunkStats.add(Pair(text.length + sep, samples))
             if (sep == 1) spokenSb.append(' ')
             spokenSb.append(text)
         }
-        if (audioStartedAt == 0L) audioStartedAt = android.os.SystemClock.uptimeMillis()
+        LatencyStats.pushSpeechSegment(audibleAt, durationMs, turnSpeechEndAt)
+        if (audioStartedAt == 0L) audioStartedAt = now
     }
 
     /** The transcript in the cursor's index space: every phrase already handed to the
@@ -3582,6 +3674,10 @@ class VoiceController(private val context: Context, private val session: HermesS
     /** #240: a queued sentence, stamped with the reply it belongs to. */
     private class Chunk(val gen: Long, val text: String)
     private val sQueue = java.util.ArrayDeque<Chunk>()
+    /** Regression path 5 ([RetireWitness]): chunks queued for this stream since it began. Under sLock,
+     *  and reset **wherever `sQueue` is cleared** — the start of a stream and the close path both do,
+     *  and a counter that survives one of them reports a cut reply as a lost phrase. */
+    private var sQueued = 0
     private val sLock = Object()
     @Volatile private var sClosed = false
     // R1 single-owner retirement: done=true with ok text marks the queue FINAL (no
@@ -3751,6 +3847,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                     // Not once the reply owns the track: startStreaming() resets the track, and a
                     // glue cut by the handoff can finish AFTER the reply's first chunk was written.
                     if (streamed && !sClosed && !replyOwnsTrack) {
+                        resetSegmentTrackClock()
                         try { (tts as? SherpaTts)?.startStreaming() } catch (_: Throwable) {}
                         VoxLog.er("event=er-fence-reopen after-glue")
                     }
@@ -3795,6 +3892,7 @@ class VoiceController(private val context: Context, private val session: HermesS
         // the OLD track object), that's the silent-reply corruption. Close the
         // stream first so the worker exits cleanly; the one-shot owns the floor.
         if (streamed) stopStreaming()
+        resetSegmentTrackClock()
         speaking = true
         listener?.onState("speaking")
         val took = host?.speak(text, { noteFirstSound("reply-oneshot") }) { _ ->
@@ -4293,6 +4391,35 @@ class VoiceController(private val context: Context, private val session: HermesS
 
     companion object {
         const val RMS_THRESHOLD = 0.09f
+        private class PendingSample(
+            val context: Context,
+            val build: String,
+            val gate: String,
+            val turns: Long,
+            val outcome: String,
+        )
+        private val sampleLock = Any()
+        // The snapshot carried from a line a route rebuild replaced, handed to the next
+        // controller for this same live call until one opens listening or the call ends.
+        @Volatile private var carriedSample: PendingSample? = null
+        private fun writeSample(p: PendingSample) {
+            try {
+                SampleStore.recordCall(p.context, p.build, p.gate, p.turns, p.outcome)
+            } catch (t: Throwable) { VoxLog.w("event=sample-failed reason=${t.javaClass.simpleName}") }
+        }
+        /** ENDED arrived with no live controller (the route-rebuild window after REPLACED):
+         *  write the carried snapshot once under [sampleLock] and clear it, so a later
+         *  never-started line cannot inherit a stale call's sample. Idempotent. */
+        fun flushCarriedSample() {
+            try {
+                val toWrite = synchronized(sampleLock) {
+                    val (next, write) = SampleStore.endCarried(carriedSample)
+                    carriedSample = next
+                    write
+                }
+                if (toWrite != null) writeSample(toWrite)
+            } catch (t: Throwable) { VoxLog.w("event=sample-failed reason=${t.javaClass.simpleName}") }
+        }
         /** The glue source of a mid-run soul line (PresenceCadence) — the field log's tag, and
          *  the mark that lets the reply's first audio cut it without the beat's wait. */
         const val SOURCE_WORKING = "soul-working"

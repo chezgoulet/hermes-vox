@@ -40,7 +40,7 @@ class PhoneMcpWiringTest {
 
     @Test fun the_server_lives_exactly_as_long_as_the_call() {
         val startAt = vc.indexOf("fun start(l: Listener, enabled: Boolean)")
-        val stopAt = vc.indexOf("fun stop()")
+        val stopAt = vc.indexOf("fun stop(")
         assertTrue(startAt > 0 && stopAt > startAt)
         val startBody = vc.substring(startAt, minOf(vc.length, startAt + 1_200))
         assertTrue("the server starts with the call", startBody.contains("PhoneMcp.start("))

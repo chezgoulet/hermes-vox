@@ -85,14 +85,14 @@ that has connected before.
 
 **Settings → Voice models → Open the model store.** Downloads run in the background with a progress
 notification, pause and resume, wait out network loss, and are sha256-verified before
-install. Required (about 290 MB):
+install. Required (about 208 MB):
 
 - **Silero VAD** — hears when you start and stop speaking (barge-in).
-- **Supertonic** — the recommended on-device voice (ten speakers, 44.1 kHz).
+- **Supertonic** — the on-device voice (ten speakers, 44.1 kHz; experimental).
 - **Whisper base.en** — on-device speech-to-text (int8).
 
-Optional: Whisper tiny/small, **Parakeet-TDT 0.6B** (most accurate, 482 MB), **Piper**
-(a lighter voice), and **Gemma 4 E2B (presence)** for Enhanced Realtime (2.6 GB).
+Optional: Whisper tiny/small, **Parakeet-TDT 0.6B** (most accurate, 482 MB),
+and **Gemma 4 E2B (presence)** for Enhanced Realtime (2.6 GB).
 
 ## Which mode does what
 

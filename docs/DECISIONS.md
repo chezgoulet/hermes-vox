@@ -1435,6 +1435,11 @@ show cannot fit the track.)*
 not claim the ten-sentence bench is decisive: the script is committed so a wider run can settle the
 size of the effect rather than its direction.
 
+*Current shipping state (added with M1b; the decision history above is unchanged):* Piper was
+removed with the sherpa-onnx 2.x runtime, and the `supertonic` catalogue row now ships Supertonic 3
+(`sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2`, 128.8 MB) with its ten voices and
+experimental status kept.
+
 ## D49 — The governance collapses to six documents, and the live set lands on `main`
 
 Set 2026-11-19, after the three-lens review.
@@ -1544,6 +1549,8 @@ espeak-ng GPL link (removed by the runtime 2.x milestone) and two pre-CLA extern
 needed after the flip, and its GPL-3.0-only grant would have barred any contribution merged
 under it from shipping in an MIT release — hence a bridge that is narrow and short-lived.
 
+**Withdrawn 2026-12-21 by D61.** The owner chose to keep GPL-3.0 going forward; the MIT relicense did not ship.
+
 ## D56 — Every release is a minor bump: 0.10.0, 0.11.0; patches as 0.10.1
 
 Set 2026-12-16, by the owner.
@@ -1555,3 +1562,29 @@ slice, not a theme; the D41–D44 gates are unchanged.
 
 **Why.** The owner asked (2026-12-16) for more frequent releases that rev the 0.x line with
 smaller scopes; the themed-series practice held 0.9.1 open for weeks while work accumulated.
+
+## D57 — M4/M5 landed: DCO replaces the CLA and the living documents are MIT
+
+Set 2026-12-19, by the House under the owner's direction (D55).
+
+**The decision.** The MIT migration's M4 and M5 are complete: `CLA.md` and
+`.github/workflows/cla.yml` are removed and `.github/workflows/dco.yml` requires a DCO 1.1
+`Signed-off-by:` trailer on every commit in a pull request; `LICENSE` is MIT with the
+copyright line `Chez Goulet LLC (chezgoulet.org)`; `NOTICE`, `README.md`, `CONTRIBUTING.md`,
+`docs/GOVERNANCE.md`, `docs/FDROID.md`, `docs/fdroiddata/com.hermesvox.yml`, the app skill
+and the remaining living GPL-only claims state MIT, with prior releases remaining GPL-3.0
+(D55). The legacy `libs/sherpa-onnx-1.13.6.aar.age` blob is removed. The 0.10.0 release
+note carries the D55 line and reasons verbatim. No tag, release, or site change was made.
+
+**Why.** D55 (2026-12-16) directs the move; M3's audit left the legacy blob and the living
+GPL-only prose as the remaining tree-scan blockers, both cleared here.
+
+**Withdrawn in part 2026-12-21 by D61.** The MIT licence flip and MIT prose/metadata are reverted; the DCO, CLA retirement, M2 clean-room and M3 audit remain. Hermes Vox is GPL-3.0, including 0.10.0.
+
+## D61 — Hermes Vox stays GPL-3.0; the MIT relicense is withdrawn
+
+Set 2026-12-21, by the owner.
+
+**The decision.** The planned move to MIT (D55/D57) is withdrawn before 0.10.0 ships. Hermes Vox remains **GPL-3.0**, including 0.10.0 and future releases; the 0.10.0 title remains **The Reset Release**. `LICENSE`, `NOTICE`, README, CONTRIBUTING, GOVERNANCE, F-Droid metadata, app skill and the in-app release note state GPL-3.0. The DCO (`Signed-off-by`) replaces the CLA and remains; the CLA retirement, M2 clean-room and M3 audit remain in force. Prior releases remain GPL-3.0. Piper restoration is a separate engineering lane, not a licence blocker.
+
+**Why.** The owner (2026-12-21): "Let's keep GPL going forward." The MIT path required removing Piper and its espeak-ng phonemization; that pulled the rug out from users who relied on Piper voices, and the self-hosted/privacy audience values the copyleft guarantee. MIT plus DCO would also have been a one-way door: once 0.10.0 shipped under MIT with outside contributions, a GPL-only future would have been impractical. Numbered D61 to leave D58–D60 for the 2026-12-21 roadmap branch.

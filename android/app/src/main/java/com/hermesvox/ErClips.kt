@@ -19,8 +19,8 @@ import android.media.AudioTrack
  * glue→reply stays in one timbre.
  *
  * FORMAT: raw 16-bit mono PCM at 22050Hz (Piper's rate) in assets/clips/.
- * A clip is at most ~1.5s. Names carry their tone: mm_warm.pcm, mhm.pcm,
- * breath_soft.pcm, … (the player scans the dir; unknown names are ignored).
+ * A clip is at most ~1.5s. Names carry their tone: mm_soft.pcm, mhm.pcm,
+ * breath_long.pcm, … (the player scans the dir; unknown names are ignored).
  *
  * ISOLATION (the 0.6.5 lesson): the clip player NEVER touches the reply's
  * track, the fence, or streamWritten — it owns a private one-shot AudioTrack
@@ -36,7 +36,7 @@ object ErClips {
      *  ((rotate % 3) + 3) % 3 keeps negative rotate values in range. */
     fun clipFor(kind: String, rotate: Int): String = when (kind) {
         "lag" -> listOf("mm_slow", "huh_letme", "breath_long")[((rotate % 3) + 3) % 3]
-        "warm" -> listOf("mm_warm", "mhm_warm", "mm_hm")[((rotate % 3) + 3) % 3]
+        "warm" -> listOf("mm_soft", "mhm", "mm_hm")[((rotate % 3) + 3) % 3]
         else -> listOf("mm", "mhm", "mm_soft")[((rotate % 3) + 3) % 3]
     }
 

@@ -23,7 +23,7 @@ import com.hermesvox.core.ProfileReach
  * Voice & sounds, Appearance), then the alpha block — every gated section, contiguous, with
  * the Alpha features master switch immediately above it ([AlphaBlock]) — and About &
  * Diagnostics last. Values are stored as stable TOKENS (the logic reads tokens, e.g. buildTts
- * checks "kokoro"/"piper"); the UI renders human labels. Presence is a layer on the one
+ * checks "kokoro"/"supertonic"); the UI renders human labels. Presence is a layer on the one
  * normal operation (#222/D16), so it has a switch, not a mode selector.
  */
 class SettingsActivity : AppCompatActivity() {
@@ -188,12 +188,6 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<android.view.View>(R.id.row_grp_speech)?.setOnClickListener { showSection(SECTION_SPEECH) }
         findViewById<android.view.View>(R.id.row_grp_tts)?.setOnClickListener { showSection(SECTION_TTS) }
         findViewById<android.view.View>(R.id.row_grp_presence)?.setOnClickListener { showSection(SECTION_PRESENCE) }
-        findViewById<android.view.View>(R.id.row_grp_wake)?.setOnClickListener {
-            // The row is dimmed and takes no tap when its set is off; the door asks the same
-            // question anyway, so a stale tap (or a future caller) cannot start the screen.
-            if (!AlphaBlock.canOpen(prefs, "wake")) return@setOnClickListener
-            startActivity(android.content.Intent(this, WakeEnrolActivity::class.java))
-        }
         findViewById<android.view.View>(R.id.row_grp_visuals)?.setOnClickListener { showSection(SECTION_VISUALS) }
         findViewById<android.view.View>(R.id.row_grp_assistant)?.setOnClickListener { showSection(SECTION_ASSISTANT) }
         findViewById<android.view.View>(R.id.row_grp_phone)?.setOnClickListener { showSection(SECTION_PHONE) }
@@ -332,11 +326,9 @@ class SettingsActivity : AppCompatActivity() {
         val state = AssistantRole.state(this)
         val summary = AssistantRole.summary(state, AssistantRole.otherHolderLabel(this))
         findViewById<TextView>(R.id.set_assistant_status)?.text = summary
-        // The row is in the alpha block, so off the gate it says why it is dimmed instead of
-        // reporting a role nobody can ask for yet.
-        findViewById<TextView>(R.id.set_assistant_grpval)?.text =
-            if (AlphaGate.allows(prefs, AlphaGate.FeatureSet.DIGITAL_ASSISTANT)) summary
-            else "Alpha · select Digital assistant in Alpha features above"
+        // The assistant row is an ordinary Settings row: reachable with Alpha off, and it only
+        // asks Android for the role (Android grants it; Vox grants nothing by itself).
+        findViewById<TextView>(R.id.set_assistant_grpval)?.text = summary
         val request = findViewById<android.view.View>(R.id.row_assistant_request)
         request?.isEnabled = state != AssistantRole.State.HELD && state != AssistantRole.State.UNAVAILABLE
         request?.alpha = if (request?.isEnabled == true) 1f else 0.4f
@@ -1241,17 +1233,13 @@ class SettingsActivity : AppCompatActivity() {
         }
         findViewById<LinearLayout>(R.id.row_tts).setOnClickListener {
             pick("Text-to-speech",
-                // #559: Piper is recommended, Supertonic experimental — one honest line
-                // each. Both stay selectable; a stored choice is never rewritten.
+                // Supertonic 3 is the on-device voice (experimental); the system
+                // voice is the fallback. A stored choice is never rewritten.
                 arrayOf(
-                    "Piper · en-US (recommended) — most consistent in the field",
-                    "Supertonic (experimental) — may drop words; under investigation",
-                    "Piper · fr-FR Siwis (on-device, French)",
-                    "Piper · fr-FR Tom (on-device, French)",
-                    "Piper · fr-FR UPMC (on-device, French, two voices)",
+                    "Supertonic 3 (experimental)",
                     "System (fallback)"
                 ),
-                arrayOf("piper", "supertonic", "piper-siwis", "piper-tom", "piper-upmc", "system"),
+                arrayOf("supertonic", "system"),
                 "tts", R.id.set_tts_val) { syncSpeakerRow(); previewVoice() }
         }
         // Voice = the SYNTHESIS REGISTER (system/bright/deep). The old "warm"
@@ -1260,9 +1248,7 @@ class SettingsActivity : AppCompatActivity() {
         // this pref (see voiceRegister), so the picker really affects output.
         // The engine's built-in voice. The row follows the ENGINE selected by the
         // `tts` pref: Supertonic's ten measured voices (0-4 female F1-F5, 5-9 male
-        // M1-M5) or Piper's curated eight plus a numeric id for the rest (LibriTTS-R
-        // medium has hundreds — not a list anyone scrolls). Either way a choice
-        // previews immediately and is stored per engine (VoiceSpeakers).
+        // M1-M5). A choice previews immediately and is stored per engine (VoiceSpeakers).
         findViewById<LinearLayout>(R.id.row_tts_speaker).setOnClickListener { pickSpeaker() }
         findViewById<LinearLayout>(R.id.row_voice).setOnClickListener {
             pick("Delivery", arrayOf("Natural", "Bright", "Deep"),
@@ -1726,13 +1712,6 @@ class SettingsActivity : AppCompatActivity() {
                 PresenceGate.State.NO_MODEL -> "On · model not downloaded"
                 PresenceGate.State.CANNOT_START -> "On · model cannot start here"
             }
-            // Counting files only — no decryption on the Settings home. Behind the gate, the
-            // line says why it is quiet instead of reporting takes nobody can use yet.
-            findViewById<TextView>(R.id.set_wake_grpval)?.text =
-                if (!AlphaGate.allows(prefs, AlphaGate.FeatureSet.WAKE_WORD))
-                    "Alpha · select Wake word in Alpha features above"
-                else "${com.hermesvox.wake.KeystoreTakeCipher.store(this).count()} of " +
-                    "${com.hermesvox.wake.EnrolmentPrompts.takes} takes · not listening"
             findViewById<TextView>(R.id.set_visuals_grpval)?.text =
                 label("theme", "system") + " · " + label("layout_mode", "presence") + " · " +
                     VisualStyle.of(prefs.getString(VisualStyle.KEY_CATEGORY, VisualStyle.DEFAULT) ?: VisualStyle.DEFAULT).label
@@ -2133,11 +2112,12 @@ class SettingsActivity : AppCompatActivity() {
         bindMicToggle(R.id.set_mic_aec, "mic_aec", true)
         bindMicToggle(R.id.set_ns_extra, "ns_extra", true)
         bindMicToggle(R.id.set_partial_stt, "partial_stt", true)
-        // #228 / #229: both default on (D29) and both sit behind the Alpha gate (#402) — the
-        // rows are dimmed and unreachable until continuous listening is selected there.
-        // Continuous capture keeps the mic open and reads the streaming recogniser every 100 ms;
-        // the semantic endpointer is a judgement that only engages once those partials exist,
-        // behind its own switch because the two fail apart.
+        // #228 / #229: both sit behind the Alpha gate (#402) — the rows are dimmed and
+        // unreachable until continuous listening is selected there. Continuous capture defaults
+        // on; semantic endpointing defaults off and is opt-in. Continuous capture keeps the mic
+        // open and reads the streaming recogniser every 100 ms; the semantic endpointer is a
+        // judgement that only engages once those partials exist, behind its own switch because
+        // the two fail apart.
         bindMicToggle(R.id.set_continuous_capture, ContinuousCapture.KEY, ContinuousCapture.DEFAULT_ON)
         bindMicToggle(R.id.set_semantic_endpoint, SemanticEndpoint.KEY, SemanticEndpoint.DEFAULT_ON)
         bindMicToggle(R.id.set_tts_voice_usage, "tts_voice_usage", false)   // D2: engine default OFF (field A/B)
@@ -2583,12 +2563,7 @@ class SettingsActivity : AppCompatActivity() {
         t.init { ok ->
             if (!ok || preview !== t) return@init
             val t0 = android.os.SystemClock.uptimeMillis()
-            // A French voice previews a French sentence: an English line through a
-            // fr-FR model is the one preview that cannot tell the owner what it is.
-            val phrase = if (SherpaVoice.fromEngineToken(ttsEngine())?.let { it in FRENCH_VOICES } == true)
-                "Bonjour — voici ma voix lorsque nous parlerons."
-            else
-                "Hi — this is how I'll sound when we talk."
+            val phrase = "Hi — this is how I'll sound when we talk."
             t.speak(phrase) {
                 VoxLog.d("event=voice-preview engine=${t.name} ms=${android.os.SystemClock.uptimeMillis() - t0}")
                 if (preview === t) { try { t.shutdown() } catch (_: Throwable) {}; preview = null }
@@ -2631,19 +2606,16 @@ class SettingsActivity : AppCompatActivity() {
     private fun syncSpeakerRow() {
         val row = findViewById<LinearLayout>(R.id.row_tts_speaker) ?: return
         val engine = ttsVoiceEngine()
-        // No engine, or an engine with a single built-in voice (Siwis, Tom): there is
-        // no choice to make, so there is no row. UPMC's two speakers make it appear.
+        // No engine, or an engine with a single built-in voice: there is no choice
+        // to make, so there is no row.
         if (engine == null || VoiceSpeakers.speakerCount(speakerStore(), engine) <= 1) {
             row.visibility = android.view.View.GONE
             return
         }
         row.visibility = android.view.View.VISIBLE
-        findViewById<TextView>(R.id.set_tts_speaker_title).text = when (engine) {
-            SherpaVoice.SUPERTONIC -> "Speaker (Supertonic)"
-            SherpaVoice.PIPER -> "Speaker (Piper)"
-            SherpaVoice.PIPER_UPMC -> "Speaker (UPMC · French)"
-            else -> "Speaker (${engine.displayName})"
-        }
+        findViewById<TextView>(R.id.set_tts_speaker_title).text =
+            if (engine == SherpaVoice.SUPERTONIC) "Speaker (Supertonic)"
+            else "Speaker (${engine.displayName})"
         // #224: this row's title is rewritten whenever the engine changes; keep its
         // one-line statement attached to the new title.
         applyHint("row_tts_speaker", findViewById(R.id.set_tts_speaker_title))
@@ -2671,28 +2643,7 @@ class SettingsActivity : AppCompatActivity() {
                 Toast.LENGTH_LONG).show()
             return
         }
-        when (engine) {
-            SherpaVoice.SUPERTONIC -> pickSupertonicSpeaker()
-            SherpaVoice.PIPER -> pickPiperSpeaker()
-            // UPMC is the one French voice with two speakers (jessica, pierre).
-            else -> pickUpmcSpeaker(engine)
-        }
-    }
-
-    /** A French voice whose speaker count is 1 never reaches here (the row is hidden);
-     *  the only one that does is UPMC, whose two speakers are named in the model's own
-     *  `speaker_id_map`. */
-    private fun pickUpmcSpeaker(engine: SherpaVoice) {
-        val names = VoiceSpeakers.UPMC_SPEAKERS
-        val cur = VoiceSpeakers.resolve(speakerStore(), engine, names.size)
-        AlertDialog.Builder(this)
-            .setTitle("Speaker (UPMC · French)")
-            .setSingleChoiceItems(names.map { it.second }.toTypedArray(),
-                names.indexOfFirst { it.first == cur }.coerceAtLeast(0)) { d, which ->
-                d.dismiss()
-                saveSpeaker(engine, names[which].first)
-            }
-            .setNegativeButton("Cancel", null).show()
+        if (engine == SherpaVoice.SUPERTONIC) pickSupertonicSpeaker()
     }
 
     private fun pickSupertonicSpeaker() {
@@ -2707,69 +2658,9 @@ class SettingsActivity : AppCompatActivity() {
             .setNegativeButton("Cancel", null).show()
     }
 
-    /** Piper has hundreds of audiobook speakers, so the dialog offers eight curated
-     *  ids (verified distinct in the shipped model — see VoiceSpeakers.PIPER_CURATED)
-     *  plus "Voice id…" for any other id in range. Each pick previews on selection. */
-    private fun pickPiperSpeaker() {
-        val count = VoiceSpeakers.speakerCount(speakerStore(), SherpaVoice.PIPER)
-        val curId = VoiceSpeakers.resolve(speakerStore(), SherpaVoice.PIPER, count)
-        val labels = VoiceSpeakers.PIPER_CURATED.map { "Voice ${it.second}" } +
-            "Voice id… (0–${count - 1})"
-        val checked = VoiceSpeakers.PIPER_CURATED.indexOfFirst { it.first == curId }
-        AlertDialog.Builder(this)
-            .setTitle("Speaker (Piper)")
-            .setSingleChoiceItems(labels.toTypedArray(), checked) { d, which ->
-                d.dismiss()
-                if (which < VoiceSpeakers.PIPER_CURATED.size) {
-                    saveSpeaker(SherpaVoice.PIPER, VoiceSpeakers.PIPER_CURATED[which].first)
-                } else {
-                    askPiperVoiceId(count, curId)
-                }
-            }
-            .setNegativeButton("Cancel", null).show()
-    }
-
-    /** Numeric entry for a Piper id outside the curated eight. Out-of-range values
-     *  stay in the dialog with the real range — never stored and never previewed. */
-    private fun askPiperVoiceId(count: Int, curId: Int) {
-        val input = EditText(this).apply {
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            setText(curId.toString())
-            setSelection(text.length)
-            hint = "0–${count - 1}"
-        }
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("Voice id (Piper)")
-            .setMessage("Piper has $count voices. Enter an id from 0 to ${count - 1}.")
-            .setView(input)
-            .setPositiveButton("Use", null)
-            .setNegativeButton("Cancel", null)
-            .create()
-        dlg.setOnShowListener {
-            dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
-                val id = input.text.toString().trim().toIntOrNull()
-                when {
-                    id == null -> Toast.makeText(this, "Enter a number from 0 to ${count - 1}.", Toast.LENGTH_SHORT).show()
-                    id !in 0 until count ->
-                        Toast.makeText(this, "Out of range — Piper has ids 0 to ${count - 1}.", Toast.LENGTH_SHORT).show()
-                    else -> { dlg.dismiss(); saveSpeaker(SherpaVoice.PIPER, id) }
-                }
-            }
-        }
-        dlg.show()
-    }
-
-    /** The label for a built-in voice, per engine. Piper's curated ids carry their
-     *  measured relative pitch; any other id is shown plainly ("Voice id 500"). */
+    /** The label for a built-in voice, per engine. */
     private fun speakerLabel(engine: SherpaVoice, id: Int): String = when (engine) {
         SherpaVoice.SUPERTONIC -> if (id < 5) "F${id + 1} · female" else "M${id - 4} · male"
-        SherpaVoice.PIPER -> {
-            val curated = VoiceSpeakers.PIPER_CURATED.firstOrNull { it.first == id }
-            if (curated != null) "Voice ${curated.second}" else "Voice id $id"
-        }
-        SherpaVoice.PIPER_UPMC -> VoiceSpeakers.UPMC_SPEAKERS.firstOrNull { it.first == id }?.second
-            ?: "Voice id $id"
-        else -> "Voice $id"
     }
 
     private fun label(prefKey: String, default: String): String {
@@ -2777,10 +2668,7 @@ class SettingsActivity : AppCompatActivity() {
         return when (tok) {
             "on-device" -> "On-device"
             "presence" -> "Being"; "conversation" -> "Transcript"
-            "system" -> "System"; "kokoro" -> "System"; "piper" -> "Piper"; "supertonic" -> "Supertonic"
-            "piper-siwis" -> "Piper · fr-FR (Siwis)"
-            "piper-tom" -> "Piper · fr-FR (Tom)"
-            "piper-upmc" -> "Piper · fr-FR (UPMC)"
+            "system" -> "System"; "kokoro" -> "System"; "supertonic" -> "Supertonic"
             "warm" -> "Warm"; "bright" -> "Bright"; "deep" -> "Deep"
             "dark" -> "Dark"; "light" -> "Light"
             else -> tok
@@ -2799,8 +2687,9 @@ class SettingsActivity : AppCompatActivity() {
                 .putInt("vad_min_speech_ms", 300)
                 .putInt("vad_max_ms", 15000)
                 .putBoolean("partial_stt", true)
-                // #228/#229: both default ON behind the Alpha gate (D29); restore puts them back
-                // that way. Restoring never touches the gate itself.
+                // #228/#229: restore each switch to its own default behind the Alpha gate
+                // (continuous capture on, semantic endpointing off). Restoring never touches
+                // the gate itself.
                 .putBoolean(ContinuousCapture.KEY, ContinuousCapture.DEFAULT_ON)
                 .putBoolean(SemanticEndpoint.KEY, SemanticEndpoint.DEFAULT_ON)
                 .putString(SemanticEndpoint.KEY_EAGERNESS, SemanticEndpoint.Eagerness.BALANCED.key)
@@ -2917,10 +2806,6 @@ class SettingsActivity : AppCompatActivity() {
         /** #225: how long the preview holds each state before the next. */
         const val PREVIEW_STATE_MS = 2800L
         const val GROUP_ABOUT = "about"
-
-        /** The fr-FR voices (#477): previewed with a French sentence, since an English
-         *  line through a French model says nothing about the voice. */
-        val FRENCH_VOICES = setOf(SherpaVoice.PIPER_SIWIS, SherpaVoice.PIPER_TOM, SherpaVoice.PIPER_UPMC)
 
         const val SECTION_ENTITY = "entity"
         const val SECTION_SPEECH = "speech"

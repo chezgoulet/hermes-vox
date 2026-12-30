@@ -96,6 +96,29 @@ python3 scripts/test_presence_session_report.py 2>&1 | tail -3
 python3 scripts/test_presence_reports.py 2>&1 | tail -3
 # #256: the invention classifier's own tests. The measurement gates nothing; its code is kept honest.
 python3 scripts/test_invention_report.py 2>&1 | tail -3
+# The field-log counter quoted by release notes (G5): its definitions are pinned, because the
+# 0.9.1.3 note quoted a count this script's first version could not reproduce either.
+python3 scripts/test_field_log_turns.py 2>&1 | tail -3
+# G0 and G6: the cut tracker used to be read by the person who wanted the tag. `check-cut.py`
+# reads it instead — an unanswered box, a question deleted from §0, or a waiver with no issue
+# is a non-zero exit. Its own test feeds it every one of those shapes; the live read happens at
+# the cut (`scripts/check-cut.py --issue <tracker>`), which is why only the test is in here.
+python3 scripts/test_check_cut.py 2>&1 | tail -3
+# F5: the thirty-minute soak had no instrument until now — a checklist line with nothing behind
+# it. `soak.sh` samples the phone and `soak-report.py` owns the verdict; its test asserts that a
+# short window, a charging phone and a window with no call in it are UNKNOWN and never PASS.
+python3 scripts/test_soak_report.py 2>&1 | tail -3
+# #209: the per-release baseline and the comparator behind "no less stable than the last
+# release". The comparator's own test feeds it a synthetic regression and REQUIRES a
+# failure — a diff that cannot go red is a table, not an instrument.
+python3 scripts/test_baseline_report.py 2>&1 | tail -3
+python3 scripts/test_baseline_diff.py 2>&1 | tail -3
+# #559: the TTS fidelity bench's word-comparison decides whether a voice "dropped" a word or
+# the recogniser could not hear it. Its scoring and its chunk splits are pinned here; the bench
+# itself needs models and a host, so it runs on request — the logic that reads it must not drift.
+python3 scripts/test_tts_fidelity.py 2>&1 | tail -3
+# DCO: the checker's own self-test pins signed-pass, unsigned-fail and merge-skip.
+python3 scripts/check-dco.py --self-test
 
 # #221: the app skill (skills/hermes-vox-app/SKILL.md) is the app's self-description,
 # and a skill that disagrees with the code is wrong. The checker verifies every
@@ -110,6 +133,14 @@ python3 scripts/check-skill-claims.py
 # makes it and the pattern that proves it, so either side drifting fails here.
 echo "== [2b/6] design documents against the code =="
 python3 scripts/check-doc-truth.py
+
+# G0.4: the docs count is enforced, not just printed (<=60 current files).
+echo "== [2c/6] docs tree cap =="
+python3 scripts/check-docs-tree.py
+
+# G0.5: the three literal families, counted with the rule named (no literal is fixed here).
+echo "== [2d/6] literal counts =="
+python3 scripts/count-literals.py
 
 echo "== [3/6] gradle assembleDebug + unit tests =="
 (cd android && ./gradlew --no-daemon -q clean assembleDebug testDebugUnitTest)

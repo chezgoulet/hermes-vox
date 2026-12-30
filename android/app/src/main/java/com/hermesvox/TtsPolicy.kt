@@ -21,7 +21,7 @@ package com.hermesvox
  */
 internal data class TtsPlan(
     val action: Action,
-    /** The engine that will speak ("system", "piper", "supertonic", "kokoro"), or the
+    /** The engine that will speak ("system", "supertonic", "kokoro"), or the
      *  voice the user asked for when the action is REFUSE. */
     val engine: String,
     /** Why this plan — the text a status line or a log line carries. Empty for a clean SPEAK. */
@@ -42,11 +42,7 @@ internal object TtsPolicy {
     /** The engine name as the owner reads it in Settings. */
     fun displayName(engine: String): String {
         val t = engine.trim().lowercase()
-        SherpaVoice.fromEngineToken(t)?.let {
-            // Keep the short historical name for the en-US Piper token; a French voice
-            // has no shorter name and is named exactly as Settings names it.
-            return if (it == SherpaVoice.PIPER) "Piper" else it.displayName
-        }
+        SherpaVoice.fromEngineToken(t)?.let { return it.displayName }
         return when (t) {
             SYSTEM -> "System"
             "kokoro" -> "Kokoro"
@@ -54,12 +50,12 @@ internal object TtsPolicy {
         }
     }
 
-    /** Mid-sentence name: "the system voice", "the Piper voice". */
+    /** Mid-sentence name: "the system voice", "the Supertonic voice". */
     fun voiceName(engine: String): String =
         if (engine.trim().lowercase() == SYSTEM) "the system voice"
         else "the ${displayName(engine)} voice"
 
-    /** Sentence-opening name: "The system voice", "Piper". */
+    /** Sentence-opening name: "The system voice", "Supertonic". */
     fun sentenceName(engine: String): String =
         if (engine.trim().lowercase() == SYSTEM) "The system voice"
         else displayName(engine)
@@ -96,16 +92,11 @@ internal object TtsPolicy {
 
     /** Which local voice a pref token selects, or null for the system voice. An unknown
      *  or blank token resolves to the system engine — never to a silent or ignore-the-pref
-     *  engine (the pre-#31 behaviour). "piper" is normalized to the token Settings writes,
-     *  so the stored model id of the en-US voice cannot become a second spelling. */
+     *  engine (the pre-#31 behaviour). */
     fun localEngineOf(requested: String): String? {
         val t = requested.trim().lowercase()
         if (t == "kokoro") return "kokoro"
-        return when (val voice = SherpaVoice.fromEngineToken(t)) {
-            null -> null
-            SherpaVoice.PIPER -> "piper"
-            else -> voice.modelId
-        }
+        return SherpaVoice.fromEngineToken(t)?.modelId
     }
 
     /** The model-catalogue id behind a local engine token, or null when it has none. */

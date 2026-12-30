@@ -5,6 +5,7 @@ import com.k2fsa.sherpa.onnx.EndpointConfig
 import com.k2fsa.sherpa.onnx.EndpointRule
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.HomophoneReplacerConfig
+import com.k2fsa.sherpa.onnx.KaldiModelConfig
 import com.k2fsa.sherpa.onnx.OnlineCtcFstDecoderConfig
 import com.k2fsa.sherpa.onnx.OnlineLMConfig
 import com.k2fsa.sherpa.onnx.OnlineModelConfig
@@ -211,6 +212,7 @@ class OnlineNemotronStt(private val context: Context, private val modelId: Strin
                 OnlineZipformer2CtcModelConfig(),
                 OnlineNeMoCtcModelConfig(),
                 OnlineToneCtcModelConfig(),
+                KaldiModelConfig(),
                 tokens.absolutePath,
                 sttThreads,
                 false,   // debug

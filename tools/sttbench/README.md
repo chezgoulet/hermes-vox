@@ -4,7 +4,7 @@
 bench is how that claim is measured instead of asserted: a small, license-clean
 corpus (`corpus/`, 25 clips, 5.7 MB) and a host-side runner that decodes it with
 the **same model files the app downloads** (the sha256 pins in `ModelCatalog.kt`)
-through the **same runtime version** the app ships (sherpa-onnx 1.13.6).
+through the **same runtime version** the app ships (sherpa-onnx 2.0.4).
 
 It reports, per model:
 

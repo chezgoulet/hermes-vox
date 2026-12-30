@@ -40,10 +40,10 @@
   match: 'DEFAULT_MASTER\s*=\s*false'
 
 - id: version-name
-  says: "0.9.1.4"
+  says: "0.10.0"
   doc: docs/MILESTONES.md
   file: android/app/build.gradle
-  match: 'versionName\s+"0\.9\.1\.4"'
+  match: 'versionName\s+"0\.10\.0"'
 
 - id: claim-guard-every-lane
   says: "false-action-claim"
@@ -310,18 +310,19 @@
   file: android/app/src/main/java/com/hermesvox/LocalActions.kt
   match: 'interface PhoneReadout \{[\s\S]*?fun registry\('
 
-- id: alpha-six-sets
-  says: "lists six sets"
+- id: alpha-four-sets
+  says: "lists four sets"
   doc: docs/MILESTONES.md
   file: android/app/src/main/java/com/hermesvox/AlphaGate.kt
-  match: 'PRESENCE\([\s\S]*CONTINUOUS_LISTENING\([\s\S]*TURN_TAKING\([\s\S]*PHONE_TOOLS\([\s\S]*WAKE_WORD\([\s\S]*DIGITAL_ASSISTANT\('
-  absent: 'PROFILES\(|SESSIONS\('
+  match: 'PRESENCE\([\s\S]*CONTINUOUS_LISTENING\([\s\S]*TURN_TAKING\([\s\S]*PHONE_TOOLS\('
+  absent: 'WAKE_WORD|DIGITAL_ASSISTANT|PROFILES\(|SESSIONS\('
 
 - id: alpha-block-is-every-gated-section
   says: "the alpha block"
   doc: docs/ARCHITECTURE.md
   file: android/app/src/main/java/com/hermesvox/AlphaBlock.kt
-  match: 'Row\("presence"[\s\S]*Row\("phone"[\s\S]*Row\("wake"[\s\S]*Row\("assistant"'
+  match: 'Row\("presence"[\s\S]*Row\("phone"'
+  absent: 'Row\("wake"|Row\("assistant"'
 
 - id: alpha-one-dependency
   says: "four sets and one dependency"
@@ -361,11 +362,11 @@
   file: .github/workflows/ci.yml
   match: 'branches: \[testing, main\]'
 
-- id: contributing-cla-red-until-signed
+- id: contributing-dco-red-until-signed
   says: "the check stays red"
   doc: CONTRIBUTING.md
-  file: .github/workflows/cla.yml
-  match: "sys.exit"
+  file: scripts/check-dco.py
+  match: '(?s)if failures:.*?return 1.*?sys\.exit\(main\(\)\)'
 
 - id: privacy-backup-off
   says: "Android backup is off"
@@ -439,25 +440,25 @@
   file: android/app/build.gradle
   match: 'System.getenv\('HERMES_VOX_API_KEY'\)'
 
-# ---- the rewritten conversation docs: wake word, overlap, the tuning bar, the fallback ----
+# ---- the rewritten conversation docs: removed wake word, overlap, the tuning bar, the fallback ----
 
-- id: wake-inert-engine
-  says: "InertWakeWordEngine"
+- id: wake-preview-removed
+  says: "removed in 0.10.0"
   doc: docs/WAKE-WORD.md
-  file: android/app/src/main/java/com/hermesvox/wake/WakeWordEngine.kt
-  match: 'object InertWakeWordEngine'
+  file: android/app/src/main/java/com/hermesvox/AlphaGate.kt
+  absent: 'WAKE_WORD'
 
-- id: wake-behind-alpha-gate
-  says: "WakeListening.listening"
-  doc: docs/WAKE-WORD.md
-  file: android/app/src/main/java/com/hermesvox/wake/WakeListening.kt
-  match: 'AlphaGate\.allows\(r, AlphaGate\.FeatureSet\.WAKE_WORD\)'
+- id: semantic-endpoint-default-off
+  says: "off by default"
+  doc: docs/ARCHITECTURE.md
+  file: android/app/src/main/java/com/hermesvox/SemanticEndpoint.kt
+  match: 'const val DEFAULT_ON = false'
 
-- id: wake-takes-encrypted
-  says: "AES-256-GCM under a dedicated Android Keystore key"
-  doc: docs/WAKE-WORD.md
-  file: android/app/src/main/java/com/hermesvox/wake/KeystoreTakeCipher.kt
-  match: 'Cipher\.getInstance\("AES/GCM/NoPadding"\)'
+- id: assistant-row-outside-alpha
+  says: "reachable with the master off"
+  doc: docs/ARCHITECTURE.md
+  file: android/app/src/main/java/com/hermesvox/AlphaBlock.kt
+  absent: 'Row\("assistant"'
 
 - id: presence-overlap-classes
   says: "BACKCHANNEL"
@@ -498,10 +499,10 @@
   match: 'hasProperty\(.hermesvox\.unsigned.\)'
 
 - id: ship-runtime-aar-sha
-  says: "0012d9a28f15bd6fb966b62b70a75da3990512fdccce28b83098248ce4be1698"
+  says: "1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc"
   doc: docs/REPRODUCIBLE.md
   file: scripts/fetch-runtime.sh
-  match: 'SHA256="0012d9a28f15bd6fb966b62b70a75da3990512fdccce28b83098248ce4be1698"'
+  match: 'SHA256="1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc"'
 
 - id: ship-ort-sha
   says: "077dec5e2d821234c7dc0aba584bec8f999854b546c754cab93a90741c56fbeb"
@@ -516,10 +517,10 @@
   match: 'NDK_VERSION=28\.2\.13676358'
 
 - id: ship-sherpa-commit-pin
-  says: "1cb484af5e69d3c7803c1eb0b3b5ab8041e0e911"
+  says: "4d40f91e0ddedf4bc7937aee5a2ca5862785a745"
   doc: docs/FDROID.md
   file: scripts/build-sherpa-from-source.sh
-  match: 'SHERPA_COMMIT=1cb484af5e69d3c7803c1eb0b3b5ab8041e0e911'
+  match: 'SHERPA_COMMIT=4d40f91e0ddedf4bc7937aee5a2ca5862785a745'
 
 - id: ship-sherpa-source-property
   says: "hermesvox.sherpaSource"
@@ -540,3 +541,41 @@
   match: 'C0 build guard FAILED: HERMES_VOX_API_KEY is set'
 
 
+
+# #209: the comparator is the sentence turned into an exit code. The document says what the
+# codes mean, so the script has to still have them.
+- id: baseline-diff-verdict
+  says: "BASELINE-DIFF REGRESSED"
+  doc: docs/REGRESSION.md
+  file: scripts/baseline-diff.py
+  match: 'BASELINE-DIFF REGRESSED'
+
+- id: baseline-diff-fullreply-excluded
+  says: "**`fullReply` is not compared.**"
+  doc: docs/REGRESSION.md
+  file: scripts/baseline-diff.py
+  match: 'EXCLUDED = \['
+
+- id: cut-checklist-runs-the-diff
+  says: "scripts/baseline-diff.py"
+  doc: docs/templates/RELEASE-CUT.md
+  file: scripts/baseline-diff.py
+  match: 'def main\('
+
+- id: baseline-row-names-the-gate
+  says: "event=alpha-gate state=off"
+  doc: docs/REGRESSION.md
+  file: android/app/src/main/java/com/hermesvox/VoiceController.kt
+  match: 'event=alpha-gate state='
+
+- id: tts-fidelity-bench-exists
+  says: "scripts/tts-fidelity.py"
+  doc: docs/TTS-FIDELITY.md
+  file: scripts/tts-fidelity.py
+  match: 'def split_ways'
+
+- id: matrix-row-is-evidence
+  says: "docs/BEHAVIOUR-MATRIX.md"
+  doc: docs/templates/RELEASE-CUT.md
+  file: docs/BEHAVIOUR-MATRIX.md
+  match: 'conn-test: verdict=ok'

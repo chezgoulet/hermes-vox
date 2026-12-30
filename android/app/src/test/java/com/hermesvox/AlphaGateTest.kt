@@ -192,10 +192,11 @@ class AlphaGateTest {
         assertFalse("a stored master is never rewritten", AlphaGate.masterOn(s))
     }
 
-    @Test fun continuous_listening_switches_default_on_behind_the_gate() {
-        // D29: their preferences default on; the gate is what keeps them from running.
+    @Test fun continuous_capture_defaults_on_and_semantic_endpointing_defaults_off_behind_the_gate() {
+        // Continuous capture still defaults on behind the gate; semantic endpointing is opt-in
+        // (R1.3): the shipped default matches the decision.
         assertTrue(ContinuousCapture.DEFAULT_ON)
-        assertTrue(SemanticEndpoint.DEFAULT_ON)
+        assertFalse(SemanticEndpoint.DEFAULT_ON)
     }
 
     /**
@@ -278,23 +279,44 @@ class AlphaGateTest {
 
     /**
      * The panel is drawn from [AlphaGate.FeatureSet.entries], so the list the owner sees is this
-     * list: four sets, and no row left behind for the two that left Alpha.
+     * list: four sets after R1, and no row left behind for the sets that graduated or left.
      */
     @Test fun the_panel_lists_every_set_and_no_stale_row() {
         assertEquals(
-            listOf("Presence", "Continuous listening", "Turn-taking", "Phone tools", "Wake word",
-                "Digital assistant"),
+            listOf("Presence", "Continuous listening", "Turn-taking", "Phone tools"),
             AlphaGate.FeatureSet.entries.map { it.label },
         )
-        assertEquals(6, AlphaGate.FeatureSet.entries.size)
+        assertEquals(4, AlphaGate.FeatureSet.entries.size)
+        assertEquals(
+            listOf("PRESENCE", "CONTINUOUS_LISTENING", "TURN_TAKING", "PHONE_TOOLS"),
+            AlphaGate.FeatureSet.entries.map { it.name },
+        )
         val gate = File(src, "AlphaGate.kt").readText()
         assertFalse(gate.contains("alpha_set_profiles"))
         assertFalse(gate.contains("alpha_set_sessions"))
+        assertFalse("Wake word left the panel (R1.1)", gate.contains("WAKE_WORD"))
+        assertFalse("Wake word left the panel (R1.1)", gate.contains("alpha_set_wake_word"))
+        assertFalse("Digital assistant is not an alpha set (R1.2)", gate.contains("DIGITAL_ASSISTANT"))
+        assertFalse("Digital assistant is not an alpha set (R1.2)",
+            gate.contains("alpha_set_digital_assistant"))
         // The panel renders exactly the entries and nothing else.
         val panel = File(src, "AlphaPanel.kt").readText()
         assertTrue(panel.contains("for (set in AlphaGate.FeatureSet.entries) list.addView(row(set))"))
         assertFalse("no hand-written row survives", panel.contains("\"Switching profiles\""))
         assertFalse(panel.contains("\"Sessions\""))
+        assertFalse(panel.contains("\"Wake word\""))
+        assertFalse(panel.contains("\"Digital assistant\""))
+    }
+
+    @Test fun the_assistant_is_not_gated_by_alpha() {
+        val block = File(src, "AlphaBlock.kt").readText()
+        val settings = File(src, "SettingsActivity.kt").readText()
+        assertFalse(block.contains("row_grp_wake"))
+        assertFalse(block.contains("row_grp_assistant"))
+        assertFalse(settings.contains("select Digital assistant"))
+        assertFalse(settings.contains("AlphaGate.FeatureSet.DIGITAL_ASSISTANT"))
+        // The ordinary assistant row still opens its section and asks Android.
+        assertTrue(settings.contains("R.id.row_grp_assistant)?.setOnClickListener { showSection(SECTION_ASSISTANT) }"))
     }
 
     // ---- the wiring, pinned at source level (the readers are Android-bound) ----

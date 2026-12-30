@@ -89,10 +89,10 @@ A set is **stabilised** by being measured with the instruments and judged agains
 dimmed, the app skill and the docs lose their "behind the gate" language, and the pass is recorded in
 the release document.
 
-**The panel census, stated once.** Six sets today. **Four after R1** (Wake word removed, Digital
+**The panel census, stated once.** **Four sets today** (after R1: Wake word removed, Digital
 assistant promoted). **Three after R3** (Turn-taking). **Two after R4** (Phone tools). The two that
-remain — **Presence** and **Continuous listening** — are decided by the two programmes below, not by a
-release number, and the panel empties when they are decided rather than at a fixed version.
+remain — **Presence** and **Continuous listening** — are decided by the two programmes below, not by
+a release number, and the panel empties when they are decided rather than at a fixed version.
 `docs/MILESTONES.md` is amended in the same pull request; its "three after 0.9.3 … none after 0.9.6"
 contradicted this document before this rebuild.
 
@@ -118,7 +118,7 @@ until it is.
 
 ---
 
-## R1 — 0.9.2 · *"Nothing on the alpha panel is a switch that does nothing."*
+## R1 — 0.10.0 · *"Nothing on the alpha panel is a switch that does nothing."*
 
 **Theme:** the panel and its switches tell the truth. **Promotes:** Digital assistant. **Removes:** Wake
 word, its enrolment screen and its false opening sentence. **Also folds in** the three XS defects found
@@ -126,11 +126,11 @@ in the review (D53).
 
 | # | Unit | Claim it earns | Exact evidence | Instrument | Effort | Depends on | Not included |
 |---|---|---|---|---|---|---|---|
-| R1.1 | Wake word leaves: `WAKE_WORD` out of `FeatureSet`, `WakeEnrolActivity` deleted, its settings row gone, the "wakes the app hands-free" sentence deleted | There is no row that records your voice for a detector that does not exist | `FeatureSet` has five members; `grep -rn WakeEnrolActivity` → 0; a fresh-install screenshot shows five rows | `AlphaGateTest` + one device screenshot | XS | — | A detector (`#45`, future); keeping enrolment for later |
-| R1.2 | Digital assistant graduates: `DIGITAL_ASSISTANT` out of `FeatureSet`; the row reachable with the master off | The gesture works or it does not — it is not an alpha experiment | Enum has four members; the row opens the system assistant settings with the master off | `AlphaGateTest` + one device tap | XS | — | Proving the gesture on every OEM (a card) |
-| R1.3 | `SemanticEndpoint.DEFAULT_ON = false`, and the test that pins `true` updated | The shipped default matches the decision, on the one switch where they disagreed | `grep DEFAULT_ON SemanticEndpoint.kt` → `false`; the test asserts `false` | `SemanticEndpointTest` + one gate-on log | XS | — | Deleting semantic endpointing (`#229`, 0.10) |
-| R1.4 | `mm_warm.pcm` and `mhm_warm.pcm` exist, **or** the rotation names clips that do | An acknowledgement is audible two turns in three | `ls assets/clips` shows both, or `ErClips.kt` names three that exist; a test asserts every name in `clipFor` is on disk | new `ErClipsTest` | XS | — | New recordings beyond the three names |
-| R1.5 | `ErClips.play`'s result is checked by its caller | A missing clip is a logged failure, not silence | A test removes one asset and the caller reports `reason=clip-missing` | unit | XS | — | A fallback voice |
+| R1.1 | Wake word leaves: `WAKE_WORD` out of `FeatureSet`, the enrolment screen and its manifest/layout/settings rows deleted, the "wakes the app hands-free" sentence deleted | There is no row that records your voice for a detector that does not exist | `FeatureSet` has four members (with R1.2); `git grep -n WakeEnrol` → 0; the live docs say the preview was removed in 0.10.0 | `AlphaGateTest` + one device screenshot | XS | — | A detector (`#45`, future); keeping enrolment for later |
+| R1.2 | Digital assistant graduates: `DIGITAL_ASSISTANT` out of `FeatureSet`; the row reachable with the master off | The gesture works or it does not — it is not an alpha experiment | Enum has four members; the ordinary Settings row opens the assistant section and Android's assistant settings with the master off | `AlphaGateTest` + `SettingsAlphaBlockTest` + one device tap | XS | — | Proving the gesture on every OEM (a card) |
+| R1.3 | `SemanticEndpoint.DEFAULT_ON = false`, and the test that pins the default updated | The shipped default matches the decision, on the one switch where they disagreed | `grep DEFAULT_ON SemanticEndpoint.kt` → `false`; the test asserts `false` | `SemanticEndpointTest` + one gate-on log | XS | — | Deleting semantic endpointing (`#229`, 0.10) |
+| R1.4 | The acknowledgement rotation names clips that exist (the two absent warm literals are gone) | An acknowledgement is audible two turns in three | `ErClips.kt` names three clips that exist; `ErClipsTest` asserts every name in `clipFor` is on disk across all kinds and rotations | `ErClipsTest` | XS | — | New recordings beyond the three names |
+| R1.5 | `ErClips.play`'s result is checked by its caller | A missing clip is a logged failure, not silence | A unit test proves a false play reports `reason=clip-missing` with the clip name, and pins the caller wiring | `BackchannelTest` | XS | — | A fallback voice |
 
 **Sentence after updating:** *"Nothing on the alpha panel is a switch that does nothing, and it answers
 me when it acknowledges."*
