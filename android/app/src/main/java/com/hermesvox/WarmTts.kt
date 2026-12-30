@@ -40,6 +40,8 @@ interface VoxTts {
     val name: String
     val isWarm: Boolean            // true when a warm on-device voice is actually loaded
     val warmReason: String         // why warm audio is/in't available ("", "model missing", …)
+    /** #651: the compiled speech profile for this engine; null until its provider lane adds one. */
+    val profile: TtsProfile? get() = null
     fun init(onReady: (Boolean) -> Unit)
     fun speak(text: String, onDone: () -> Unit)
 
@@ -87,6 +89,7 @@ class SystemTts(private val context: Context) : VoxTts {
     override val name get() = "System"
     override val isWarm get() = false
     override val warmReason get() = reason.ifBlank { lastError }
+    override val profile: TtsProfile get() = TtsProfiles.SYSTEM
     override fun init(onReady: (Boolean) -> Unit) {
         val (rate, pitch) = voiceRegister(currentVoiceRegister(context))
         try {
@@ -105,7 +108,7 @@ class SystemTts(private val context: Context) : VoxTts {
                     onReady(false)
                 } else {
                     tts?.setPitch(pitch)
-                    tts?.setSpeechRate(rate)
+                    tts?.setSpeechRate(rate * currentSpeechRate(context))
                     val wanted = AppLocale.locale(context)
                     var lang = try { tts?.setLanguage(wanted) } catch (_: Throwable) { null }
                     if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED) {
@@ -309,6 +312,20 @@ fun buildTts(context: Context, prefer: String): VoxTts {
 /** The current `voice` register token (system/bright/deep). Default "system". */
 fun currentVoiceRegister(context: Context): String =
     context.getSharedPreferences("hv", android.content.Context.MODE_PRIVATE).getString("voice", "system") ?: "system"
+
+/** The `speech_rate` preference key (#388): 0.7–2.0 in 0.1 steps, default 1.0. */
+const val PREF_SPEECH_RATE = "speech_rate"
+
+/** Read the user speech-rate preference, tolerating a string/number stored by earlier builds. */
+fun currentSpeechRate(context: Context): Float {
+    val prefs = context.getSharedPreferences("hv", Context.MODE_PRIVATE)
+    val raw = when (val v = prefs.all[PREF_SPEECH_RATE]) {
+        is Number -> v.toFloat()
+        is String -> v.toFloatOrNull() ?: 1f
+        else -> 1f
+    }
+    return normalizeSpeechRate(raw)
+}
 
 /** Map the `voice` pref to a synthesis register: how faster/higher (bright) or
  *  slower/lower (deep) the selected engine speaks vs the neutral register

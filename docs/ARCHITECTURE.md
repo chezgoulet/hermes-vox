@@ -135,9 +135,11 @@ installed; Piper (en-US and the French voices) is selectable and the fallback, a
 is the fallback when no on-device model is installed. sherpa-onnx 2.0.4 keeps the Piper VITS path
 but no longer links espeak-ng, so Piper phonemes come from a side-by-side GPL-3.0 espeak-ng
 phonemizer (`libpiper_phonemize.so`, built from pinned source). The voice leg acquires one engine at a time
-(`TtsEngineHost`). The reply is cut into clause-sized chunks from the live stream
-(`StreamTextChunker`) and handed to the engine as it arrives; a barge-in cuts the audio and stops
-the chunk being played. Delivery follows the caller's mood as Presence heard it (`VoiceMood`:
+(`TtsEngineHost`). For Supertonic the reply is cut into sentence-preferred chunks by the
+compiled profile-driven `SpeechChunker` (24-char first piece, bounded growth to 60 chars, a
+17 s profile-sized track); Piper stays on the legacy clause-sized `StreamTextChunker` until its
+own profile lane lands. Chunks are handed to the engine as they arrive; a barge-in cuts the
+audio and stops the chunk being played. Delivery follows the caller's mood as Presence heard it (`VoiceMood`:
 speed and pause length). `SpeechCursor` locks the on-screen words to what has actually been
 spoken.
 

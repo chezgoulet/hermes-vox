@@ -160,6 +160,7 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
     override val name: String get() = voice.displayName
     override val isWarm: Boolean get() = tts != null
     override val supportsStreaming: Boolean get() = isWarm
+    override val profile: TtsProfile? get() = TtsProfiles.forVoice(voice)
     override val warmReason: String
         get() = if (tts != null) "" else "${voice.displayName} model not loaded"
 
@@ -180,10 +181,13 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
     private fun synth(eng: OfflineTts, text: String): GeneratedAudio = when {
         voice.isSupertonic -> {
             val m = mood
+            val p = profile ?: TtsProfiles.SUPERTONIC
             eng.generateWithConfig(text, GenerationConfig().apply {
                 sid = speakerFor(eng)
-                speed = voiceSpeed * m.speed
-                silenceScale = m.silenceScale
+                // #388 speech_rate rides on top of Delivery × mood; #651 keeps the profile's
+                // base silenceScale with VoiceMood's relative pause change.
+                speed = voiceSpeed * m.speed * userSpeechRate
+                silenceScale = p.silenceScale * (m.silenceScale / VoiceMood.WARM.silenceScale)
             })
         }
         // Every Piper voice — en-US and fr-FR alike — is a VITS model driven by
@@ -194,7 +198,7 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
             eng.generateWithConfig(text, GenerationConfig().apply {
                 phonemeCodepoints = codepoints
                 sid = speakerFor(eng)
-                speed = voiceSpeed
+                speed = voiceSpeed * userSpeechRate
             })
         }
     }
@@ -218,6 +222,9 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
     /** The synthesis register from the `voice` pref.
      *  system=1.0 (shipped default) -> output identical when untouched. */
     private val voiceSpeed: Float by lazy { voiceRegister(currentVoiceRegister(context)).first }
+
+    /** #388 user speech_rate, on the 0.7–2.0 / 0.1 grid (default 1.0). */
+    private val userSpeechRate: Float by lazy { currentSpeechRate(context) }
 
     /** The TTS thread count (VoxThreads): the Settings override, else a modest 2.
      *  This shortens the synthesis gap between streamed sentences. Baked in at
@@ -324,16 +331,19 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
             try {
                 val audio = synth(t, text)
                 val samples = audio.samples ?: return@thread onDone(TtsOutcome(TtsEnd.FAILED, "no audio"))
-                if (audioIsSilent(samples)) {
+                val sr = audio.sampleRate
+                // #651: one-shot play uses the same lead/tail seam trim as streamed chunks
+                // (no inter-chunk gap: it is one utterance).
+                val prepared = AudioSeam.prepare(samples, sr, profile)
+                if (audioIsSilent(prepared)) {
                     // A reply reached the engine and it produced nothing audible. That is a
                     // failure the lifecycle must see, not a "spoken" outcome.
-                    VoxLog.w("event=tts-fail engine=${voice.modelId} reason=silent samples=${samples.size}")
+                    VoxLog.w("event=tts-fail engine=${voice.modelId} reason=silent samples=${prepared.size}")
                     return@thread onDone(TtsOutcome(TtsEnd.FAILED, "silent audio"))
                 }
-                val sr = audio.sampleRate
-                VoxLog.d("${voice.modelId} generated ${samples.size} samples @ ${sr}Hz (text ${text.length} chars)")
+                VoxLog.d("${voice.modelId} generated ${prepared.size} samples @ ${sr}Hz (text ${text.length} chars)")
                 VoxLog.d("event=tts-speak engine=${voice.modelId} reason=one-shot chars=${text.length}")
-                val played = play(samples, sr, token, text, onStart)
+                val played = play(prepared, sr, token, text, onStart)
                 // #373: a fence bump during play means the utterance was cut (barge, hush,
                 // hang-up, or a newer utterance) — not that the engine failed.
                 // #549: a play that never wrote a sample is a failure of the output path, not
@@ -438,13 +448,15 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
         val token = streamFence.stopEpoch   // 0.4.0.4: cancel a stop that lands mid-synth
         return try {
             val audio = synth(t, text)
-            val samples = audio.samples ?: return false
+            val rawSamples = audio.samples ?: return false
+            val sr = audio.sampleRate
+            val samples = AudioSeam.prepare(rawSamples, sr, profile)
             if (audioIsSilent(samples)) {
                 VoxLog.w("event=tts-fail engine=${voice.modelId} reason=silent-blocking samples=${samples.size}")
                 return false
             }
-            VoxLog.d("${voice.modelId} gen ${samples.size} samples @${audio.sampleRate}Hz (${text.length} ch)")
-            play(samples, audio.sampleRate, token, text)
+            VoxLog.d("${voice.modelId} gen ${samples.size} samples @${sr}Hz (${text.length} ch)")
+            play(samples, sr, token, text)
         } catch (e: Throwable) { VoxLog.e("${voice.modelId} speakBlocking: ${e.message}"); false }
     }
 
@@ -466,19 +478,18 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
 
     /** Build + play a single persistent AudioTrack at the given rate (the actual one).
      *
-     *  The capacity is [STREAM_BUFFER_SECS] = 4 s of float mono PCM. The number is not a
-     *  tuning knob: it is the headroom the synthesis worker needs. [streamChunk] writes each
-     *  chunk BLOCKING into this track, so the buffer must exceed the longest single write or
-     *  it blocks the worker until playback drains — that is one inference of silence at every
-     *  chunk boundary (the defect this PR fixes). The longest write is bounded by one chunk,
-     *  and chunks are capped at StreamTextChunker.CHUNK_CAP_CHARS = 30 characters ≈ 2.1–2.5 s
-     *  at the device's measured 12–16 chars/s (mean 14.2). 4 s therefore leaves ~1.5–2×
-     *  headroom. Raising that cap without raising this buffer re-introduces the boundary
-     *  silence; keep the two numbers together. */
+     *  The capacity comes from the compiled [TtsProfile.audioTrackSeconds] (#651): Supertonic
+     *  uses 17.0 s, sized from the worst-case measured/declared audio across Delivery × mood ×
+     *  speech_rate with 1.5× headroom; Piper stays on the legacy 4 s until its own profile
+     *  lands. [streamChunk] writes each chunk BLOCKING into this track, so the buffer must
+     *  exceed the longest single write or it blocks the worker until playback drains — that is
+     *  the inference of silence at every chunk boundary. Keep the profile max chunk and the
+     *  track capacity together; [TtsProfileTest] pins the arithmetic. */
     private fun buildStreamTrack(sr: Int): AudioTrack? {
         return try {
             val minBuf = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
-            val bufBytes = maxOf(minBuf, sr * STREAM_BUFFER_SECS * 4)   // 4s PCM float buffer
+            val trackSecs = profile?.audioTrackSeconds?.takeIf { it > 0f } ?: STREAM_BUFFER_SECS.toFloat()
+            val bufBytes = maxOf(minBuf, (sr * trackSecs).toInt() * 4)   // profile-sized PCM float buffer
             val t = AudioTrack.Builder()
                 .setAudioAttributes(speechAttributes())
                 .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
@@ -516,12 +527,23 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
         val eng = tts ?: return ChunkResult.NO_ENGINE
         return try {
             val audio = synth(eng, text)
-            val samples = audio.samples ?: return ChunkResult.SILENT
+            val rawSamples = audio.samples ?: return ChunkResult.SILENT
+            if (audioIsSilent(rawSamples)) {
+                VoxLog.w("event=tts-fail engine=${voice.modelId} reason=silent-stream samples=${rawSamples.size}")
+                return ChunkResult.SILENT
+            }
+            val sr = audio.sampleRate   // #25: the ACTUAL model rate, not a hardcoded one
+            // #651 boundary sound: trim lead/tail silence to the profile's short margins and
+            // prepend the seam gap on every chunk after the first. The gap is part of the
+            // following chunk's sample count, matching onAudioSegment/speech-cursor accounting.
+            val prof = profile
+            val hadAudio = synchronized(trackLock) { streamWritten > 0 }
+            val gapMs = if (prof != null && hadAudio) prof.seamGapMs else 0
+            val samples = AudioSeam.prepare(rawSamples, sr, prof, gapMs)
             if (audioIsSilent(samples)) {
                 VoxLog.w("event=tts-fail engine=${voice.modelId} reason=silent-stream samples=${samples.size}")
                 return ChunkResult.SILENT
             }
-            val sr = audio.sampleRate   // #25: the ACTUAL model rate, not a hardcoded one
             val t: AudioTrack
             synchronized(trackLock) {
                 // #D1: re-check under the lock — a stop that landed while we were

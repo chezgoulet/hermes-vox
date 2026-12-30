@@ -24,6 +24,7 @@ Usage:
     python3 scripts/speech_profile_bench.py --json PATH  # machine-readable report
     python3 scripts/speech_profile_bench.py --report PATH  # Markdown report hook
     python3 scripts/speech_profile_bench.py --selftest
+    python3 scripts/speech_profile_bench.py --check       # verify the shipped TtsProfile
 
 Stdlib only, deterministic, no network.
 """
@@ -32,6 +33,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -50,6 +52,26 @@ DEVICE_SWEEP_SOURCE = (
     "android/app/src/main/java/com/hermesvox/StreamTextChunker.kt: "
     "device measurement 12-16 chars/s (11 real chunks, mean 14.2)"
 )
+TTS_PROFILE_REL = "android/app/src/main/java/com/hermesvox/TtsProfile.kt"
+# The shipped WarmTts Deep register is 0.88 (stricter than the baseline's modeled 0.9).
+SHIPPED_DELIVERY_DEEP_FACTOR = 0.88
+SHIPPED_TENSE_MOOD_FACTOR = 0.92
+SHIPPED_MIN_SPEECH_RATE = 0.7
+SHIPPED_HEADROOM_TARGET = 1.5
+SHIPPED_FRAGMENT_FLOOR_S = 1.1
+SHIPPED_SUPERTONIC_FIELDS = {
+    "measuredCharsPerSecond": 12.0,
+    "multilingualCharsPerSecond": 9.6,
+    "firstChunkTarget": 24,
+    "minChunkChars": 12,
+    "maxChunkChars": 60,
+    "growth": 3.0,
+    "silenceScale": 0.2,
+    "leadTrimMs": 20,
+    "tailTrimMs": 30,
+    "seamGapMs": 30,
+    "audioTrackSeconds": 17.0,
+}
 
 # #388 context from BRIEF.md: user speech_rate 0.7-2.0 in 0.1 steps, Delivery
 # presets Bright 1.0 / Deep 0.9.  Natural is the neutral 1.0.  The current
@@ -524,6 +546,65 @@ def render_markdown(report: dict) -> str:
     return "\n".join(lines)
 
 
+def parse_supertronic_profile(source: str) -> dict[str, float]:
+    """Extract the compiled SUPER... numeric fields from TtsProfile.kt."""
+    marker = "val SUPERTONIC = TtsProfile("
+    if marker not in source:
+        raise ValueError("TtsProfile.kt has no SUPERTONIC profile")
+    block = source.split(marker, 1)[1].split("val SYSTEM", 1)[0]
+    out: dict[str, float] = {}
+    for key in SHIPPED_SUPERTONIC_FIELDS:
+        m = re.search(rf"\b{re.escape(key)}\s*=\s*(-?[0-9]+(?:\.[0-9]+)?)f?", block)
+        if m:
+            out[key] = float(m.group(1))
+    return out
+
+
+def check_shipped_profile(root: Path = ROOT, profile_path: Path | None = None) -> list[str]:
+    """Validate the compiled TtsProfile against the baseline's worst-case arithmetic."""
+    path = profile_path or (root / TTS_PROFILE_REL)
+    issues: list[str] = []
+    if not path.is_file():
+        return [f"missing compiled profile: {path}"]
+    try:
+        fields = parse_supertronic_profile(path.read_text(encoding="utf-8"))
+    except ValueError as e:
+        return [str(e)]
+    for key, want in SHIPPED_SUPERTONIC_FIELDS.items():
+        if key not in fields:
+            issues.append(f"TtsProfile.SUPERTONIC is missing {key}")
+        elif abs(fields[key] - want) > 1e-6:
+            issues.append(
+                f"TtsProfile.SUPERTONIC.{key}={fields[key]:g}, expected {want:g} "
+                "(update the baseline and --check together)")
+    if issues:
+        return issues
+    first = int(fields["firstChunkTarget"])
+    lo = int(fields["minChunkChars"])
+    hi = int(fields["maxChunkChars"])
+    growth = fields["growth"]
+    if not (lo <= first <= hi):
+        issues.append(f"chunk bounds out of order: min {lo} <= first {first} <= max {hi}")
+    if growth <= 1.0:
+        issues.append(f"Supertonic growth must be bounded growth > 1.0, got {growth}")
+    worst_speed = (SHIPPED_DELIVERY_DEEP_FACTOR * SHIPPED_TENSE_MOOD_FACTOR
+                   * SHIPPED_MIN_SPEECH_RATE)
+    cps = fields["multilingualCharsPerSecond"]
+    worst_audio = max(SHIPPED_FRAGMENT_FLOOR_S, hi / (cps * worst_speed))
+    required = worst_audio * SHIPPED_HEADROOM_TARGET
+    track = fields["audioTrackSeconds"]
+    if track + 1e-6 < required:
+        issues.append(
+            f"AudioTrack {track:.2f}s < required {required:.2f}s "
+            f"(max {hi} chars / ({cps:.2f} cps x {worst_speed:.5f}) x 1.5 headroom)")
+    if track / worst_audio + 1e-6 < SHIPPED_HEADROOM_TARGET:
+        issues.append(
+            f"AudioTrack headroom {track / worst_audio:.2f}x < {SHIPPED_HEADROOM_TARGET:.1f}x")
+    if fields["measuredCharsPerSecond"] > 14.5:
+        issues.append("measuredCharsPerSecond is above the host prose rate; choose conservative")
+    return issues
+
+
 def selftest() -> int:
     """Pure arithmetic checks, independent of the CLI."""
     speeds = effective_speeds()
@@ -556,6 +637,8 @@ def selftest() -> int:
     md = render_markdown(report)
     assert "Speech profile baseline" in md and "Supertonic 3" in md
     assert "declared conservative bound" in md
+    issues = check_shipped_profile(ROOT)
+    assert not issues, issues
     print("speech-profile-bench self-test: OK")
     return 0
 
@@ -564,13 +647,27 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="0.11 speech-profile arithmetic/model baseline (#651 Lane 0)")
     ap.add_argument("--selftest", action="store_true", help="run arithmetic self-tests")
+    ap.add_argument("--check", action="store_true",
+                    help="selftest + verify the compiled TtsProfile invariants")
     ap.add_argument("--json", metavar="PATH", help="write the JSON report to PATH (- for stdout)")
     ap.add_argument("--report", metavar="PATH",
                     help="write the Markdown report to PATH (- for stdout)")
     args = ap.parse_args(argv)
 
-    if args.selftest:
+    if args.selftest and not args.check:
         return selftest()
+    if args.check:
+        rc = selftest()
+        if rc:
+            return rc
+        issues = check_shipped_profile(ROOT)
+        if issues:
+            for issue in issues:
+                print(f"speech-profile-bench --check: FAIL: {issue}", file=sys.stderr)
+            return 1
+        print("speech-profile-bench --check: OK (compiled TtsProfile matches baseline arithmetic)")
+        if not args.json and not args.report:
+            return 0
 
     report = build_report(ROOT)
     if args.json:

@@ -3176,7 +3176,12 @@ class VoiceController(private val context: Context, private val session: HermesS
         streamReplyGen = gen
         replyOwnsTrack = false
         if (sRunning && sClosed) sRunning = false   // re-arm a drained worker (stuck sRunning) so this new turn can start
-        synchronized(sLock) { sAccum.setLength(0); sQueue.clear(); sQueued = 0; sClosed = false; sFinal = false }
+        synchronized(sLock) {
+            sAccum.setLength(0); sQueue.clear(); sQueued = 0; sClosed = false; sFinal = false
+            val chunkProfile = TtsProfiles.chunkProfileFor(tts)
+            sChunkProfile = chunkProfile
+            if (chunkProfile != null) sChunker.use(chunkProfile) else sChunker.reset()
+        }
         streamed = true
         sDone = java.util.concurrent.CountDownLatch(1)
         resetSegmentTrackClock()
@@ -3285,6 +3290,12 @@ class VoiceController(private val context: Context, private val session: HermesS
                                 VoxLog.w("event=tts-stream-adopt engine=${ttsHost?.state?.engine ?: "-"} gen=$turnGen chunkIdx=$chunkIdx")
                                 resetSegmentTrackClock()
                                 try { (tts as? SherpaTts)?.startStreaming() } catch (_: Throwable) {}
+                                // #651 engine adoption resets the chunker schedule (short first piece again).
+                                synchronized(sLock) {
+                                    val chunkProfile = TtsProfiles.chunkProfileFor(tts)
+                                    sChunkProfile = chunkProfile
+                                    if (chunkProfile != null) sChunker.use(chunkProfile) else sChunker.reset()
+                                }
                                 result = chunkOnce()
                             }
                             val wrote = result == ChunkResult.WROTE
@@ -3369,10 +3380,16 @@ class VoiceController(private val context: Context, private val session: HermesS
         if (tts?.supportsStreaming != true) return   // non-streaming TTS -> full-text fallback, no queue
         synchronized(sLock) {
             sAccum.append(delta)
-            // Cut on a clause seam or at the 30-char cap (StreamTextChunker). The rule
-            // reads the accumulated text only — never the clock, never where this delta
-            // ended — so the same reply chunks identically however the network packs it.
-            StreamTextChunker.drain(sAccum) { sQueue.add(Chunk(gen, it)); sQueued++ }
+            // Cut on sentence/clause boundaries: #651 SpeechChunker for chunk-profiled engines,
+            // legacy 12+/30-char StreamTextChunker for the rest. Both read the accumulated text
+            // only — never the clock, never where a delta ended — so the same reply chunks
+            // identically however the network packs it.
+            val chunkerProfile = sChunkProfile
+            if (chunkerProfile != null) {
+                sChunker.drain(sAccum) { sQueue.add(Chunk(gen, it)); sQueued++ }
+            } else {
+                StreamTextChunker.drain(sAccum) { sQueue.add(Chunk(gen, it)); sQueued++ }
+            }
             sLock.notifyAll()
         }
     }
@@ -3390,14 +3407,20 @@ class VoiceController(private val context: Context, private val session: HermesS
         synchronized(sLock) {
             // The end-of-turn flush: a genuine trailing full stop (held back because a
             // buffer-end dot is not a sentence end) and the short tail are spoken here.
-            for (tail in StreamTextChunker.flush(sAccum)) { sQueue.add(Chunk(gen, tail)); sQueued++ }
+            val tails = if (sChunkProfile != null) sChunker.flush(sAccum)
+            else StreamTextChunker.flush(sAccum)
+            for (tail in tails) { sQueue.add(Chunk(gen, tail)); sQueued++ }
             sFinal = true
             sLock.notifyAll()
         }
     }
     private fun stopStreaming() {
         streamed = false
-        synchronized(sLock) { sQueue.clear(); sQueued = 0; sClosed = true; sFinal = false; sAccum.setLength(0); sLock.notifyAll() }
+        synchronized(sLock) {
+            sQueue.clear(); sQueued = 0; sClosed = true; sFinal = false; sAccum.setLength(0)
+            sChunker.reset(); sChunkProfile = null
+            sLock.notifyAll()
+        }
     }
 
     // ---- 0.5.0-previewA: speech-locked transcript (display only) ----
@@ -3597,6 +3620,10 @@ class VoiceController(private val context: Context, private val session: HermesS
     // Streaming TTS: speak the reply as it streams (sync with the crawl), not after the
     // whole response lands. A worker plays sentence-chunks sequentially.
     private val sAccum = StringBuilder()
+    /** #651: the sentence-aware chunker for chunk-profiled engines (Supertonic). Legacy
+     *  [StreamTextChunker] remains for Piper until its own profile lane lands. */
+    private val sChunker = SpeechChunker(TtsProfiles.SUPERTONIC)
+    private var sChunkProfile: TtsProfile? = null
     /** #240: a queued sentence, stamped with the reply it belongs to. */
     private class Chunk(val gen: Long, val text: String)
     private val sQueue = java.util.ArrayDeque<Chunk>()

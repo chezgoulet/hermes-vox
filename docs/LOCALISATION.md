@@ -130,8 +130,9 @@ character count:
 - `maxLines`/`ellipsize` are allowed only where the structure needs a bounded slot (a
   one-line header or a filename), never as a character budget on translated copy.
 - Touch targets keep at least `48dp`; font scaling is respected.
-- The 30-character TTS chunk cap (`StreamTextChunker`) is a speech-prosody/playback limit,
-  not a UI character cap; it is governed by its own tests, not this clause.
+- TTS chunking (`SpeechChunker` for profiled Supertonic, legacy `StreamTextChunker` for Piper)
+  is a speech-prosody/playback limit, not a UI character cap; it is governed by its own tests,
+  not this clause.
 
 ## Verification
 

@@ -214,7 +214,7 @@ internal object StreamTextChunker {
     }
 }
 
-private val STREAM_CHUNK_ABBREVIATIONS = setOf(
+internal val STREAM_CHUNK_ABBREVIATIONS = setOf(
     "mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs", "etc",
     "approx", "dept", "inc", "ltd", "co", "ave", "blvd", "mt",
     "e.g", "i.e", "cf", "al", "fig", "no", "pp", "vol",

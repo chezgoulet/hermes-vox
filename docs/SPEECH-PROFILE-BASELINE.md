@@ -186,13 +186,49 @@ conservative chars/s. `First worst s` is the first chunk target at worst speed.
    `unavailable-measurement/declared-bound` label and Piper Spanish
    `unavailable` row stay truthful.
 
+## Lane 1 implementation — #651 core (2026-12-30)
+
+Lane 1 keeps the Lane 0 model above and compiles it into product code (no JSON loader, no
+whole-reply synthesis):
+
+- `TtsProfile.kt` compiles `TtsProfiles.SUPERTONIC` (chunked) and `TtsProfiles.SYSTEM`
+  (whole utterance). `TtsProfiles.forVoice()` is the extension point; Piper remains on the
+  legacy `StreamTextChunker` path until the piper-restore lane adds its own measured values.
+- The shipped Supertonic profile uses the conservative rate **12.0 chars/s** (not the host
+  14.5 prose point or 13.79 sweep point) and **9.6 chars/s** for the declared fr/es bound.
+  Schedule: first **24**, min **12**, max **60**, growth **3.0×**, `silenceScale` **0.2**,
+  lead trim **20 ms**, tail trim **30 ms**, seam gap **30 ms**.
+- Worst-case track arithmetic uses the slowest shipped combination — Deep **0.88** (stricter
+  than the baseline's modeled 0.9), TENSE **0.92**, user `speech_rate` **0.7** = **0.56672**:
+  `max(1.1 s, 60 / (9.6 × 0.56672)) = 11.03 s`; × 1.5 headroom = **16.54 s**, rounded up to
+  **17.0 s** (`audioTrackSeconds`). Actual headroom is **1.54×**. The stream track is built
+  from this field, not a global 4 s constant.
+- `SpeechChunker.kt` replaces the flat clause/cap cutter for Supertonic: short first chunk
+  (complete sentence or first clause, else word-boundary at the target), sentence-preferred
+  later chunks with bounded growth, clause fallback only when the target window is reached,
+  explicit buffer-end dot handling (wait below target, settle word-final dot at target so
+  there is no mid-reply stall), and `reset()` at stream begin/flush/stop/engine adoption.
+- `AudioSeam.kt` trims lead/tail silence to the profile margins and prepends the seam gap
+  between streamed chunks; one-shot `play()` uses the same trim (no gap). `SherpaTts` applies
+  the user `speech_rate` (0.7–2.0/0.1) on top of Delivery × mood, and System TTS uses it too.
+- `scripts/speech_profile_bench.py --check` now verifies the compiled `TtsProfile` constants
+  against the baseline arithmetic and fails if the track/field drift. The full gate runs it.
+
+The Lane 0 “live code” 4 s track and flat 30-char cap remain truthful for the legacy
+`StreamTextChunker`/Piper path; the Supertonic path above is the 0.11 replacement. Evidence,
+commands and the pending owner listening pass are recorded in
+`docs/evidence/651-speech-chunking.md`.
+
 ## Verification
 
 - `python3 scripts/speech_profile_bench.py --selftest` prints
   `speech-profile-bench self-test: OK` and checks the 168-row grid, extremes,
   schedule arithmetic, 1.1 s floor and headroom.
+- `python3 scripts/speech_profile_bench.py --check` prints
+  `speech-profile-bench --check: OK` and verifies the compiled `TtsProfile` constants and
+  track headroom in `android/app/src/main/java/com/hermesvox/TtsProfile.kt`.
 - `python3 scripts/test_speech_profile_bench.py` covers the arithmetic,
   measured-vs-declared rate separation, profile worst-case/caps, report hook
-  (`--report`, `--json`) and selftest CLI; it runs in `scripts/gate.sh`.
-- `bash scripts/gate.sh` remains the full gate; no live chunker, engine or UI
-  file is changed by this baseline.
+  (`--report`, `--json`), selftest and `--check` CLI; it runs in `scripts/gate.sh`.
+- `bash scripts/gate.sh` remains the full gate, including the Kotlin unit suite
+  (`SpeechChunkerTest`, `TtsProfileTest`) and `speech_profile_bench.py --check`.

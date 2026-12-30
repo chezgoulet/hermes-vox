@@ -1,0 +1,250 @@
+package com.hermesvox
+
+/**
+ * SpeechChunker — the #651 sentence-aware streaming chunker.
+ *
+ * The 0.10 [StreamTextChunker] was a flat 12+/30-char clause cutter tuned for Piper. Supertonic
+ * 3's prosody wants sentences, not 2-second fragments, while the first piece still has to be
+ * short for latency. This chunker is profile-driven ([TtsProfile]) and stateful only for the
+ * bounded growth schedule; the *text* rule remains a pure function of the accumulated prefix:
+ *
+ *  1. A short first chunk: sentence seam if already complete, else the first clause once the
+ *     buffer holds min chars, else a word-boundary cut at the first target.
+ *  2. Later chunks prefer the earliest complete sentence ending inside the current target
+ *     window; growth is bounded by `previous actual length × growth` and the profile max.
+ *  3. A clause seam is a fallback only when the target window is reached without a sentence
+ *     ending (keeps latency bounded without chopping a live sentence on every comma).
+ *  4. No token is split, no punctuation-only chunk is emitted, and a buffer-end full stop is
+ *     held only while the buffer is shorter than the target. Once the target is reached an
+ *     unambiguous word-final dot is accepted (and otherwise the word-boundary cut happens),
+ *     so the stream cannot stall mid-reply on a trailing period.
+ *  5. [reset] is called at stream begin/flush/stop/engine adoption; the schedule restarts at
+ *     short first-chunk sizing after every boundary.
+ */
+class SpeechChunker(initialProfile: TtsProfile = TtsProfiles.SUPERTONIC) {
+
+    var profile: TtsProfile = initialProfile
+        private set
+
+    private var chunkIndex = 0
+    private var targetChars: Int = initialProfile.firstChunkTarget.coerceAtLeast(1)
+
+    /** Adopt a profile and restart the schedule (engine adoption / stream begin). */
+    fun use(profile: TtsProfile) {
+        this.profile = profile
+        reset()
+    }
+
+    /** Restart the growth schedule for a new stream/engine. */
+    fun reset() {
+        chunkIndex = 0
+        targetChars = profile.firstChunkTarget.coerceAtLeast(1)
+    }
+
+    /** The current (bounded) target for the next chunk; exposed for tests. */
+    fun currentTargetChars(): Int = targetChars.coerceIn(minChars(), maxChars())
+
+    private fun minChars(): Int = profile.minChunkChars.coerceIn(1, maxChars())
+    private fun maxChars(): Int = maxOf(1, profile.maxChunkChars)
+
+    /** Exclusive end of the next chunk to speak, or -1 while it must keep accumulating. */
+    fun nextChunkEnd(s: CharSequence): Int = nextChunkEnd(s, final = false)
+
+    private fun nextChunkEnd(s: CharSequence, final: Boolean): Int {
+        if (s.isEmpty()) return -1
+        val max = maxChars()
+        val min = minChars()
+        val target = currentTargetChars()
+        if (!final && s.length < min) return -1
+
+        // While live and shorter than the target, a complete sentence (or the first clause)
+        // may still be emitted early: it is found from the prefix, so delta packing cannot
+        // change the result.
+        val earlyLimit = minOf(max, s.length)
+        if (!final && s.length < target) {
+            val sentence = firstSentenceSeam(s, min, earlyLimit, final, target)
+            if (sentence >= 0) return sentence + 1
+            if (chunkIndex == 0) {
+                val clause = firstClauseSeam(s, min, earlyLimit, final, earliest = true)
+                if (clause >= 0) return clause + 1
+            }
+            return -1
+        }
+
+        // The target window is full (or the buffer is final): decisions now use the fixed
+        // target window, never unread text beyond it, so streaming and whole-text agree.
+        val limit = minOf(target, s.length)
+        val sentence = firstSentenceSeam(s, min, limit, final, target)
+        if (sentence >= 0) return sentence + 1
+
+        val clause = firstClauseSeam(s, min, limit, final, earliest = chunkIndex == 0)
+        if (clause >= 0) return clause + 1
+
+        if (final && s.length <= limit) return s.length
+        return capCut(s, limit, final)
+    }
+
+    /** Hand every complete chunk in [acc] to [emit], consuming it from [acc]. */
+    fun drain(acc: StringBuilder, emit: (String) -> Unit) = drainInto(acc, final = false, emit = emit)
+
+    private fun drainInto(acc: StringBuilder, final: Boolean, emit: (String) -> Unit) {
+        while (acc.isNotEmpty() && acc[0].isWhitespace()) acc.deleteCharAt(0)
+        while (true) {
+            val end = nextChunkEnd(acc, final)
+            if (end <= 0) return
+            val chunk = acc.substring(0, end).trim()
+            acc.delete(0, end)
+            while (acc.isNotEmpty() && acc[0].isWhitespace()) acc.deleteCharAt(0)
+            if (chunk.any { it.isLetterOrDigit() }) {
+                emit(chunk)
+                advance(chunk.length)
+            }
+        }
+    }
+
+    private fun advance(actualChars: Int) {
+        chunkIndex++
+        val grown = Math.round(actualChars * profile.growth).toInt()
+        targetChars = grown.coerceIn(minChars(), maxChars())
+    }
+
+    /** End of turn: finish the tail with settled dot handling, then reset the schedule. */
+    fun flush(acc: StringBuilder): List<String> {
+        val out = ArrayList<String>()
+        drainInto(acc, final = true) { out += it }
+        val rest = acc.toString().trim()
+        acc.setLength(0)
+        if (rest.any { it.isLetterOrDigit() }) out += rest
+        reset()
+        return out
+    }
+
+    /** Test/tooling helper: chunks of a whole string, deterministic from a fresh schedule. */
+    fun chunkAll(text: String): List<String> {
+        reset()
+        val acc = StringBuilder(text)
+        val out = ArrayList<String>()
+        drain(acc) { out += it }
+        out += flush(acc)
+        return out
+    }
+
+    private enum class Dot { SENTENCE, NOT_SENTENCE, NEEDS_MORE }
+
+    /**
+     * Earliest sentence-ending punctuation in [from, to). A live buffer-end dot is settled only
+     * once the buffer has reached the target (or at end of turn); below that it waits for the
+     * next delta, and abbreviations/initials/numbers are never sentence ends.
+     */
+    private fun firstSentenceSeam(s: CharSequence, from: Int, to: Int, final: Boolean, target: Int): Int {
+        var i = from
+        val end = minOf(to, s.length)
+        while (i < end) {
+            when (s[i]) {
+                '!', '?', '\n' -> if (speakable(s, i + 1)) return i
+                '.' -> when (dotKind(s, i, final, target)) {
+                    Dot.SENTENCE -> if (speakable(s, i + 1)) return i
+                    Dot.NOT_SENTENCE -> {}
+                    Dot.NEEDS_MORE -> return -1
+                }
+            }
+            i++
+        }
+        return NO_SEAM
+    }
+
+    /** Clause punctuation only; used as a latency fallback when no sentence ends in the window. */
+    private fun firstClauseSeam(s: CharSequence, from: Int, to: Int, final: Boolean, earliest: Boolean): Int {
+        var found = NO_SEAM
+        var i = from
+        val end = minOf(to, s.length)
+        while (i < end) {
+            val hit = when (s[i]) {
+                '—', '–' -> speakable(s, i + 1)
+                '-' -> i > 0 && s[i - 1].isWhitespace() && i + 1 < s.length &&
+                    s[i + 1].isWhitespace() && speakable(s, i + 1)
+                ',', ';', ':' -> when {
+                    i + 1 >= s.length -> final && speakable(s, i + 1)
+                    s[i + 1].isWhitespace() -> speakable(s, i + 1)
+                    else -> false
+                }
+                else -> false
+            }
+            if (hit) {
+                if (earliest) return i
+                found = i
+            }
+            i++
+        }
+        return found
+    }
+
+    /** Word-boundary cut at [limit]; a single token longer than the cap is never split. */
+    private fun capCut(s: CharSequence, limit: Int, final: Boolean): Int {
+        val lim = minOf(limit, s.length)
+        var ws = lim - 1
+        while (ws >= 0 && !s[ws].isWhitespace()) ws--
+        if (ws > 0 && speakable(s, ws)) {
+            var k = ws
+            while (k < s.length && s[k].isWhitespace()) k++
+            if (k >= s.length) return if (final) ws else -1
+            var t = k
+            while (t < s.length && !s[t].isWhitespace()) t++
+            if ((k until t).any { s[it].isLetterOrDigit() }) return ws
+            if (t >= s.length && !final) return -1
+            var w = ws - 1
+            while (w >= 0 && !s[w].isWhitespace()) w--
+            return if (w > 0) w else t
+        }
+        return firstSpeakableTokenEnd(s, final)
+    }
+
+    /** Exclusive end of the first whitespace-delimited token with a letter/digit, or -1. */
+    private fun firstSpeakableTokenEnd(s: CharSequence, final: Boolean): Int {
+        var i = 0
+        while (i < s.length) {
+            while (i < s.length && s[i].isWhitespace()) i++
+            val start = i
+            while (i < s.length && !s[i].isWhitespace()) i++
+            if (i >= s.length) return if (final) i else -1
+            if ((start until i).any { s[it].isLetterOrDigit() }) return i
+        }
+        return -1
+    }
+
+    private fun speakable(s: CharSequence, end: Int): Boolean {
+        for (k in 0 until minOf(end, s.length)) if (s[k].isLetterOrDigit()) return true
+        return false
+    }
+
+    private fun dotKind(s: CharSequence, i: Int, final: Boolean, target: Int): Dot {
+        val j = i + 1
+        // Buffer-end (or whitespace-tail) dot: an explicit decision. Below target wait for the
+        // next delta; at target/final settle it if the token is a normal word, not an
+        // abbreviation or a single initial.
+        if (j >= s.length || s.substring(j).all { it.isWhitespace() }) {
+            if (!final && s.length < target) return Dot.NEEDS_MORE
+            return if (isAbbreviationToken(s, i)) Dot.NOT_SENTENCE else Dot.SENTENCE
+        }
+        if (!s[j].isWhitespace()) return Dot.NOT_SENTENCE
+        var k = j
+        while (k < s.length && s[k].isWhitespace()) k++
+        if (k >= s.length) {
+            if (!final && s.length < target) return Dot.NEEDS_MORE
+            return if (isAbbreviationToken(s, i)) Dot.NOT_SENTENCE else Dot.SENTENCE
+        }
+        if (!s[k].isLetter()) return Dot.NOT_SENTENCE
+        return if (isAbbreviationToken(s, i)) Dot.NOT_SENTENCE else Dot.SENTENCE
+    }
+
+    private fun isAbbreviationToken(s: CharSequence, dot: Int): Boolean {
+        var w = dot - 1
+        while (w >= 0 && (s[w].isLetterOrDigit() || s[w] == '.')) w--
+        val token = s.substring(w + 1, dot).lowercase()
+        return token.length <= 1 || token in STREAM_CHUNK_ABBREVIATIONS
+    }
+
+    companion object {
+        private const val NO_SEAM = -1
+    }
+}

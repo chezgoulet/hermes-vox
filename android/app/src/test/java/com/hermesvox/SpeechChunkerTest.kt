@@ -1,0 +1,185 @@
+package com.hermesvox
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+/**
+ * #651: the sentence-aware chunker's shape, growth, resets, buffer-end dot handling and
+ * delta-independence. The profile under test is the compiled Supertonic profile.
+ */
+class SpeechChunkerTest {
+
+    private val profile = TtsProfiles.SUPERTONIC
+
+    @Test
+    fun first_chunk_is_short_a_complete_sentence_or_the_first_clause() {
+        val shortSentence = "Bonjour tout le monde. La suite arrive après."
+        val chunks = SpeechChunker(profile).chunkAll(shortSentence)
+        assertEquals("Bonjour tout le monde.", chunks.first())
+        assertTrue("first piece should be short: ${chunks.first()}", chunks.first().length <= profile.firstChunkTarget + 2)
+
+        val clauseFirst = "Voici la première étape, puis la deuxième étape se termine ici."
+        val clauses = SpeechChunker(profile).chunkAll(clauseFirst)
+        assertEquals("Voici la première étape,", clauses.first())
+        assertTrue("clause fallback must respect the minimum", clauses.first().length >= profile.minChunkChars)
+    }
+
+    @Test
+    fun later_chunks_prefer_a_sentence_over_an_earlier_clause() {
+        val text = "Bonjour tout le monde. Voici une phrase avec une virgule, puis la fin arrive ici."
+        val chunks = SpeechChunker(profile).chunkAll(text)
+        assertEquals(2, chunks.size)
+        assertEquals("Bonjour tout le monde.", chunks[0])
+        assertEquals("Voici une phrase avec une virgule, puis la fin arrive ici.", chunks[1])
+    }
+
+    @Test
+    fun growth_is_bounded_by_the_profile_cap_and_resets_between_streams() {
+        val long = "un texte sans aucune ponctuation qui continue encore et encore pendant longtemps " +
+            "pour verifier la croissance bornee des morceaux successifs du discours"
+        val chunker = SpeechChunker(profile)
+        val chunks = chunker.chunkAll(long)
+        assertTrue("expected several chunks: $chunks", chunks.size >= 3)
+        assertTrue(
+            "first chunk over the first target: <${chunks.first()}>",
+            chunks.first().length <= profile.firstChunkTarget,
+        )
+        for (c in chunks) {
+            assertTrue("chunk over max ${profile.maxChunkChars}: <$c>", c.length <= profile.maxChunkChars)
+        }
+        assertTrue("chunks should grow past the first target: ${chunks.map { it.length }}",
+            chunks.drop(1).any { it.length > chunks.first().length })
+        // chunkAll ends with flush, which resets the schedule to the first target.
+        assertEquals(profile.firstChunkTarget, chunker.currentTargetChars())
+
+        val acc = StringBuilder(long)
+        val out = ArrayList<String>()
+        chunker.drain(acc) { out += it }
+        assertTrue(out.isNotEmpty())
+        chunker.reset()
+        assertEquals(profile.firstChunkTarget, chunker.currentTargetChars())
+        val again = ArrayList<String>()
+        chunker.drain(StringBuilder(long)) { again += it }
+        assertEquals("reset reproduces the same first chunks", out, again)
+    }
+
+    @Test
+    fun buffer_end_dot_waits_below_target_and_settles_at_target_without_stalling() {
+        val live = SpeechChunker(profile)
+        val acc = StringBuilder("Le serveur est prêt.")
+        assertEquals("a live buffer-end dot below target waits", -1, live.nextChunkEnd(acc))
+        acc.append(" ")
+        assertEquals(-1, live.nextChunkEnd(acc))
+        acc.append("On continue.")
+        assertEquals(acc.indexOf('.') + 1, live.nextChunkEnd(acc))
+
+        // A word-final dot that reaches the target is accepted at once: no mid-reply stall.
+        val atTarget = SpeechChunker(profile)
+        val targetEndingDot = "Bonjour à tous les amis."
+        assertEquals(profile.firstChunkTarget, targetEndingDot.length)
+        assertEquals(targetEndingDot.length, atTarget.nextChunkEnd(targetEndingDot))
+
+        // An abbreviation at a buffer end is still not a sentence end.
+        val abbrev = SpeechChunker(profile)
+        val dr = "Voir avec le Dr."
+        assertEquals(-1, abbrev.nextChunkEnd(dr))
+        val withDr = SpeechChunker(profile).chunkAll("Voir le Dr. Chen arrive ici.")
+        assertEquals("Voir le Dr. Chen arrive ici.", withDr.joinToString(" "))
+        assertFalse(withDr.any { it.trimEnd().endsWith("Dr.") })
+    }
+
+    @Test
+    fun numbers_emails_and_abbreviations_are_not_seams() {
+        val text = "Le Dr. Chen a écrit à pierre.cosson@exemple.fr avant 9h30, " +
+            "avec 71.5% de réussite et 1,000 essais."
+        val chunks = SpeechChunker(profile).chunkAll(text)
+        assertTrue(chunks.any { it.contains("pierre.cosson@exemple.fr") })
+        assertTrue(chunks.any { it.contains("71.5%") })
+        assertTrue(chunks.any { it.contains("1,000") })
+        assertFalse(chunks.any { it.trimEnd().endsWith("Dr.") })
+    }
+
+    @Test
+    fun no_word_is_lost_or_split_and_punctuation_only_is_never_spoken() {
+        val texts = listOf(
+            "Bonjour. Comment vas-tu aujourd'hui ? J'ai vérifié le serveur NUC1 : la charge " +
+                "CPU est de 71.5%, la mémoire va bien.",
+            "C'est exact — la version 1.2.3 est stable ; il reste deux points à voir, dont " +
+                "le déploiement et les tests.",
+            "Un texte sans aucune ponctuation qui continue longtemps et qui doit tout de même " +
+                "être découpé par le profil de soixante caractères.",
+            "pierre.cosson@a-very-long-domain.example.com fin",
+            "— ! ... Bonjour tout le monde",
+            "   ",
+            "",
+        )
+        val chunker = SpeechChunker(profile)
+        for (text in texts) {
+            val chunks = chunker.chunkAll(text)
+            val want = text.trim().replace(Regex("\\s+"), " ")
+            if (want.isEmpty()) {
+                assertEquals(emptyList<String>(), chunks)
+                continue
+            }
+            assertEquals("<$text>", want, chunks.joinToString(" "))
+            for (c in chunks) {
+                assertTrue("punctuation-only chunk <$c>", c.any { it.isLetterOrDigit() })
+            }
+        }
+        val longEmail = "pierre.cosson@a-very-long-domain.example.com"
+        val withEmail = SpeechChunker(profile).chunkAll("Écris à $longEmail demain")
+        assertTrue("email must stay one token: $withEmail", withEmail.any { it == longEmail })
+    }
+
+    @Test
+    fun chunking_is_independent_of_delta_packing() {
+        val texts = listOf(
+            "Bonjour. Comment vas-tu aujourd'hui ? J'ai vérifié le serveur NUC1 : la charge CPU est de 71.5%.",
+            "Le Dr. Chen a envoyé un courriel à pierre.cosson@gmail.com avant 9h30. Peux-tu le rappeler ?",
+            "Oui.",
+            "Un texte sans aucune ponctuation qui continue longtemps et qui doit être découpé.",
+            "— ! ... Bonjour tout le monde",
+        )
+        val rnd = Random(0x651)
+        for (text in texts) {
+            val whole = SpeechChunker(profile).chunkAll(text)
+            for (maxPart in listOf(1, 2, 4, 8)) {
+                repeat(300) {
+                    val acc = StringBuilder()
+                    val out = ArrayList<String>()
+                    val chunker = SpeechChunker(profile)
+                    var i = 0
+                    while (i < text.length) {
+                        val end = minOf(text.length, i + 1 + rnd.nextInt(maxPart))
+                        acc.append(text, i, end)
+                        chunker.drain(acc) { out += it }
+                        i = end
+                    }
+                    out += chunker.flush(acc)
+                    assertEquals("text=<$text> maxPart=$maxPart", whole, out)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun profile_adoption_resets_the_schedule() {
+        val chunker = SpeechChunker(profile)
+        val acc = StringBuilder("Un texte suffisamment long pour faire avancer la cible de départ au-delà de vingt-quatre caractères ")
+        val out = ArrayList<String>()
+        // Consume enough whole chunks to grow the target.
+        repeat(3) {
+            acc.append("un autre morceau de texte sans ponctuation qui avance encore ")
+            chunker.drain(acc) { out += it }
+        }
+        assertTrue(out.isNotEmpty())
+        val before = chunker.currentTargetChars()
+        assertNotEquals(profile.firstChunkTarget, before)
+        chunker.use(profile)
+        assertEquals(profile.firstChunkTarget, chunker.currentTargetChars())
+    }
+}
