@@ -40,10 +40,10 @@
   match: 'DEFAULT_MASTER\s*=\s*false'
 
 - id: version-name
-  says: "0.10.0"
+  says: "0.10.1"
   doc: docs/MILESTONES.md
   file: android/app/build.gradle
-  match: 'versionName\s+"0\.10\.0"'
+  match: 'versionName\s+"0\.10\.1"'
 
 - id: claim-guard-every-lane
   says: "false-action-claim"
@@ -521,6 +521,18 @@
   doc: docs/FDROID.md
   file: scripts/build-sherpa-from-source.sh
   match: 'SHERPA_COMMIT=4d40f91e0ddedf4bc7937aee5a2ca5862785a745'
+
+- id: ship-piper-espeak-pin
+  says: "ed530aa113046142eb5115cf2fc9157854d0ffe1"
+  doc: docs/REPRODUCIBLE.md
+  file: scripts/build-piper-phonemize.sh
+  match: 'ESPEAK_URL=.*ed530aa113046142eb5115cf2fc9157854d0ffe1'
+
+- id: ship-piper-phonemize-pin
+  says: "f3ff95afc03640bc1399e113e83361192a2fafb4"
+  doc: docs/REPRODUCIBLE.md
+  file: scripts/build-piper-phonemize.sh
+  match: 'PIPER_URL=.*f3ff95afc03640bc1399e113e83361192a2fafb4'
 
 - id: ship-sherpa-source-property
   says: "hermesvox.sherpaSource"

@@ -12,9 +12,9 @@ A **recipe** here is one YAML file — [`docs/fdroiddata/com.hermesvox.yml`](fdr
 in this repository, `metadata/com.hermesvox.yml` in `fdroiddata`. The copy in this tree is a
 draft that has not been submitted.
 
-**Path B** is the name this repository uses for building sherpa-onnx, the on-device speech
-runtime, from source inside the build. It is the only path F-Droid accepts; it is why the release
-and this recipe share a build.
+**Path B** is the name this repository uses for building the speech runtimes — sherpa-onnx and
+the side-by-side GPL-3.0 Piper espeak-ng phonemizer — from source inside the build. It is the only
+path F-Droid accepts; it is why the release and this recipe share a build.
 
 ## What you need
 
@@ -33,19 +33,25 @@ build time. The development path does exactly that: `scripts/fetch-runtime.sh` d
 prebuilt `sherpa-onnx-2.0.4.aar` and checks its SHA-256. That artifact is fine for the gate, CI
 and nightlies, and F-Droid does not accept it in a recipe.
 
-Path B replaces it with three pinned inputs:
+Path B replaces them with pinned inputs:
 
 - **The source**: `third_party/sherpa-onnx`, a git submodule at sherpa-onnx **v2.0.4, commit
   `4d40f91e0ddedf4bc7937aee5a2ca5862785a745`**. A submodule rather than an `srclibs:` entry, so
   the pin lives in this repository's tree and F-Droid's `submodules: true` checkout builds the
   same commit as our release, with nothing cloned during the build.
-- **The compiler**: NDK r28c, `28.2.13676358`. The script warns if `ANDROID_NDK` points at any
-  other NDK, because a different compiler cannot reproduce our library.
+- **Piper's GPL-3.0 phonemizer sources**: the `csukuangfj/espeak-ng` fork commit `ed530aa…`
+  and `csukuangfj/piper-phonemize` commit `f3ff95…`, fetched by
+  `scripts/build-piper-phonemize.sh` at pinned URLs with pinned SHA-256 checksums. They build
+  `libpiper_phonemize.so`; sherpa-onnx 2.0.4 keeps the Piper VITS path but no longer links
+  espeak-ng, so the phonemes arrive through `GenerationConfig.phonemeCodepoints`. This is the
+  GPL-3.0 code that makes the combined app GPL-3.0.
+- **The compiler**: NDK r28c, `28.2.13676358`. The scripts warn if `ANDROID_NDK` points at any
+  other NDK, because a different compiler cannot reproduce our libraries.
 - **ONNX Runtime**: `com.microsoft.onnxruntime:onnxruntime-android:1.27.0` from Maven Central,
   SHA-256 `077dec5e2d821234c7dc0aba584bec8f999854b546c754cab93a90741c56fbeb`. This is the same
   artifact the app depends on at runtime, and the sources are compiled against its headers.
 
-`scripts/build-sherpa-from-source.sh` does the build:
+`scripts/build-sherpa-from-source.sh` does the build and then runs `scripts/build-piper-phonemize.sh`:
 
 ```sh
 git submodule update --init --depth 1 third_party/sherpa-onnx
@@ -56,7 +62,9 @@ It exports the submodule with `git archive` into `android/.sherpa-build` (upstre
 inside the source tree; the export keeps the submodule clean and the mapped path identical on
 every host), compiles `arm64-v8a` and `armeabi-v7a`, and stages the result in
 `android/sherpa-src/` — the JNI library per ABI plus upstream's Kotlin API as source, which the
-prebuilt AAR carried as `classes.jar`. The output is gitignored.
+prebuilt AAR carried as `classes.jar`. It then builds the Piper phonemizer into
+`android/piper-src/jniLibs/<abi>/libpiper_phonemize.so` with the same NDK and reproducibility
+flags. Both outputs are gitignored.
 
 Two flags make the library reproducible: `-ffile-prefix-map=$WORK=/sherpa-build` keeps the build
 directory out of the binary, and `-Wl,--build-id=none` removes the build-id, which lld derives
@@ -85,7 +93,7 @@ the prebuilt AAR could not be reproduced by the store.
 
 | Field | Value | Why |
 |---|---|---|
-| `License` | `GPL-3.0-only` | Hermes Vox is GPL-3.0; 0.10.0 and prior releases remain GPL-3.0. `NOTICE` lists every component. |
+| `License` | `GPL-3.0-only` | Hermes Vox is GPL-3.0; 0.10.0 and prior releases remain GPL-3.0. 0.10.1 restores Piper with the GPL-3.0 espeak-ng phonemizer under the same licence. `NOTICE` lists every component. |
 | `Categories` | `Connectivity` | The app connects to a gateway the user runs. |
 | `Repo`, `RepoType` | `git`, `https://github.com/chezgoulet/hermes-vox.git` | The source of every version. |
 | `Binaries` | `…/releases/download/v%v/hermes-vox-%v.apk` | The APK we publish; the reference file F-Droid compares its rebuild against. |
@@ -165,9 +173,9 @@ code or assets. The recipe sets no `AntiFeatures:` key, because none apply. The 
 | Does it show ads? | No. No advertising dependency is declared in `android/app/build.gradle`, and the app contacts no ad host. |
 | Does it track the user? | No. There is no analytics, telemetry or crash-reporting SDK (`PRIVACY.md` §5). The app contacts the gateway the user configures, and the model hosts the user downloads from. |
 | Does it depend on a non-free network service? | No. It has no hosted service of its own; the gateway is the user's. Model downloads come from GitHub releases and Hugging Face, which are free network services. |
-| Is it a non-free dependency? | No. The shipped dependencies are Apache-2.0 and MIT; the app itself is GPL-3.0 and `NOTICE` lists every component. |
+| Is it a non-free dependency? | No. The shipped dependencies are Apache-2.0 and MIT, and the app itself is GPL-3.0 with the GPL-3.0 espeak-ng phonemizer for Piper; `NOTICE` lists every component. |
 | Does it ship non-free assets? | No model weights are in the APK. They are data, downloaded on first use from their upstream hosts (`ModelCatalog.kt`), and each row states its licence. The one row whose licence is a click-through — Nemotron, under the NVIDIA Open Model License — is gated on accepting it before download. |
-| Does it contain prebuilt binaries? | The speech runtime, the only native library the app's own build compiles, is built from the pinned submodule in the recipe. The rest of the native code ships in Maven artifacts: onnxruntime-android (Maven Central) and litertlm-android (Google Maven), the same artifacts the app depends on at runtime. |
+| Does it contain prebuilt binaries? | The speech runtimes — sherpa-onnx from the pinned submodule and the Piper espeak-ng phonemizer from the pinned archives — are built from source in the recipe. The rest of the native code ships in Maven artifacts: onnxruntime-android (Maven Central) and litertlm-android (Google Maven), the same artifacts the app depends on at runtime. |
 | Is the signature ours? | Yes. `Binaries:` plus `AllowedAPKSigningKeys` make F-Droid verify, and then serve, the APK we signed. |
 
 ## Where the submission stands

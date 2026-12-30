@@ -47,6 +47,17 @@ internal object ReleaseNotes {
 
     val ENTRIES: List<ReleaseNote> = listOf(
         ReleaseNote(
+            versionCode = 153,
+            versionName = "0.10.1",
+            title = "Piper voices restored",
+            bullets = listOf(
+                "Piper voices are back alongside Supertonic 3 and the system voice: en-US and the French Siwis, Tom and UPMC voices can be downloaded, selected and used under GPL-3.0.",
+                "Supertonic 3 remains the default on-device voice while experimental when it is installed; Piper is selectable and the fallback when Supertonic is not installed, and the system voice remains the fallback when no on-device voice model is installed.",
+                "A stored voice choice is kept: an existing Supertonic, Piper or system selection does not silently change.",
+            ),
+        ),
+
+        ReleaseNote(
             versionCode = 152,
             versionName = "0.10.0",
             title = "The Reset Release",

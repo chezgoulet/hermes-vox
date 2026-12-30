@@ -10,6 +10,7 @@ import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import java.io.File
 import kotlin.concurrent.thread
 
@@ -18,11 +19,20 @@ import kotlin.concurrent.thread
  * machinery is shared; a voice only decides how the engine is configured and how one phrase is
  * synthesized.
  *
- * Supertonic 3 is the on-device voice (ten built-in voices, 44.1 kHz, experimental). Piper was
- * removed with the sherpa-onnx 2.x runtime (GPL-free; 2.x dropped espeak-ng/phonemize).
+ * Supertonic 3 is the default on-device voice (ten built-in voices, 44.1 kHz, experimental).
+ * Piper voices are selectable alongside it and are the fallback when Supertonic is not installed.
+ * sherpa-onnx 2.0.4 dropped espeak-ng, so Piper runs through its VITS path with espeak-ng
+ * phonemes supplied by [PiperPhonemizer] (the side-by-side GPL-3.0 runtime).
  */
-enum class SherpaVoice(val modelId: String, val displayName: String) {
-    SUPERTONIC("supertonic", "Supertonic"),
+enum class SherpaVoice(val modelId: String, val displayName: String, val espeakVoice: String) {
+    PIPER("piper-lessac", "Piper", "en-us"),
+    // The fr-FR voices (#477). Same VITS runtime as PIPER — only the downloaded model
+    // differs — so they share one synthesis path and one set of speaker rules
+    // ([VoiceSpeakers]); UPMC is the one with two built-in speakers.
+    PIPER_SIWIS("piper-siwis", "Piper · fr-FR (Siwis)", "fr"),
+    PIPER_TOM("piper-tom", "Piper · fr-FR (Tom)", "fr"),
+    PIPER_UPMC("piper-upmc", "Piper · fr-FR (UPMC)", "fr"),
+    SUPERTONIC("supertonic", "Supertonic", "en-us"),
     ;
 
     val isSupertonic: Boolean get() = this == SUPERTONIC
@@ -32,9 +42,15 @@ enum class SherpaVoice(val modelId: String, val displayName: String) {
         fun fromModelId(modelId: String): SherpaVoice? =
             entries.firstOrNull { it.modelId == modelId.trim().lowercase() }
 
-        /** The engine behind a `tts` pref token. Unknown tokens resolve to null — the
-         *  caller decides what an unknown voice means, this never guesses. */
-        fun fromEngineToken(token: String): SherpaVoice? = fromModelId(token)
+        /** The engine behind a `tts` pref token. "piper" is the en-US LibriTTS-R voice
+         *  (the historical token); "piper-lessac" is its model id, accepted so a stored
+         *  model id and a stored token cannot disagree. Unknown tokens resolve to null —
+         *  the caller decides what an unknown voice means, this never guesses. */
+        fun fromEngineToken(token: String): SherpaVoice? {
+            val t = token.trim().lowercase()
+            if (t == "piper") return PIPER
+            return fromModelId(t)
+        }
     }
 }
 
@@ -154,13 +170,26 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
         VoiceSpeakers.resolve(speakers, voice, eng.numSpeakers())
 
     /** One phrase through the engine, with the voice's own controls. */
-    private fun synth(eng: OfflineTts, text: String): GeneratedAudio {
-        val m = mood
-        return eng.generateWithConfig(text, GenerationConfig().apply {
-            sid = speakerFor(eng)
-            speed = voiceSpeed * m.speed
-            silenceScale = m.silenceScale
-        })
+    private fun synth(eng: OfflineTts, text: String): GeneratedAudio = when {
+        voice.isSupertonic -> {
+            val m = mood
+            eng.generateWithConfig(text, GenerationConfig().apply {
+                sid = speakerFor(eng)
+                speed = voiceSpeed * m.speed
+                silenceScale = m.silenceScale
+            })
+        }
+        // Every Piper voice — en-US and fr-FR alike — is a VITS model driven by
+        // espeak-ng phoneme codepoints; 2.0.4 has no built-in text frontend.
+        else -> {
+            val codepoints = PiperPhonemizer.phonemize(text, voice.espeakVoice)
+                ?: throw IllegalStateException("piper phonemizer unavailable")
+            eng.generateWithConfig(text, GenerationConfig().apply {
+                phonemeCodepoints = codepoints
+                sid = speakerFor(eng)
+                speed = voiceSpeed
+            })
+        }
     }
 
     /** `tts_voice_usage` kill-switch (default false): route the playback AudioTracks
@@ -192,7 +221,46 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
     )
 
     override fun init(onReady: (Boolean) -> Unit) {
-        initSupertonic(onReady)
+        if (voice == SherpaVoice.SUPERTONIC) { initSupertonic(onReady); return }
+        thread {
+            try {
+                val model = File(dir, "model.onnx")
+                val tokens = File(dir, "tokens.txt")
+                val dataDir = File(dir, "espeak-ng-data")
+                if (!model.exists() || !tokens.exists() || !dataDir.isDirectory) {
+                    onReady(false); return@thread
+                }
+                // The model archive ships espeak-ng-data; initialise the side-by-side
+                // GPL phonemizer before the VITS engine warms up.
+                if (!PiperPhonemizer.init(dataDir.absolutePath)) {
+                    VoxLog.e("SherpaTts init failed: piper phonemizer unavailable")
+                    onReady(false); return@thread
+                }
+                val vits = OfflineTtsVitsModelConfig().apply {
+                    this.model = model.absolutePath
+                    this.tokens = tokens.absolutePath
+                    // dataDir is ignored by sherpa-onnx >= 2.0; phonemes arrive through
+                    // GenerationConfig.phonemeCodepoints.
+                    this.noiseScale = 0.667f
+                    this.noiseScaleW = 0.8f
+                    this.lengthScale = 1.0f
+                }
+                val modelCfg = OfflineTtsModelConfig(vits = vits, numThreads = ttsThreads, provider = "cpu")
+                val cfg = OfflineTtsConfig(modelCfg, "", "", 256, 1.0f)
+                // IMPORTANT: sherpa requires assetManager=null when loading from
+                // an absolute filesystem path (filesDir) — else it tries to read
+                // the file as an asset and aborts (issue #2562).
+                val eng = OfflineTts(null, cfg)
+                val warmMs = warm(eng)
+                tts = eng
+                VoiceSpeakers.noteCount(speakers, voice, eng.numSpeakers())
+                VoxLog.d("SherpaTts loaded: ${voice.modelId} speakers=${eng.numSpeakers()} threads=$ttsThreads cores=${Runtime.getRuntime().availableProcessors()} warmMs=$warmMs")
+                onReady(true)
+            } catch (e: Throwable) {
+                VoxLog.e("SherpaTts init failed: ${e.message}")
+                onReady(false)
+            }
+        }
     }
 
     /** READY MEANS WARM: one throwaway synthesis before the engine reports ready, so the first

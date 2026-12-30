@@ -59,7 +59,9 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      - name: Fetch the pinned sherpa-onnx runtime (sha256-verified)
+      - name: Install NDK r28c (Piper phonemizer build)
+        run: yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358" > /dev/null
+      - name: Fetch the pinned sherpa-onnx runtime (sha256-verified) and build Piper phonemizer
         run: bash scripts/fetch-runtime.sh
       - name: Build debug APK + unit tests
         working-directory: android
@@ -133,7 +135,7 @@ jobs:
         run: |
           git fetch --no-tags origin "$BASE_REF"
           changed="$(git diff --name-only "origin/$BASE_REF...HEAD")"
-          if printf '%s\n' "$changed" | grep -Eq '^(android/|scripts/(repro-check|fetch-runtime)\.sh$|libs/)'; then
+          if printf '%s\n' "$changed" | grep -Eq '^(android/|scripts/(repro-check|fetch-runtime|build-piper-phonemize)\.sh$|libs/)'; then
             echo "app=true" >> "$GITHUB_OUTPUT"
           else
             echo "app=false" >> "$GITHUB_OUTPUT"

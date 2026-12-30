@@ -31,6 +31,10 @@ class ModelSizesTest {
         "whisper-small-multi" to 639_387_718L,
         "parakeet-v2" to 482_468_385L,
         ModelCatalog.NEMOTRON_STREAM_ID to 463_945_198L,
+        "piper-lessac" to 82_038_311L,
+        "piper-siwis" to 67_207_459L,
+        "piper-tom" to 67_202_955L,
+        "piper-upmc" to 80_422_639L,
         "gemma-e2b" to 2_481_831_936L,
     )
 
@@ -54,7 +58,7 @@ class ModelSizesTest {
         // Guards against a size edit accidentally changing what "required" means.
         assertTrue(ModelCatalog.required.isNotEmpty())
         assertTrue(ModelCatalog.required.all { it.recommended })
-        for (id in listOf("supertonic",
+        for (id in listOf("supertonic", "piper-siwis", "piper-tom", "piper-upmc",
             "whisper-tiny-multi", "whisper-base-multi", "whisper-small-multi")) {
             val spec = ModelCatalog.blessed.first { it.id == id }
             assertEquals("$id stays an opt-in download", false, spec in ModelCatalog.required)

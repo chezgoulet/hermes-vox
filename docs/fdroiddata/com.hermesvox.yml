@@ -58,12 +58,16 @@ CurrentVersion: 0.9.1
 CurrentVersionCode: 147
 
 MaintainerNotes: |
-  The app's only native code of its own is the sherpa-onnx speech runtime, and it is built
-  from source here: the submodule third_party/sherpa-onnx pins v2.0.4 (commit 4d40f91),
-  scripts/build-sherpa-from-source.sh runs upstream's build-android-<abi>.sh for each ABI,
-  and onnxruntime is com.microsoft.onnxruntime:onnxruntime-android from Maven Central, the
-  same route as Ramblr and Marmalade. The prebuilt sherpa AAR the earlier releases used is
-  not fetched.
+  The app's own native code is the sherpa-onnx speech runtime plus Piper's GPL-3.0 espeak-ng
+  phonemizer, both built from source here. The submodule third_party/sherpa-onnx pins v2.0.4
+  (commit 4d40f91); scripts/build-sherpa-from-source.sh runs upstream's build-android-<abi>.sh
+  for each ABI and then scripts/build-piper-phonemize.sh builds espeak-ng (csukuangfj fork
+  ed530aa) and piper-phonemize (f3ff95a) with pinned source URLs and SHA-256 checksums into
+  libpiper_phonemize.so. sherpa-onnx 2.0.4 keeps the Piper VITS path but no longer links
+  espeak-ng, so the phonemizer runs beside it and supplies GenerationConfig.phonemeCodepoints.
+  onnxruntime is com.microsoft.onnxruntime:onnxruntime-android from Maven Central, the same
+  route as Ramblr and Marmalade. The prebuilt sherpa AAR the earlier releases used is not
+  fetched.
 
   sherpa-onnx's CMake downloads its C++ dependencies as source archives at configure time
   (kaldi-native-fbank, kissfft, kaldi-decoder, kaldifst, openfst, eigen,
@@ -76,8 +80,9 @@ MaintainerNotes: |
   litertlm-android (Google Maven, Apache-2.0) ships liblitertlm_jni.so for the on-device
   presence model. It is a Maven dependency like onnxruntime-android.
 
-  Speech, voice and presence models are not in the APK; the app downloads them on first
-  use from GitHub releases (k2-fsa/sherpa-onnx) and Hugging Face.
+  The Piper model archives carry the espeak-ng-data directory used at runtime. Speech, voice
+  and presence models are not in the APK; the app downloads them on first use from GitHub
+  releases (k2-fsa/sherpa-onnx) and Hugging Face.
 
   Reproducible: the sherpa library is compiled with -ffile-prefix-map and linked with
   --build-id=none, so it is byte-identical across build directories and clones. Our

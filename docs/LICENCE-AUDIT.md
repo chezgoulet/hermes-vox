@@ -1,6 +1,6 @@
 # Licence audit — MIT migration (M3)
 
-> **Status 2026-12-21 (D61):** the MIT relicense was withdrawn before release; Hermes Vox remains **GPL-3.0** (0.10.0 and prior releases). The M3 findings below remain as the audit record; the tree still contains no GPL-family third-party code or espeak-ng, and the DCO remains. Piper restoration is a separate engineering lane.
+> **Status 2026-12-30 (0.10.1):** the MIT relicense was withdrawn before release; Hermes Vox remains **GPL-3.0** (0.10.0 and prior releases). Piper was temporarily removed in 0.10.0 when sherpa-onnx 2.0.4 dropped espeak-ng; 0.10.1 restores it by building the GPL-3.0 espeak-ng fork into a side-by-side `libpiper_phonemize.so` beside the Apache-2.0 sherpa-onnx 2.0.4 runtime. The M3 findings below remain as the historical MIT audit record; the 0.10.1 tree and APK intentionally contain GPL-3.0 espeak-ng code, and the DCO remains.
 
 **Date:** 2026-12-18
 **Commit audited:** `86093b3d76892195d16b3641cae26fb29e170bb2` (`feat-mit-m3`, off `origin/testing`)
@@ -201,3 +201,30 @@ Recorded after the M4/M5 flip landed; the M3 findings above are kept intact as t
 - `.github/workflows/dco.yml` replaces the CLA check with a DCO 1.1 sign-off check.
 - The living GPL-only prose and metadata named above are flipped to MIT (D57).
 - Open items for M4/M5: none.
+
+
+## 0.10.1 addendum (2026-12-30) — Piper restored under GPL-3.0
+
+0.10.0 shipped without Piper because sherpa-onnx 2.0.4 removed espeak-ng; D61 kept the app
+GPL-3.0 and recorded Piper restoration as a separate lane (issue #653). 0.10.1 restores Piper
+without reverting the 2.0.4 runtime or Supertonic 3:
+
+- **Runtime finding.** The pinned `sherpa-onnx-2.0.4.aar` still has the VITS/Piper model path
+  (`OfflineTtsVitsModelConfig`, `RunVitsPiperOrCoqui`) but no espeak-ng frontend: its warning
+  says to pass pre-phonemized Unicode codepoints through `GenerationConfig.phonemeCodepoints`
+  with an external phonemizer such as `piper_phonemize`. The AAR native libraries contain no
+  espeak-ng symbols or data (the M3 scan above).
+- **Implementation.** `scripts/build-piper-phonemize.sh` builds the pinned
+  `csukuangfj/espeak-ng` fork (`ed530aa…`) statically with the pinned `piper-phonemize`
+  wrapper (`f3ff95…`) and `android/app/src/main/cpp/piper_phonemizer.cpp` into
+  `libpiper_phonemize.so` for each ABI. `SherpaTts` loads Piper's VITS model on the 2.0.4
+  runtime and feeds `PiperPhonemizer` codepoints to `generationConfig.phonemeCodepoints`.
+  The model archive supplies `espeak-ng-data`.
+- **Licence.** espeak-ng is GPL-3.0 and the app is GPL-3.0, so the combined work is
+  distributed under GPL-3.0. `NOTICE` lists espeak-ng, piper-phonemize (MIT wrapper logic) and
+  the restored Piper models, including the French voices' CC BY 4.0 / AGPLv3 / CC BY-SA 4.0
+  attribution. This tree/APK is intentionally not MIT-clean; the M3/M5 MIT migration did not
+  ship.
+- **What did not change.** Supertonic 3 remains the on-device default while experimental when
+  installed, the system voice remains the fallback, and 0.10.0's alpha/Phone-tools/Supertonic 3
+  work is untouched. The 0.11 Phone-tools removal and chunker changes are not in this patch.

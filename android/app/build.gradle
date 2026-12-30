@@ -27,8 +27,8 @@ android {
         applicationId "com.hermesvox"
         minSdkVersion 24
         targetSdkVersion 34
-        versionCode 152
-        versionName "0.10.0"
+        versionCode 153
+        versionName "0.10.1"
         // Instrumented tests are the on-device measurement path (docs/PRESENCE-BENCH.md):
         // they need a device, so gate.sh never runs them, and they never ship in an APK.
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -126,6 +126,14 @@ tasks.withType(Test).configureEach {
     systemProperty 'javax.net.ssl.trustStorePassword', 'test-only'
     systemProperty 'javax.net.ssl.trustStoreType', 'PKCS12'
 }
+
+// 0.10.1: Piper's side-by-side GPL-3.0 espeak-ng phonemizer, built by
+// scripts/build-piper-phonemize.sh (called by fetch-runtime.sh and build-sherpa-from-source.sh).
+def piperJni = new File(repoRoot, "android/piper-src/jniLibs")
+if (!piperJni.isDirectory()) {
+    throw new GradleException("android/piper-src/jniLibs is missing — run bash scripts/build-piper-phonemize.sh")
+}
+android.sourceSets.main.jniLibs.srcDirs += piperJni
 
 // #165: the staged from-source runtime, or null for the prebuilt AAR (the default build).
 def sherpaSource = project.findProperty('hermesvox.sherpaSource')?.with { file(it) }

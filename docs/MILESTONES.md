@@ -17,7 +17,7 @@ MAJOR.MINOR.PATCH
 
 D56 (2026-12-16) retires the four-part version scheme. Each release advances the second component —
 `0.10.0`, `0.11.0`, `0.12.0` — and PATCH is reserved for fixes to a shipped release (`0.10.1`);
-`versionCode` rises by exactly one per cut. The tree is preparing `0.10.0` (`versionCode` 152). The
+`versionCode` rises by exactly one per cut. The 0.10.0 line shipped as `versionCode` 152; the tree is preparing the `0.10.1` patch (`versionCode` 153). The
 0.9.1 line shipped as four-part point releases — `0.9.1.1` and `0.9.1.2` (the profile list read as
 agents write it), `0.9.1.3` (the cleanup cut), `0.9.1.4` (the call back on the speaker) — each with its
 `docs/RELEASE-<version>.md`.

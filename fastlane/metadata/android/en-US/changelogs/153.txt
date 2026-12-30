@@ -1,0 +1,1 @@
+Piper voices are restored alongside Supertonic 3 and the system voice. Download and select the en-US voice or the French Siwis, Tom and UPMC voices under GPL-3.0. Supertonic 3 remains the default on-device voice while experimental when installed; Piper is selectable and a fallback, and a stored voice choice is kept.

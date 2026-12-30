@@ -52,7 +52,7 @@ you run.
   MagicDNS name (`*.ts.net`) while Tailscale is connected. A tailnet is a private network run by
   a mesh VPN; Tailscale is the one whose addresses the app's own servers recognise and bind to.
   A VPN or tailnet you control is the intended setup.
-- About 294 MB of on-device models: Silero VAD, Supertonic and Whisper base.en. The app
+- About 291 MB of on-device models: Silero VAD, Piper (en-US) and Whisper base.en. The app
   downloads them in **Settings → Voice models**.
 - For Presence: the optional Gemma 4 E2B model (about 2.6 GB) and a phone with 8 GB of memory.
   First run checks the phone and says so when it falls short.
@@ -252,7 +252,9 @@ how the pieces fit together and where the phone/host boundary is. Feature docume
 
 ## License and credits
 
-[GPL-3.0](LICENSE). [NOTICE](NOTICE) lists the components. On-device models are downloaded separately and keep their own terms.
+[GPL-3.0](LICENSE). Piper voice support links espeak-ng, which is GPL-3.0;
+[NOTICE](NOTICE) lists the components and the source offer. On-device models are downloaded
+separately and keep their own terms.
 
 Hermes Vox is built on [Hermes Agent](https://hermes-agent.nousresearch.com) by
 [Nous Research](https://nousresearch.com), and on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)

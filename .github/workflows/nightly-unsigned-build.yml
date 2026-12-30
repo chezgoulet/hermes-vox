@@ -58,7 +58,10 @@ jobs:
       # The pinned upstream AAR, verified against the SHA-256 baked into the script. No
       # secret, no age: this is the same runtime path CI and the gate use. Releases and
       # the F-Droid rebuild still build sherpa-onnx from source (#165).
-      - name: Fetch the pinned speech runtime (verified)
+      - name: Install NDK r28c (Piper phonemizer build)
+        run: yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358" > /dev/null
+
+      - name: Fetch the pinned speech runtime (verified) and build Piper phonemizer
         run: bash scripts/fetch-runtime.sh
 
       - name: Gradle cache

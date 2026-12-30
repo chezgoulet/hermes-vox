@@ -197,6 +197,9 @@ copy_tree() {
     --exclude='./android/.gradle' \
     --exclude='./android/build' \
     --exclude='./android/app/build' \
+    --exclude='./android/.piper-build' \
+    --exclude='./android/sherpa-src' \
+    --exclude='./android/.sherpa-build' \
     --exclude='./.tools' \
     --exclude='*.apk' \
     . | tar -C "$dest" -xf -

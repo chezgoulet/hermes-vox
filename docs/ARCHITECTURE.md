@@ -132,8 +132,11 @@ state beyond the events the gateway streams.
 
 ## 4. Speech out — on the phone
 
-Supertonic 3 (ten voices, 44.1 kHz) is the on-device voice engine and the system voice is the
-fallback; Piper was removed with the sherpa-onnx 2.x runtime. The voice leg acquires one engine at a time
+Supertonic 3 (ten voices, 44.1 kHz) is the default on-device voice while experimental when it is
+installed; Piper (en-US and the French voices) is selectable and the fallback, and the system voice
+is the fallback when no on-device model is installed. sherpa-onnx 2.0.4 keeps the Piper VITS path
+but no longer links espeak-ng, so Piper phonemes come from a side-by-side GPL-3.0 espeak-ng
+phonemizer (`libpiper_phonemize.so`, built from pinned source). The voice leg acquires one engine at a time
 (`TtsEngineHost`). The reply is cut into clause-sized chunks from the live stream
 (`StreamTextChunker`) and handed to the engine as it arrives; a barge-in cuts the audio and stops
 the chunk being played. Delivery follows the caller's mood as Presence heard it (`VoiceMood`:
