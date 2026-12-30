@@ -138,7 +138,8 @@ python3 scripts/check-doc-truth.py
 echo "== [2c/6] docs tree cap =="
 python3 scripts/check-docs-tree.py
 
-# G0.5: the three literal families, counted with the rule named (no literal is fixed here).
+# G0.5/#528: the literal families are counted with the rule named, and the localisation
+# ratchet fails when a hard-coded family rises above scripts/localisation-baseline.json.
 echo "== [2d/6] literal counts =="
 python3 scripts/count-literals.py
 

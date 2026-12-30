@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 0.11 localisation foundation: the new language-picker strings only. Full French
+         coverage lands in the follow-up coverage lane. -->
+    <string name="hv_app_language">Langue de l\'application</string>
+    <string name="hv_app_language_hint">Suivre le téléphone, ou choisir l\'anglais, le français ou l\'espagnol pour l\'application et la parole</string>
+    <string name="hv_language_auto">Suivre le téléphone</string>
+    <string name="hv_language_en">Anglais</string>
+    <string name="hv_language_fr">Français</string>
+    <string name="hv_language_es">Espagnol</string>
+    <string name="hv_voice_language_warning">La voix %1$s sélectionnée ne déclare pas %2$s ; elle sera tout de même utilisée</string>
+</resources>

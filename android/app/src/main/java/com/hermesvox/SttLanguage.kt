@@ -1,5 +1,7 @@
 package com.hermesvox
 
+import android.content.SharedPreferences
+
 /**
  * SttLanguage — the rules behind Settings → Hearing → "Spoken language".
  *
@@ -24,15 +26,20 @@ package com.hermesvox
  */
 object SttLanguage {
 
-    /** One entry of the picker. [code] is what the recogniser receives. */
+    /** C4: the auto sentinel — follow the resolved UI locale. Existing stored values
+     *  (including "" for Whisper auto-detect, and de/it) are preserved. */
+    const val AUTO = "auto"
+
+    /** One entry of the picker. [code] is what the recogniser receives (after [effectiveCode]). */
     data class Choice(val code: String, val label: String)
 
     /**
-     * The offered languages, in the order a French-first owner meets them. "" is
-     * Whisper's own auto-detect — the default, and what an English-only model
-     * effectively does.
+     * The offered languages, in the order a French-first owner meets them. [AUTO]
+     * follows the app/UI locale; "" is Whisper's own auto-detect and stays valid for
+     * existing installs. English-only models still decode English only.
      */
     val CHOICES: List<Choice> = listOf(
+        Choice(AUTO, "Auto"),
         Choice("", "Auto-detect"),
         Choice("fr", "Français (France)"),
         Choice("en", "English"),
@@ -47,6 +54,39 @@ object SttLanguage {
         val c = code.orEmpty().trim().lowercase()
         return CHOICES.firstOrNull { it.code == c }?.label ?: if (c.isEmpty()) "Auto-detect" else c
     }
+
+    /**
+     * Resolve the stored `stt_language` value against the resolved UI locale. A missing
+     * key or the new [AUTO] sentinel follows the UI locale; every existing stored value
+     * (including "" = Whisper auto-detect) is returned unchanged.
+     */
+    fun effectiveCode(stored: String?, appLocale: String): String {
+        val c = stored?.trim()?.lowercase()
+        return if (c == null || c == AUTO) appLocale else c
+    }
+
+    /**
+     * Migration path for recognition following locale: an install with no
+     * `stt_language` key gets [AUTO] once. A stored value — including "" — is never
+     * rewritten, so existing choices keep their meaning.
+     */
+    interface Store {
+        fun contains(key: String): Boolean
+        fun putString(key: String, value: String)
+    }
+
+    fun migrate(store: Store) {
+        if (!store.contains(ModelCatalog.KEY_STT_LANGUAGE)) {
+            store.putString(ModelCatalog.KEY_STT_LANGUAGE, AUTO)
+        }
+    }
+
+    fun migrate(prefs: SharedPreferences) = migrate(object : Store {
+        override fun contains(key: String): Boolean = prefs.contains(key)
+        override fun putString(key: String, value: String) {
+            prefs.edit().putString(key, value).apply()
+        }
+    })
 
     /**
      * The recogniser that will actually run: the streaming arm when one is selected
@@ -66,10 +106,15 @@ object SttLanguage {
      * and the owner picked something other than English. This is the state the old
      * row hid — the pref looked saved and was thrown away at decode time.
      */
-    fun englishOnlyMismatch(shippedModel: String?, streamingModel: String?, code: String?): Boolean {
+    fun englishOnlyMismatch(
+        shippedModel: String?,
+        streamingModel: String?,
+        code: String?,
+        appLocale: String = AppLocale.FALLBACK,
+    ): Boolean {
         val model = chosenModel(shippedModel, streamingModel) ?: return false
         if (ModelCatalog.isMultilingualStt(model)) return false
-        val c = code.orEmpty().trim().lowercase()
+        val c = effectiveCode(code, appLocale)
         return c.isNotEmpty() && c != "en"
     }
 

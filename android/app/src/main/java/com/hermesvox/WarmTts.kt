@@ -6,7 +6,6 @@ import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.io.File
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -107,11 +106,20 @@ class SystemTts(private val context: Context) : VoxTts {
                 } else {
                     tts?.setPitch(pitch)
                     tts?.setSpeechRate(rate)
-                    val lang = try { tts?.setLanguage(Locale.US) } catch (_: Throwable) { null }
+                    val wanted = AppLocale.locale(context)
+                    var lang = try { tts?.setLanguage(wanted) } catch (_: Throwable) { null }
+                    if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        // C5: the system voice delegates to the installed engine. A missing
+                        // language pack only warns; try the English fallback so the call
+                        // still has a voice rather than going silent.
+                        VoxLog.w("event=voice-language-mismatch engine=system language=${wanted.toLanguageTag()} declared=device")
+                        val fallback = AppLocale.localeOf(AppLocale.FALLBACK)
+                        lang = try { tts?.setLanguage(fallback) } catch (_: Throwable) { null }
+                    }
                     if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED) {
                         // A missing language pack looks exactly like a missing engine from the
                         // outside; keep them distinguishable in the log and the status line.
-                        reason = "system TTS has no en-US voice (setLanguage=$lang)"
+                        reason = "system TTS has no ${AppLocale.current(context)} voice (setLanguage=$lang)"
                         VoxLog.w("tts: system engine language unavailable code=$lang -> text-only")
                         onReady(false)
                     } else {

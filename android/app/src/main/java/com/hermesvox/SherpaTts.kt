@@ -24,15 +24,22 @@ import kotlin.concurrent.thread
  * sherpa-onnx 2.0.4 dropped espeak-ng, so Piper runs through its VITS path with espeak-ng
  * phonemes supplied by [PiperPhonemizer] (the side-by-side GPL-3.0 runtime).
  */
-enum class SherpaVoice(val modelId: String, val displayName: String, val espeakVoice: String) {
-    PIPER("piper-lessac", "Piper", "en-us"),
+enum class SherpaVoice(
+    val modelId: String,
+    val displayName: String,
+    val espeakVoice: String,
+    /** C5: the language capability this voice declares (docs/LOCALISATION.md). */
+    val languages: Set<String>,
+) {
+    PIPER("piper-lessac", "Piper", "en-us", setOf("en")),
     // The fr-FR voices (#477). Same VITS runtime as PIPER — only the downloaded model
     // differs — so they share one synthesis path and one set of speaker rules
     // ([VoiceSpeakers]); UPMC is the one with two built-in speakers.
-    PIPER_SIWIS("piper-siwis", "Piper · fr-FR (Siwis)", "fr"),
-    PIPER_TOM("piper-tom", "Piper · fr-FR (Tom)", "fr"),
-    PIPER_UPMC("piper-upmc", "Piper · fr-FR (UPMC)", "fr"),
-    SUPERTONIC("supertonic", "Supertonic", "en-us"),
+    PIPER_SIWIS("piper-siwis", "Piper · fr-FR (Siwis)", "fr", setOf("fr")),
+    PIPER_TOM("piper-tom", "Piper · fr-FR (Tom)", "fr", setOf("fr")),
+    PIPER_UPMC("piper-upmc", "Piper · fr-FR (UPMC)", "fr", setOf("fr")),
+    // Supertonic 3 supports 31 languages including the 0.11 supported set.
+    SUPERTONIC("supertonic", "Supertonic", "en-us", setOf("en", "fr", "es")),
     ;
 
     val isSupertonic: Boolean get() = this == SUPERTONIC

@@ -44,6 +44,12 @@ class VoxApplication : Application() {
         // never leave the phone in Do Not Disturb.
         CallQuiet.recover(this, prefs)
         PresenceGate.migrate(prefs)
+        // 0.11 localisation foundation: install the auto app-language sentinel, apply it to
+        // the platform's locale APIs, and let an untouched stt_language follow the UI locale
+        // (existing stored values, including "" auto-detect, are never rewritten).
+        AppLocale.migrate(prefs)
+        AppLocale.apply(this, prefs)
+        SttLanguage.migrate(prefs)
         // #429 lane: the clipboard read and the approval card need to know whether the owner can
         // see the app. One counter, fed by the platform's own callbacks; `clip` does not read it,
         // because Android permits a clipboard write without focus.

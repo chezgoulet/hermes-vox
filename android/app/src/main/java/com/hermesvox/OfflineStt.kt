@@ -164,9 +164,15 @@ class OfflineWhisperStt(context: Context, modelId: String = "whisper-base") : Sh
     }
 
     /** The decode language: "en" for the .en models (they only speak English);
-     *  a multilingual model gets the `stt_language` pref ("" = auto-detect). */
+     *  a multilingual model gets the `stt_language` pref resolved against the UI locale
+     *  (missing/`auto` follows the locale; "" stays Whisper auto-detect; stored codes
+     *  such as fr/en/es/de/it are preserved). */
     private val language: String = ModelCatalog.whisperLanguage(modelId,
-        context.getSharedPreferences("hv", Context.MODE_PRIVATE).getString(ModelCatalog.KEY_STT_LANGUAGE, "") ?: "")
+        SttLanguage.effectiveCode(
+            context.getSharedPreferences("hv", Context.MODE_PRIVATE)
+                .getString(ModelCatalog.KEY_STT_LANGUAGE, null),
+            AppLocale.current(context),
+        ))
 
     override fun buildConfig(): OfflineRecognizerConfig? {
         // INT8 FIRST. The upstream package ships int8 weights beside the fp32 ones, and the app

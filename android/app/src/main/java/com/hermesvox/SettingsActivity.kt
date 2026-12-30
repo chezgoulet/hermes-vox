@@ -1224,7 +1224,7 @@ class SettingsActivity : AppCompatActivity() {
                     "System (fallback)"
                 ),
                 arrayOf("supertonic", "piper", "piper-siwis", "piper-tom", "piper-upmc", "system"),
-                "tts", R.id.set_tts_val) { syncSpeakerRow(); previewVoice() }
+                "tts", R.id.set_tts_val) { syncSpeakerRow(); previewVoice(); warnVoiceLanguageMismatch() }
         }
         // Voice = the SYNTHESIS REGISTER (system/bright/deep). The old "warm"
         // option was removed — WarmTts is a no-op stub, so it never produced
@@ -1468,7 +1468,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun pickSttLanguage() {
         val labels = SttLanguage.CHOICES.map { it.label }.toTypedArray()
         val codes = SttLanguage.CHOICES.map { it.code }
-        val cur = prefs.getString(ModelCatalog.KEY_STT_LANGUAGE, "").orEmpty().trim().lowercase()
+        val cur = prefs.getString(ModelCatalog.KEY_STT_LANGUAGE, SttLanguage.AUTO).orEmpty().trim().lowercase()
         AlertDialog.Builder(this)
             .setTitle("Spoken language")
             .setSingleChoiceItems(labels, codes.indexOf(cur).coerceAtLeast(0)) { d, which ->
@@ -1492,7 +1492,7 @@ class SettingsActivity : AppCompatActivity() {
         )
         row.visibility = if (visible) android.view.View.VISIBLE else android.view.View.GONE
         findViewById<TextView>(R.id.set_stt_language_val)?.text =
-            SttLanguage.label(prefs.getString(ModelCatalog.KEY_STT_LANGUAGE, ""))
+            SttLanguage.label(prefs.getString(ModelCatalog.KEY_STT_LANGUAGE, SttLanguage.AUTO))
     }
 
     /** The stored language cannot be decoded by the selected recogniser. Offer the
@@ -1501,8 +1501,8 @@ class SettingsActivity : AppCompatActivity() {
     private fun resolveSttLanguageMismatch() {
         val shipped = prefs.getString(ModelCatalog.KEY_STT_MODEL, ModelCatalog.DEFAULT_STT_MODEL)
         val stream = prefs.getString(ModelCatalog.KEY_STT_STREAM_MODEL, "")
-        val code = prefs.getString(ModelCatalog.KEY_STT_LANGUAGE, "").orEmpty()
-        if (!SttLanguage.englishOnlyMismatch(shipped, stream, code)) return
+        val code = prefs.getString(ModelCatalog.KEY_STT_LANGUAGE, SttLanguage.AUTO).orEmpty()
+        if (!SttLanguage.englishOnlyMismatch(shipped, stream, code, AppLocale.current(this, prefs))) return
         val model = SttLanguage.chosenModel(shipped, stream)
         val sibling = ModelCatalog.blessed.firstOrNull { it.id == SttLanguage.multilingualSibling(model) }
             ?: return
@@ -1820,6 +1820,11 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
         findViewById<TextView>(R.id.set_theme_val).text = label("theme", "system")
+        // C1/C3: the single app-language choice (auto follows the phone; explicit en/fr/es
+        // overrides it). Applied through AppLocale so resources, recognition and the voice
+        // capability warning read the same resolved locale.
+        findViewById<LinearLayout>(R.id.row_app_language)?.setOnClickListener { pickAppLanguage() }
+        findViewById<TextView>(R.id.set_app_language_val)?.text = appLanguageLabel()
         findViewById<LinearLayout>(R.id.row_layout).setOnClickListener {
             // "Presence" already names the being's visual body (Visuals). This
             // setting names the SCREEN arrangement, so its choices are Being
@@ -2482,6 +2487,48 @@ class SettingsActivity : AppCompatActivity() {
             findViewById<TextView>(valId).text = labels[which]
             d.dismiss()
         }.show()
+    }
+
+    private fun appLanguageLabel(): String = when (AppLocale.choice(prefs)) {
+        "en" -> getString(R.string.hv_language_en)
+        "fr" -> getString(R.string.hv_language_fr)
+        "es" -> getString(R.string.hv_language_es)
+        else -> getString(R.string.hv_language_auto)
+    }
+
+    private fun pickAppLanguage() {
+        val tokens = AppLocale.CHOICES
+        val labels = tokens.map { code ->
+            when (code) {
+                "en" -> getString(R.string.hv_language_en)
+                "fr" -> getString(R.string.hv_language_fr)
+                "es" -> getString(R.string.hv_language_es)
+                else -> getString(R.string.hv_language_auto)
+            }
+        }.toTypedArray()
+        val cur = AppLocale.choice(prefs)
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.hv_app_language))
+            .setSingleChoiceItems(labels, tokens.indexOf(cur).coerceAtLeast(0)) { d, which ->
+                val chosen = tokens[which]
+                AppLocale.store(prefs, chosen)
+                AppLocale.apply(this, chosen)
+                findViewById<TextView>(R.id.set_app_language_val)?.text = appLanguageLabel()
+                d.dismiss()
+                warnVoiceLanguageMismatch()
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    /** C5: a voice/locale mismatch warns only — the selected voice is still used. */
+    private fun warnVoiceLanguageMismatch() {
+        val token = ttsEngine()
+        val language = AppLocale.current(this, prefs)
+        val warning = VoiceCapability.warning(token, language) ?: return
+        VoxLog.w(warning)
+        Toast.makeText(this,
+            getString(R.string.hv_voice_language_warning, TtsPolicy.displayName(token), language),
+            Toast.LENGTH_LONG).show()
     }
 
     /** Store the TOKEN; render its human label. */
