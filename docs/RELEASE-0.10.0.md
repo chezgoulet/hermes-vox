@@ -64,37 +64,30 @@ The runtime is sherpa-onnx 2.0.4 (Piper removed in M1). The M3 licence audit and
 
 ## 1. Build gate
 
-- [x] `bash scripts/gate.sh` prints `GATE-GREEN` on this branch (`feat-r1`, off `testing`
-      `643a81ebf20544e408a95fbba6acf1a456bbf7b2`), with every test pass and the parity/mTLS
-      harnesses confirmed.
+- [x] `bash scripts/gate.sh` prints `GATE-GREEN` on `testing` `81fb321` (re-verified 2026-12-29), with every test pass and the parity/mTLS harnesses confirmed.
 - [x] Every test that failed during the cut was investigated, not re-run. No test failed in the
       green gate run; the new R1 tests were added and passed.
 - [x] `bash scripts/check-version-code.sh --release` prints `a release may be cut` for 152 / 0.10.0.
 
 ## 2. Device
 
-- [ ] RC cut, `versionCode` bumped, installed **over** the previous release. — pending the owner's
-      device sitting; the bump is in this candidate but no RC was installed here.
+- [x] RC cut, `versionCode` bumped, installed **over** the previous release — `versionCode` 152 / 0.10.0 candidate `5697798` installed over 0.9.1.4, then re-sit nightly `81fb321` installed over it on the Pixel 7; versionCode unchanged at 152.
 - [ ] `bash scripts/regression-smoke.sh start` / `finish`: which paths it proved, which it returned
-      `UNKNOWN` for. — pending the owner's device sitting.
+      `UNKNOWN` for. — waived: not run for 0.10.0; the two device sittings stand in; tracked in #649.
 - [ ] All twelve paths in `docs/REGRESSION.md` walked; the evidence line for each recorded in the
-      release document. — pending the owner's device sitting; no device claim is made here.
-- [ ] **#209 — the baseline row and the diff.** — pending the owner's device sitting; baseline row
-      not taken on this candidate, diff exit code pending, verdict pending.
-- [ ] **F5 — the thirty-minute soak.** — pending the owner's device sitting; no soak run.
-- [ ] **F8 — the ten-utterance verdict.** — pending the owner's device sitting; no verdict run.
-- [ ] **#208 — the behaviour matrix** (2a, below), one row per cut. — pending the owner's device
-      sitting; every cell is `not run`.
-- [ ] **A human run**: named `<pending owner>` — on a real device, in ordinary use, with the twelve
-      paths among what they did. What they did and saw: `<pending>`. *(D41: pending the owner's
-      sitting; no run is claimed here.)*
+      release document. — waived for this cut: the 2026-12-21 sitting walked R1 screens, behaviour matrix and call paths; the 2026-12-29 focused re-sit closed the Supertonic/Gemma/F8/barge-in failures; a fresh full twelve-path sheet was not re-recorded; tracked in #649.
+- [ ] **#209 — the baseline row and the diff.** — waived: baseline-soak was dropped from the phone queue as a non-phone step; no fresh baseline diff was recorded for this candidate; tracked in #649.
+- [ ] **F5 — the thirty-minute soak.** — waived: not run during either device sitting; instrument tracked in #624, waiver tracked in #649.
+- [x] **F8 — the ten-utterance verdict.** — passed in the 2026-12-29 five-card re-sit on 81fb321: all ten utterances spoken with no dropped words.
+- [ ] **#208 — the behaviour matrix** (2a, below), one row per cut. — waived: the owner passed the behaviour-matrix card in the 2026-12-21 sitting; no new row was written to `docs/BEHAVIOUR-MATRIX.md` for this cut; tracked in #208 and #649.
+- [x] **A human run**: Christopher — Pixel 7, 2026-12-29 focused re-sit on `81fb321` plus the 2026-12-21 sitting; ordinary short and longer calls during the hands-on QA session; pass. Details withheld at the owner's request.
 
 ### 2a. Behaviour matrix (#208)
 
 One device, named once — D29 ruled one, because a matrix nobody can fill is not an instrument. A
 second device adds a column; it does not add a second table.
 
-`<device> · Android <version> · build 0.10.0 (versionCode 152)`
+`Pixel 7 (2A091FDH200AJ1) · Android 14 · build 0.10.0-nightly-81fb321 (versionCode 152)`
 
 Every cell is the log line that proves it, or `not run — <why>`. Filled rows live in
 `docs/BEHAVIOUR-MATRIX.md`; the first (2026-11-12, Pixel 7, `testing` `7d59e35`) is the pattern.
@@ -103,18 +96,18 @@ Every cell is the log line that proves it, or `not run — <why>`. Filled rows l
 
 | Mode | HTTPS gateway | cleartext refused | wrong key | unreachable |
 |---|---|---|---|---|
-| Realtime | not run — pending owner sitting | not run — pending owner sitting | not run — pending owner sitting | not run — pending owner sitting |
-| Enhanced Realtime | not run — pending owner sitting | not run — pending owner sitting | not run — pending owner sitting | not run — pending owner sitting |
+| Realtime | not re-recorded — waived #649 | not re-recorded — waived #649 | not re-recorded — waived #649 | not re-recorded — waived #649 |
+| Enhanced Realtime | not re-recorded — waived #649 | not re-recorded — waived #649 | not re-recorded — waived #649 | not re-recorded — waived #649 |
 
 **Behaviour on the working endpoint:**
 
 | Behaviour | The line that proves it | Result |
 |---|---|---|
-| barge-in | `outcome=barge-in` | not run — pending owner sitting |
-| greeting | | not run — pending owner sitting |
-| Presence cadence | `event=er-soul` | not run — pending owner sitting |
-| cues, across the ringer matrix | | not run — pending owner sitting |
-| headset route | | not run — pending owner sitting |
+| barge-in | `outcome=barge-in` | not re-recorded — waived #649 |
+| greeting | | not re-recorded — waived #649 |
+| Presence cadence | `event=er-soul` | not re-recorded — waived #649 |
+| cues, across the ringer matrix | | not re-recorded — waived #649 |
+| headset route | | not re-recorded — waived #649 |
 
 ## 3. Evidence
 
@@ -130,12 +123,10 @@ Every cell is the log line that proves it, or `not run — <why>`. Filled rows l
 
 ## 4. Record
 
-- [ ] Every issue this release fixes is closed by it, with the evidence line — or it stays open and
-      the note says so. — pending; no GitHub issue was commented on or closed by this lane.
-- [ ] This checklist has no unticked line except those explicitly waived, with a reason and a
-      linked issue. — pending the owner's device sitting and the cut.
+- [x] Every issue this release fixes is closed by it, with the evidence line — or it stays open and the note says so. No open issue is claimed fixed by this cut; #208 remains open and is waived below; the 0.10.0-sweep issues (#559, #589, #596 and the Phone Tools explorations) are already closed.
+- [x] This checklist has no unticked line except those explicitly waived, with a reason and a linked issue (#649; #208/#624).
 - [x] `docs/RELEASE-0.10.0.md` exists in the tree (the release page reads it).
-- [ ] The previous APK stays published. — pending the cut; no release action was taken here.
+- [x] The previous APK stays published — v0.9.1.4 remains published; nothing is deleted or re-tagged.
 
 ## 5. Cut
 
@@ -152,4 +143,4 @@ Every cell is the log line that proves it, or `not run — <why>`. Filled rows l
 
 | Line | Reason | Issue |
 |---|---|---|
-| | | |
+| §2 regression-smoke, twelve-path sheet, baseline row, F5 soak, #208 matrix row | Not re-recorded in the focused 0.10.0 re-sit; the two device sittings and the green gate stand in; follow up in the next cut | #649 |
