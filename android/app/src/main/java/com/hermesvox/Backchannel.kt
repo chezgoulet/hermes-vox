@@ -53,7 +53,7 @@ object Backchannel {
         }
     }
 
-    /** Inside the opt-in set the rate starts sparse — the set itself is the opt-in. */
+    /** Presence with continuous capture starts sparse; there is no separate opt-in set (D62). */
     val DEFAULT = Rate.SPARSE
 
     const val MIN_TALK_MS = 6_000L

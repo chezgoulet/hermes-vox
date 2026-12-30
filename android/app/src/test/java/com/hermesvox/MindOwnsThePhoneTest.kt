@@ -36,14 +36,16 @@ class MindOwnsThePhoneTest {
             .substringBefore("private fun emitEvents(")
         // Presence may qualify how the phone prepares a turn (for example the resume offer), but
         // neither submit branch may be put behind the gate: that would recreate the second actor.
-        val submits = turn.lines().filter {
-            it.contains("session.voiceTurn(") || it.contains("session.startStream(")
+        val lines = turn.lines()
+        val submits = lines.withIndex().filter { (_, line) ->
+            line.contains("session.voiceTurn(") || line.contains("session.startStream(")
         }
         assertTrue("both submit branches are present",
-            submits.any { it.contains("session.voiceTurn(") } &&
-                submits.any { it.contains("session.startStream(") })
-        for (line in submits) {
-            assertFalse("the mind is asked without an alpha gate: $line", line.contains("AlphaGate"))
+            submits.any { it.value.contains("session.voiceTurn(") } &&
+                submits.any { it.value.contains("session.startStream(") })
+        for ((index, line) in submits) {
+            val window = lines.subList(maxOf(0, index - 4), index + 1).joinToString("\n")
+            assertFalse("the mind is asked without an alpha gate: $window", window.contains("AlphaGate"))
         }
     }
 

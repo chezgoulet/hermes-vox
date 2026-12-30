@@ -18,7 +18,7 @@ class PhoneToolsRetiredTest {
     }
 
     @Test fun the_owners_notes_and_every_other_setting_stay() {
-        val kept = setOf(PhoneToolsRetired.KEY_NOTES, "key", "url", "alpha_features", "alpha_set_presence")
+        val kept = setOf(PhoneToolsRetired.KEY_NOTES, PhoneToolsRetired.KEY_RETIRED_DONE, "key", "url", "alpha_features", "alpha_set_presence")
         assertTrue(PhoneToolsRetired.obsolete(kept).isEmpty())
     }
 

@@ -54,10 +54,10 @@ Ships as prepared. Outstanding: the owner's device session, tag and publish.
 |---|---|
 | Phone tools removed | The set, its server, settings and permissions used by nothing else are gone. File sharing and the agent's own approval requests still work. The code is kept on a tagged branch. |
 | Public note before removal | Posted before the candidate, as D45 requires when a capability is removed |
-| Disclaimer | "Independent. Not made by or affiliated with Nous Research" on the first screen, in About and in the store text. Today only the README says it. |
+| Disclaimer | "Independent app. Not made by or affiliated with Nous Research." on the first screen, in About and in the store text. |
 | Rolling and candidate channels | The names are changed, and one candidate has gone through the new process |
 | Locked phone, no approval | A spoken yes to the agent's own approval request is refused while the phone is locked, and the app says why. Only phone tools had this rule. |
-| Truth pass | No current document recommends Piper, promotes phone tools, or uses the 0.9.x plan numbers |
+| Truth pass | No current document promotes phone tools or uses the 0.9.x plan numbers; Piper support matches the 0.10.1 restore |
 | Sentence-aware chunking and provider profile | Replies are cut on sentence-aware boundaries, and each speech provider has its own chunk profile (D63, 2026-12-30) |
 | Localisation foundations | The string contract, the literal-count ratchet, extraction/resolver, and preliminary comprehensive French and Spanish coverage land in 0.11 (D65, 2026-12-30) |
 
