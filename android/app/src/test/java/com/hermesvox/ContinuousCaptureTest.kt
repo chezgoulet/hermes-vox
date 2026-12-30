@@ -2,6 +2,8 @@ package com.hermesvox
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -161,5 +163,101 @@ class ContinuousCaptureTest {
         // The shipping default, and what an unreadable pref falls back to.
         assertEquals(SemanticEndpoint.Eagerness.BALANCED, SemanticEndpoint.Eagerness.of(null))
         assertEquals(SemanticEndpoint.Eagerness.BALANCED, SemanticEndpoint.Eagerness.of("nonsense"))
+    }
+
+    // ---- #228: one mic session across the call -----------------------------------------
+
+    @Test fun continuousCaptureStartsTheRecorderOnceAndLeavesItRunningAcrossTurns() {
+        val s = MicSession(42)
+        // First segment of the call: open the recorder.
+        assertEquals("open", s.startReason(continuous = true, recording = false))
+        s.onStart("open")
+        assertEquals(1, s.starts)
+        // Every later turn sees the recorder still recording: nothing to do.
+        assertNull(s.startReason(continuous = true, recording = true))
+        assertNull(s.startReason(continuous = true, recording = true))
+        assertEquals(1, s.starts)
+        // Only a deliberate focus-loss stop re-acquires the same recording session.
+        s.onStop("focus-loss")
+        assertEquals("reacquire", s.startReason(continuous = true, recording = false))
+        s.onStart("reacquire")
+        assertEquals(2, s.starts)
+        assertEquals(1, s.stops)
+        assertTrue(s.summary(), s.summary().contains("session=42"))
+        assertTrue(s.summary(), s.summary().contains("stops=1"))
+    }
+
+    @Test fun withoutContinuousCaptureTheRecorderStillStartsPerTurn() {
+        val s = MicSession(7)
+        assertEquals("open", s.startReason(continuous = false, recording = false))
+        s.onStart("open")
+        s.onStop("turn-end")
+        assertEquals("turn", s.startReason(continuous = false, recording = false))
+        s.onStart("turn")
+        assertEquals(2, s.starts)
+        assertEquals(1, s.stops)
+    }
+
+    // ---- #229 A′: provisional snapshot -----------------------------------------------
+
+    @Test fun aProvisionalSnapshotIsDiscardedOnResumedSpeechAndFinalCommitsFullTextOnce() {
+        val p = ProvisionalEndpoint()
+        val commits = mutableListOf<ProvisionalEndpoint.Commit>()
+        // Segment 7 hits PROVISIONAL after "bonjour": snapshot fields are all captured.
+        val s = p.onProvisional(
+            segId = 7, audioEndSample = 16_000, text = "bonjour",
+            silenceMs = 350, stableMs = 300)
+        assertEquals(ProvisionalEndpoint.Snapshot(7, 16_000, "bonjour", 350, 300), s)
+        // A second PROVISIONAL tick does not start another decode for the same snapshot.
+        assertNull(p.onProvisional(7, 16_320, "bonjour", 450, 400))
+        // The tail decode on the copy finishes early:
+        assertTrue(p.onDecoded(7, 16_000, "bonjour", tookMs = 80))
+        assertEquals("bonjour", p.decoded(7))
+        // The caller resumes speaking — the snapshot and its decoded text are discarded.
+        assertTrue(p.onResumedSpeech(7))
+        assertNull(p.decoded(7))
+        // FINAL arrives with no surviving snapshot; the ordinary full decode supplies the
+        // complete utterance text ("bonjour" was only the first half).
+        val cached = p.resolveFinal(7, 100L)
+        assertNull("a discarded snapshot must never be used", cached)
+        val commit = p.commit(7, "bonjour, je voudrais un café")
+        assertNotNull(commit)
+        commits += commit!!
+        // A late decode of the discarded snapshot is refused, and a second commit is refused.
+        assertFalse(p.onDecoded(7, 16_000, "bonjour", tookMs = 200))
+        assertNull(p.commit(7, "bonjour"))
+        assertEquals(1, commits.size)
+        assertEquals(7L, commits.single().segId)
+        assertEquals("bonjour, je voudrais un café", commits.single().text)
+    }
+
+    @Test fun aSnapshotReadyAtFinalIsUsedUnderTheSameSegIdAndCommitsOnce() {
+        val p = ProvisionalEndpoint()
+        val s = p.onProvisional(11, 32_000, "où est la gare", 300, 300)!!
+        assertEquals(11L, s.segId)
+        assertTrue(p.onDecoded(11, 32_000, "où est la gare", tookMs = 120))
+        // FINAL consumes the snapshot's decoded copy and commits it under the same segId.
+        assertEquals("où est la gare", p.resolveFinal(11, 1_000L))
+        assertEquals(120L, p.decodeMs(11))
+        val commit = p.commit(11, "où est la gare")
+        assertNotNull(commit)
+        assertEquals(11L, commit!!.segId)
+        assertEquals("où est la gare", commit.text)
+        assertNull("one commit per segId", p.commit(11, "où est la gare"))
+        // A committed segment cannot be reopened by a late PROVISIONAL.
+        assertNull(p.onProvisional(11, 33_000, "où est la gare", 400, 400))
+    }
+
+    @Test fun aResumedSpeechThenNewProvisionalRefusesTheOldDecodeByAudioEnd() {
+        val p = ProvisionalEndpoint()
+        val first = p.onProvisional(9, 16_000, "je voudrais", 300, 300)!!
+        assertTrue(p.onResumedSpeech(9))
+        val second = p.onProvisional(9, 48_000, "je voudrais un café", 300, 300)!!
+        assertEquals(16_000, first.audioEndSample)
+        assertEquals(48_000, second.audioEndSample)
+        // The late result from the first copy carries the old audio-end sample: refused.
+        assertFalse(p.onDecoded(9, 16_000, "je voudrais", tookMs = 90))
+        assertTrue(p.onDecoded(9, 48_000, "je voudrais un café", tookMs = 140))
+        assertEquals("je voudrais un café", p.resolveFinal(9, 100L))
     }
 }

@@ -1,5 +1,8 @@
 package com.hermesvox
 
+import java.text.Normalizer
+import java.util.Locale
+
 /**
  * SemanticEndpoint — the end of a turn as a judgement, not a silence constant (#229).
  *
@@ -56,8 +59,10 @@ object SemanticEndpoint {
 
     enum class Verdict { CONTINUE, PROVISIONAL, FINAL }
 
-    /** Words an English turn does not end on: conjunctions, articles, prepositions, fillers,
-     *  a dangling subject. Seen in the corpus as the word before a mid-sentence pause. */
+    /** Words a turn does not end on: conjunctions, articles, prepositions, fillers, a dangling
+     *  subject. Seen in the English corpus as the word before a mid-sentence pause; the French
+     *  entries are the same closed-class check for the French/Unicode bench
+     *  ([FrenchEndpointBenchTest]), folded so accents do not defeat a match. */
     private val DANGLING = setOf(
         "and", "or", "but", "so", "because", "if", "then", "than", "that", "which", "who", "when",
         "while", "where", "the", "a", "an", "my", "your", "his", "her", "their", "our", "its",
@@ -65,6 +70,17 @@ object SemanticEndpoint {
         "um", "uh", "er", "erm", "i", "we", "you", "they", "he", "she", "it's", "is", "are",
         "was", "were", "be", "been", "do", "does", "did", "have", "has", "had", "will", "would",
         "can", "could", "should", "not", "very", "just", "also", "some",
+        // French closed-class endings (bench: EndpointBenchTest + french_traces.json)
+        "et", "ou", "mais", "donc", "or", "ni", "car", "que", "qui", "quoi", "dont", "le", "la",
+        "les", "un", "une", "des", "du", "de", "au", "aux", "ce", "cet", "cette", "ces", "mon",
+        "ma", "mes", "ton", "ta", "tes", "son", "sa", "ses", "notre", "nos", "votre", "vos",
+        "leur", "leurs", "je", "tu", "il", "elle", "on", "nous", "vous", "ils", "elles", "me",
+        "te", "se", "lui", "dans", "sur", "sous", "avec", "pour", "par", "sans", "chez", "vers",
+        "entre", "depuis", "pendant", "avant", "apres", "comme", "quand", "si", "est", "sont",
+        "suis", "es", "sommes", "etes", "etait", "etaient", "sera", "avoir", "ai", "as", "avons",
+        "avez", "ont", "avais", "avait", "veux", "veut", "voudrais", "voudrait", "peux", "peut",
+        "pouvons", "pouvez", "peuvent", "fais", "fait", "faisons", "faites", "font", "vais", "va",
+        "allons", "allez", "vont", "euh", "ben", "bah",
     )
 
     /** French dangling words: conjunctions, articles, prepositions, fillers and pronouns
@@ -91,19 +107,36 @@ object SemanticEndpoint {
         "aún", "apenas", "un poco", "o sea",
     )
 
+    private val WORD_SEP = Regex("[^\\p{L}']+")
+    private val MARKS = Regex("\\p{M}+")
+
+    /** Unicode-aware words of [partial]: letters keep their accents, both straight and
+     *  typographic apostrophes stay inside a word ("c’est" and "c'est" are one word). */
+    fun words(partial: String): List<String> =
+        partial.trim().lowercase(Locale.ROOT)
+            .replace('\u2019', '\'')
+            .split(WORD_SEP).filter { it.isNotEmpty() }
+
+    /** Lowercase without combining marks, so "à" and "a", "après" and "apres" compare alike
+     *  against the dangling-word sets. */
+    private fun fold(word: String): String =
+        Normalizer.normalize(word, Normalizer.Form.NFD).replace(MARKS, "")
+
+    private val DANGLING_FOLDED = DANGLING.mapTo(HashSet()) { fold(it) }
+    private val DANGLING_FR_FOLDED = DANGLING_FR.mapTo(HashSet()) { fold(it) }
+    private val DANGLING_ES_FOLDED = DANGLING_ES.mapTo(HashSet()) { fold(it) }
+
     private fun danglingFor(locale: String?): Set<String> = when (AppText.locale(locale)) {
-        "fr" -> DANGLING_FR
-        "es" -> DANGLING_ES
-        else -> DANGLING
+        "fr" -> DANGLING_FR_FOLDED
+        "es" -> DANGLING_ES_FOLDED
+        else -> DANGLING_FOLDED
     }
 
     /** Does [partial] read as a finished turn? Nothing heard yet is not finished. */
     fun finished(partial: String, locale: String = AppLocale.FALLBACK): Boolean {
-        val words = partial.trim().lowercase(java.util.Locale.ROOT)
-            .split(Regex("[^a-zà-öø-ÿñüç']+"))
-            .filter { it.isNotEmpty() }
+        val words = words(partial)
         if (words.isEmpty()) return false
-        return words.last() !in danglingFor(locale)
+        return fold(words.last()) !in danglingFor(locale)
     }
 
     /** The probability the caller has finished, from the pause, the words and how long the

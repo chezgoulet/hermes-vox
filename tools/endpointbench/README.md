@@ -15,6 +15,11 @@ trailing silence per clip.
 python3 -I tools/endpointbench/make_traces.py --zipformer <dir> --silero <silero_vad.onnx>
 ```
 
+`french_traces.json` is a second, **constructed** frame fixture for the French/Unicode bench
+(`FrenchEndpointBenchTest`) — French accents, a typographic apostrophe, a dangling `à la` and a
+resumed-speech pause. It is a regression fixture, not recorded audio-derived traces; the English
+corpus above remains the measured one.
+
 ## Result (2026-10-22)
 
 The issue's cheaper arm — no new weights; a judgement over the pause, the words and the partial's
