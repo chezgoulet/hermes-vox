@@ -1631,3 +1631,59 @@ Set 2026-12-25, by the owner. Supersedes D38's four-set panel and its one depend
 **Why.** The owner (2026-12-25): "I'd like to make a single presence toggle under alpha features and continuous listening and turn taking just part of presence rather than separate things. They can have their own settings entries, but they don't need their own alpha toggles." The separate toggles made one unfinished capability look like three independent experiments and asked the tester to maintain a dependency the code already enforced. One toggle names what the tester is actually turning on.
 
 **What does not change.** The settings entries stay, and both remain off when Presence is not allowed. The 0.13 graduation (interruption works with Presence off and no model) and 0.14 dissolution (continuous listening into the recogniser) remain behaviour changes, not extra alpha toggles. Upgrades carry Presence only when it was actually running; stored continuous-capture and acknowledgement preferences survive inside Presence.
+
+## D63 — Sentence-aware chunking and the per-provider profile land in 0.11
+
+Set 2026-12-30, by the owner (cleanup decision 1, option A).
+
+**The decision.** Sentence-aware chunking and a per-provider speech profile land in **0.11**, not
+0.12. The 0.12 roadmap row is rewritten so 0.12 tunes and measures that work on the real baseline
+instead of claiming the chunker as a new 0.12 unit. **Why.** Moving the mechanism forward lets 0.12
+spend its time on synthesis-ahead, the recorded baseline and before/after evidence rather than on
+the chunker itself.
+
+## D64 — Full-screen mode (#608) moves to the 0.12 cycle
+
+Set 2026-12-30, by the owner (cleanup decision 2, option B).
+
+**The decision.** `#608` moves from "after 0.14" into the 0.12 cycle. The 0.13 and 0.14 promises
+are unchanged.
+
+## D65 — 0.11 localisation includes the contract, ratchet, extraction/resolver and preliminary French + Spanish
+
+Set 2026-12-30, by the owner (cleanup decision 3, option C).
+
+**The decision.** The 0.11 localisation scope includes the string contract (`#528`), the
+literal-count ratchet, extraction/resolver, and preliminary comprehensive French and Spanish
+coverage. Full L4 approval for a language remains a separate bar; this is the foundation and
+preliminary coverage in 0.11.
+
+## D66 — #629 is a bespoke clear-on-address-edit implementation, not PR #648 as-is
+
+Set 2026-12-30, by the owner (cleanup decision 4, option B).
+
+**The decision.** `#629` is implemented as a bespoke clear-on-address-edit change. It targets 0.11
+if capacity allows, otherwise 0.12. PR #648 is not taken as-is.
+
+## D67 — Probes and live connections may both select per-profile client certificates
+
+Set 2026-12-30, by the owner (cleanup decision 5, option B).
+
+**The decision.** Per-profile client certificates are adopted: probes and live connections may both
+select per-profile client certificates. This supersedes the earlier follow-up recommendation to
+keep certificates device-wide per origin only until a deployment requires more.
+
+## D68 — The Presence bundle stays default-off until device evidence; A′ provisional snapshot
+
+Set 2026-12-30, by the owner (cleanup decision 6, option A).
+
+**The decision.** The Presence bundle stays default-off until device evidence. The A′ provisional
+snapshot is recorded as provisional, not as device evidence.
+
+## D69 — Numeric speech measurements are recorded; owner listening pass is the acceptance
+
+Set 2026-12-30, by the owner (cleanup decision 7, option B).
+
+**The decision.** Numeric speech measurements are recorded as evidence, but the owner's listening
+pass is the acceptance for speech, not hard numeric gates. Existing diagnostics may still print
+pass/fail per row; they do not replace the listening pass.

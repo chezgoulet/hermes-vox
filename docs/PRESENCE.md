@@ -32,7 +32,8 @@ is true. **The being** is the voice you hear on the phone: the soul's output, de
 - **The alpha gate open.** **Alpha features** is one master switch immediately above the alpha
   block at the end of Settings, off by default. A **set** is one unfinished feature behind it; a set
   runs only when the master is on and that set is selected. Presence is the first set, and its own
-  switch still has to be on. On a fresh install nothing alpha runs.
+  switch still has to be on. On a fresh install nothing alpha runs. The Presence bundle stays
+  default-off until device evidence (D68, 2026-12-30).
 
 Continuous listening belongs to Presence: it is how the being hears the call, so its set requires
 the Presence set. Turn-taking's acknowledgements also need continuous listening; its interruption

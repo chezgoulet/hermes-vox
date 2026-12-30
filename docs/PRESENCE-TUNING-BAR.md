@@ -76,5 +76,7 @@ counts, used by `scripts/test_presence_session_report.py`. It is not a field rea
 
 The order of work in #217 stands: make the lane land lines, then judge the guard's bounds
 (`docs/PRESENCE-GUARD-BOUNDS.md`), then the directive's wording, the cadence registers and the
-mood mapping — each on one long Conversational run. The bar is the release's measure of
-presence; it gates nothing by itself.
+mood mapping — each on one long Conversational run. The bar records numeric speech measurements,
+not hard release gates: the owner's listening pass is the acceptance (D69, 2026-12-30). The
+thresholds above remain diagnostic, and the script's `--check` exit code does not replace the
+listening pass. The bar gates nothing by itself.

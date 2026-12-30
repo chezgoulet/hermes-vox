@@ -58,11 +58,16 @@ Ships as prepared. Outstanding: the owner's device session, tag and publish.
 | Rolling and candidate channels | The names are changed, and one candidate has gone through the new process |
 | Locked phone, no approval | A spoken yes to the agent's own approval request is refused while the phone is locked, and the app says why. Only phone tools had this rule. |
 | Truth pass | No current document recommends Piper, promotes phone tools, or uses the 0.9.x plan numbers |
+| Sentence-aware chunking and provider profile | Replies are cut on sentence-aware boundaries, and each speech provider has its own chunk profile (D63, 2026-12-30) |
+| Localisation foundations | The string contract, the literal-count ratchet, extraction/resolver, and preliminary comprehensive French and Spanish coverage land in 0.11 (D65, 2026-12-30) |
 
 **Size of the removal:** about 14,500 lines of app code by file name, plus their tests. Eleven other
 source files refer to it.
 
 **Not included:** a second app for phone tools.
+
+**Also here, if capacity allows:** `#629`'s bespoke clear-on-address-edit implementation targets
+0.11 if capacity allows, otherwise 0.12; PR #648 is not taken as-is (D66, 2026-12-30).
 
 ### 0.12.0 — *"It starts talking sooner."*
 
@@ -73,11 +78,13 @@ cancellation off, so the first unit is a real measurement.
 | Unit | Done when |
 |---|---|
 | Real baseline | At least 30 spoken turns, default settings, a person talking, build named |
-| Short first phrase | The first piece is 20–30 characters. Later pieces grow, up to 45. |
+| First phrase | The 0.11 sentence-aware chunker and provider profile are tuned on the real baseline, and the first-piece distribution is recorded (D63) |
 | Synthesis ahead | The next piece is rendered while the current one plays |
-| Before and after | Both distributions in the release note, along with the gap between phrases |
+| Before and after | Both distributions in the release note, along with the gap between phrases; the numbers are recorded evidence, and the owner's listening pass is the acceptance (D69) |
 
-**Also here:** the new name launches (see *The name*).
+**Also here:** the new name launches (see *The name*), and full-screen mode (`#608`) moved to the
+0.12 cycle (D64, 2026-12-30). If `#629`'s bespoke clear-on-address-edit implementation slips from
+0.11, it lands here (D66).
 
 ### 0.13.0 — *"I can interrupt it without losing anything."*
 
@@ -117,11 +124,10 @@ setting until they have a test of their own.
 
 ### After 0.14, in this order
 
-1. **Full-screen mode** (#608). Tell the reporter it is coming and roughly where it sits.
-2. **F-Droid**, listed once, under the final name.
-3. **Profiles and sessions** improvements.
-4. **New visual modes.**
-5. **Wake word.** Last, because it needs a detector that does not exist here and an always-open
+1. **F-Droid**, listed once, under the final name.
+2. **Profiles and sessions** improvements.
+3. **New visual modes.**
+4. **Wake word.** Last, because it needs a detector that does not exist here and an always-open
    microphone.
 
 ---
@@ -141,11 +147,18 @@ the right moment.
 **Leaves alpha when:** it fits the phone it is offered on, it is never late on a long call, and most
 people who try it still have it on two weeks later (asked, not tracked).
 
+**Default-off (D68, 2026-12-30).** The Presence bundle stays default-off until device evidence; the
+A′ provisional snapshot is recorded as a provisional snapshot, not device evidence.
+
 **Model reviews** happen at each three-month comparison, using the model cards.
 
 ---
 
 ## Languages thread
+
+**0.11 scope (D65, 2026-12-30):** 0.11 localisation includes the string contract (`#528`), the
+literal-count ratchet, extraction/resolver, and preliminary comprehensive French and Spanish
+coverage. Full L4 approval still gates a complete language.
 
 | Step | What | Done when |
 |---|---|---|
@@ -170,6 +183,10 @@ needs its test.
 3. The last few turns are kept on the phone, read-only, so an answer that never arrived does not look
    like silence.
 4. The report of cut-off replies (`#202`) is closed or explained.
+
+**Adopted 2026-12-30:** per-profile client certificates, with probes and live connections both
+selecting them (D67); `#629` is a bespoke clear-on-address-edit implementation, not PR #648 as-is,
+targeting 0.11 if capacity allows else 0.12 (D66).
 
 ---
 
