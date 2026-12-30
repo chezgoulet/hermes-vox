@@ -6,6 +6,8 @@
   durations) and `PLAN-MVP.md` for the reasoning behind them.
 - **The record:** `../TRACKER-STATE.md`, `REGRESSION.md` (twelve paths), `BASELINE.md`,
   `BEHAVIOUR-MATRIX.md`, `TTS-FIDELITY.md`.
+- **Release notes:** `RELEASE-0.10.1.md` (current patch), `RELEASE-0.10.0.md` (The Reset Release),
+  and the 0.9.1 series notes.
 - **The research:** `RESEARCH-2026-10-voice-agents.md` (read as historical — it predates `Overlap` and
   `Resume`), `REVIEW-KYLLENE.md`, `SECOND-OPINIONS-2026-11-13.md`.
 - **The rules:** `../DECISIONS.md`, `GOVERNANCE.md`, `../SPRINT-PLAN.md` (superseded in sequence by the

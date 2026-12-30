@@ -95,3 +95,6 @@ cp "$WORK/src/sherpa-onnx/kotlin-api/"*.kt "$OUT/kotlin/"
 echo "sherpa-onnx $SHERPA_TAG ($SHERPA_COMMIT) built from source for: $ABIS"
 echo "onnxruntime-android $ORT_VERSION (Maven Central, sha256 $ORT_SHA256)"
 ls -la "$OUT"/jniLibs/*/
+
+# 5. Piper's GPL-3.0 espeak-ng phonemizer, side-by-side with sherpa-onnx 2.0.4.
+bash "$ROOT/scripts/build-piper-phonemize.sh"

@@ -163,5 +163,6 @@ next piece of work is:
   is a constraint for a future experiment, not a task;
 - **not a 0.9.2 blocker.** Nothing here moves the release; it removes the excuse for guessing.
 
-Piper has since been removed with the sherpa-onnx 2.x runtime; Supertonic 3 is the on-device
-voice and the system voice is the fallback.
+Piper was temporarily removed in 0.10.0 when sherpa-onnx 2.0.4 dropped its built-in espeak-ng
+frontend. 0.10.1 restores it with a side-by-side GPL-3.0 espeak-ng phonemizer; Supertonic 3 stays
+the default on-device voice while experimental, and the system voice remains the fallback.

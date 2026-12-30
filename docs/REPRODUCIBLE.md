@@ -12,8 +12,9 @@ two checks that measure the build, the differences that can still appear, and th
 produce the evidence.
 
 The terms it leans on: **sherpa-onnx** is the speech runtime — the native library that recognises
-and synthesises speech, and the only native code this project compiles from source; the rest
-ships prebuilt in Maven artifacts. An **ABI** is a CPU architecture native code is built for; the
+and synthesises speech. Since 0.10.1 the project also compiles Piper's GPL-3.0 espeak-ng
+phonemizer (`libpiper_phonemize.so`) from pinned source beside it; the rest ships prebuilt in
+Maven artifacts. An **ABI** is a CPU architecture native code is built for; the
 app ships `arm64-v8a` and `armeabi-v7a`. **R8** is Android's optimiser and shrinker, which the
 release build runs. A **submodule** is a git checkout pinned inside this repository. **The gate**
 is `scripts/gate.sh`: one command that fetches the runtime, builds the app and runs every test.
@@ -23,14 +24,15 @@ released tag.
 
 ## What you need
 
-- JDK 17 and the Android SDK. Both scripts default to `$HOME/jdk-17` and `$HOME/Android/Sdk`;
-  `scripts/gate.sh` stops unless the Java major is 17, and `scripts/repro-check.sh` stops if either
-  path is missing.
+- JDK 17, the Android SDK and NDK r28c (`28.2.13676358`). Both scripts default to `$HOME/jdk-17`
+  and `$HOME/Android/Sdk`; `scripts/gate.sh` stops unless the Java major is 17,
+  `scripts/repro-check.sh` stops if either path is missing, and `scripts/fetch-runtime.sh` builds
+  the Piper phonemizer with the NDK (`scripts/build-piper-phonemize.sh`).
 - **3 GB free** on the checkout's filesystem — the check refuses to start below that — plus room
   under `/tmp` for the two release builds it makes in `/tmp/opencode/vox-repro`.
-- For the release runtime only (not for this check): the `third_party/sherpa-onnx` submodule and
-  NDK r28c. `scripts/build-sherpa-from-source.sh` refuses a submodule at any other commit and
-  warns on any other NDK.
+- For the release runtime only (not for this check): the `third_party/sherpa-onnx` submodule.
+  `scripts/build-sherpa-from-source.sh` refuses a submodule at any other commit and warns on any
+  other NDK.
 
 ## Two builds, two different claims
 
@@ -64,7 +66,9 @@ tag. That comparison is the F-Droid submission step (`docs/FDROID.md`).
 | SDK | compileSdk 34, minSdk 24, targetSdk 34 | `android/app/build.gradle` |
 | ABIs | `arm64-v8a`, `armeabi-v7a` only | `android/app/build.gradle` (`abiFilters`) |
 | Speech runtime source | sherpa-onnx `v2.0.4`, commit `4d40f91e0ddedf4bc7937aee5a2ca5862785a745` | `third_party/sherpa-onnx` (submodule), checked by `scripts/build-sherpa-from-source.sh` |
-| NDK | r28c, `28.2.13676358` | `scripts/build-sherpa-from-source.sh` |
+| NDK | r28c, `28.2.13676358` | `scripts/build-sherpa-from-source.sh`, `scripts/build-piper-phonemize.sh` |
+| Piper phonemizer: espeak-ng fork | `ed530aa113046142eb5115cf2fc9157854d0ffe1`, archive SHA-256 `e4e262cbe34f7fe21f91f1ba3397f2728e1f30eafbae7853f2b753a9ed13f0dd` | `scripts/build-piper-phonemize.sh` |
+| Piper phonemizer: piper-phonemize | `f3ff95afc03640bc1399e113e83361192a2fafb4`, archive SHA-256 `d9cca4e2bdc7d6dd8dffb96a4668283dbd3f77a9c194a3e530c1e8eba9406a5d` | `scripts/build-piper-phonemize.sh` |
 | onnxruntime | `com.microsoft.onnxruntime:onnxruntime-android:1.27.0`, SHA-256 `077dec5e2d821234c7dc0aba584bec8f999854b546c754cab93a90741c56fbeb` | `android/app/build.gradle`, `scripts/build-sherpa-from-source.sh` |
 | Development sherpa AAR | `sherpa-onnx-2.0.4.aar`, SHA-256 `1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc` | `scripts/fetch-runtime.sh` |
 | On-device runtime | `com.google.ai.edge.litertlm:litertlm-android:0.16.1` | `android/app/build.gradle` |
@@ -73,7 +77,8 @@ tag. That comparison is the F-Droid submission step (`docs/FDROID.md`).
 The pinned AAR is gitignored (`android/app/libs/sherpa-onnx-2.0.4.aar`); a clean checkout has
 none, and both `:app` and `:bench` fail to compile with `Unresolved reference 'k2fsa'` until
 `scripts/fetch-runtime.sh` has fetched and verified it. That error reads like a broken branch and
-is only a missing download.
+is only a missing download. The same script builds `android/piper-src/jniLibs/<abi>/libpiper_phonemize.so`
+from the pinned espeak-ng and piper-phonemize archives (verified by SHA-256) when it is missing.
 
 ### What the build removes on purpose
 
@@ -108,11 +113,15 @@ so the build cannot silently download a different JDK than the one the gate chec
   build-id was the last difference between two builds;
 - fails if the finished library still contains the work path (`strings … | grep -F "$WORK"`);
 - stages `android/sherpa-src/jniLibs/<abi>/` and `android/sherpa-src/kotlin/` — the JNI library
-  per ABI plus upstream's Kotlin API as source, which the prebuilt AAR carried as `classes.jar`.
+  per ABI plus upstream's Kotlin API as source, which the prebuilt AAR carried as `classes.jar`;
+- runs `scripts/build-piper-phonemize.sh`, which builds the GPL-3.0 espeak-ng fork and the JNI
+  wrapper with the same NDK, prefix map and `--build-id=none`, staging
+  `android/piper-src/jniLibs/<abi>/libpiper_phonemize.so` and verifying no build path leaked into
+  the library.
 
 `-Phermesvox.sherpaSource=<dir>` switches `android/app/build.gradle` from the AAR to that staged
 tree and takes onnxruntime from the Gradle dependency instead. Without the property nothing
-changes.
+changes; the Piper phonemizer is always built from source.
 
 ## Exact commands
 

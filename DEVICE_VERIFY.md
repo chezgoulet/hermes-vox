@@ -85,14 +85,16 @@ that has connected before.
 
 **Settings → Voice models → Open the model store.** Downloads run in the background with a progress
 notification, pause and resume, wait out network loss, and are sha256-verified before
-install. Required (about 208 MB):
+install. Required (about 291 MB):
 
 - **Silero VAD** — hears when you start and stop speaking (barge-in).
-- **Supertonic** — the on-device voice (ten speakers, 44.1 kHz; experimental).
+- **Piper en-US** — the recommended on-device voice (most consistent in the field).
 - **Whisper base.en** — on-device speech-to-text (int8).
 
-Optional: Whisper tiny/small, **Parakeet-TDT 0.6B** (most accurate, 482 MB),
-and **Gemma 4 E2B (presence)** for Enhanced Realtime (2.6 GB).
+Optional: **Supertonic 3** (the default on-device voice when installed; experimental — ten
+speakers, 44.1 kHz), the French **Piper** voices (Siwis, Tom, UPMC), Whisper tiny/small,
+**Parakeet-TDT 0.6B** (most accurate, 482 MB), and **Gemma 4 E2B (presence)** for
+Enhanced Realtime (2.5 GB).
 
 ## Which mode does what
 
@@ -112,7 +114,7 @@ covers the endpoint error underneath it. Tap the call button and the splash may 
 a second or two while the models warm, then the line opens and it goes.
 
 1. **Voice turn** — tap the call button, talk. The being turns to its thinking shape,
-   Hermes answers, Supertonic speaks, and the reply scrolls locked to the voice. A dim
+   Hermes answers, the chosen on-device voice (Supertonic 3 or Piper) speaks, and the reply scrolls locked to the voice. A dim
    "heard" line shows what was sent.
 2. **Barge-in** — talk over a reply. It stops, and your words become the next turn
    (log: `event=barge-carry`).

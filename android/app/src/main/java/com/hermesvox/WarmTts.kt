@@ -252,6 +252,7 @@ class WarmTts(private val context: Context) : VoxTts {
     companion object {
         // Well-known local model names the app looks for under filesDir/tts.
         const val KOKORO = "kokoro-en.onnx"
+        const val PIPER = "voice-en.onnx"
     }
 }
 
@@ -267,7 +268,7 @@ fun ttsEngineFor(context: Context, token: String): VoxTts? = try {
     when {
         // Kokoro's runtime is a stub (isWarm is always false); it can never speak.
         local == "kokoro" -> WarmTts(context).takeIf { it.isWarm }
-        // A catalogue voice token (supertonic).
+        // A catalogue voice token (piper, supertonic, piper-siwis, piper-tom, piper-upmc).
         voice != null -> SherpaTts(context, voice)
         else -> SystemTts(context)
     }
