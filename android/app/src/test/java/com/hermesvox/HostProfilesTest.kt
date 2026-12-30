@@ -204,6 +204,22 @@ class HostProfilesTest {
         assertFalse(m.changed && m.added.contains("work"))
     }
 
+    @Test fun aKeyAProbeProvedReplacesAStaleSavedKey() {
+        // Without provedKeys the saved key is untouched (the #382 rule, pinned above).
+        val stale = Profiles.Profile("work", "$base/p/work", "enc:stale")
+        val untouched = HostProfiles.merge(listOf(stale), base, "enc:aaa", advertised())
+        assertEquals("enc:stale", Profiles.find(untouched.list, "work")!!.keyEnc)
+        // With the key the probe proved, the stale key heals; a newly added profile uses its
+        // own proving key rather than the active connection's.
+        val m = HostProfiles.merge(
+            listOf(stale), base, "enc:aaa", advertised(),
+            provedKeys = mapOf("work" to "enc:proved", "lab" to "enc:lab"),
+        )
+        assertEquals("enc:proved", Profiles.find(m.list, "work")!!.keyEnc)
+        assertEquals("enc:lab", Profiles.find(m.list, "lab")!!.keyEnc)
+        assertEquals("enc:aaa", Profiles.find(m.list, "home")!!.keyEnc)
+    }
+
     @Test fun aConnectionSavedUnderAnotherNameIsNotDuplicated() {
         // The seeded first profile is named after the agent, and addresses the host root —
         // exactly where the host's default profile answers.

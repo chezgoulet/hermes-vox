@@ -2,8 +2,10 @@ package com.hermesvox
 
 /**
  * C0 (0.4.0) — the Hermes gateway API key is USER-ENTERED ONLY. The two key
- * sources are onboarding and Settings → Entity re-entry, both stored via
- * SecureStore (encrypted at rest). There is deliberately NO compiled-in default,
+ * sources are onboarding and Settings → Entity re-entry, both sealed via
+ * SecureStore (encrypted at rest; a Keystore refusal stores the plaintext fallback
+ * in app-private prefs and the save site shows SecureStore.DEGRADED_LINE). There
+ * is deliberately NO compiled-in default,
  * no BuildConfig field, and no baked fallback anywhere: an empty store (or a
  * store that cannot be decrypted) resolves to "" — the connector must not start,
  * and the UI must prompt the user to add their key in Settings.

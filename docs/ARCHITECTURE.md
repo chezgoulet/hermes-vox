@@ -255,7 +255,8 @@ transcript logging is off by default.
 
 **It cannot** keep a call's microphone service alive without the foreground notification. It
 cannot guarantee encrypted key storage on a device whose Keystore refuses to encrypt: that value
-is kept locally in plain text, logged, and retried at the next start.
+is kept locally in plain text in app-private storage, the save says so (the failure, never the
+key, is logged), and the next start retries.
 
 ---
 

@@ -2145,7 +2145,8 @@ open class MainActivity : AppCompatActivity() {
         } catch (e: Exception) { VoxLog.e("event=audio-route-unregister-failed err=${e.message}") }
     }
 
-    // The entity API key is encrypted at rest (Keystore); legacy plaintext
+    // The entity API key is sealed at rest (Keystore ciphertext; a Keystore refusal's
+    // plaintext fallback was reported at save by SecureStore.seal); legacy plaintext
     // decrypts as-is. C0: user-entered ONLY — GatewayKey.resolve never falls back
     // to a baked/default key; blank or undecryptable storage resolves to "".
     private fun storedKey() = GatewayKey.resolve(prefs.getString("key", "").orEmpty(), SecureStore::decrypt)

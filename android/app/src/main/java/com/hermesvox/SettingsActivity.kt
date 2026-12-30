@@ -1740,7 +1740,8 @@ class SettingsActivity : AppCompatActivity() {
     // --- Remote STT (server) backend: URL/model/key + connection test. This
     // panel is revealed ONLY when the STT backend picker says "remote"; its
     // fields write to the SAME prefs RemoteStt reads (stt_remote_*), and the key
-    // goes through SecureStore — never plaintext in the prefs XML. ------
+    // goes through SecureStore.seal — ciphertext normally; if the Keystore refuses,
+    // the plaintext fallback is in app-private prefs only and the save says so. ------
     private fun refreshSttRemotePanel() {
         val remote = prefs.getString(ModelCatalog.KEY_STT_BACKEND, "").orEmpty() == ModelCatalog.BACKEND_REMOTE
         findViewById<android.view.View>(R.id.remote_stt_panel).visibility =
@@ -1758,7 +1759,8 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     /** L6: the STT key saves on every keystroke, so a refused encryption is said once per
-     *  screen, not once per character. The value is still never stored silently in plaintext. */
+     *  screen, not once per character. The value is still never stored silently in plaintext:
+     *  SecureStore.seal returns the degraded flag and this site shows DEGRADED_LINE. */
     private var sttDegradedShown = false
     private fun sealSttKey(raw: String): String {
         val sealed = SecureStore.seal(raw)

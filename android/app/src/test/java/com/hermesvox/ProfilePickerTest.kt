@@ -26,11 +26,86 @@ class ProfilePickerTest {
             assertFalse("$word in the sheet", sheet.contains(word))
             assertFalse("$word in the dialogs", dialogs.contains(word))
         }
-        // Nothing in the picker writes a profile: the registry only follows the host's answer.
+        // The picker is still not an editor: the only registry write in the dialogs is the
+        // refused-row key repair (`saveProfileKey`), never an add/edit path, and keys still
+        // go through SecureStore.seal (never the raw encrypt call).
         assertFalse("the sheet never writes", sheet.contains("Profiles.upsert"))
-        assertFalse("the picker never writes", dialogs.contains("Profiles.upsert"))
+        assertEquals("the dialogs have one narrow write, the refused-key repair",
+            1, Regex("Profiles\\.upsert").findAll(dialogs).count())
+        assertTrue(dialogs.contains("private fun saveProfileKey(p: Profiles.Profile)"))
+        assertTrue(dialogs.contains("SecureStore.seal("))
         assertFalse("no profile is created from a typed address here",
             dialogs.contains("SecureStore.encrypt"))
+    }
+
+    /**
+     * The refused-row state machine: a 401/403 refusal belongs to one saved connection
+     * (name/address/key) and one host; it is in memory only. A refresh replaces it, a host
+     * switch invalidates it, process death loses it (nothing persists it), a same-host sheet
+     * reopen keeps it, a changed key invalidates the row, and a connect-ask origin is named.
+     */
+    @Test fun the_refused_row_state_machine_is_scoped_and_invalidated() {
+        val home = Profiles.Profile("home", "https://gw.example/p/home", "enc:home")
+        val work = Profiles.Profile("work", "https://gw.example/p/work", "enc:work")
+        val refused = mapOf(
+            "home" to ProfilesAsk.Probed("home", "gw.example", 401, "status", "enc:home"),
+            "work" to ProfilesAsk.Probed("work", "gw.example", -1, "timeout", "enc:work"),
+        )
+        val snapshot = ProfileRefusals.fromProbes(
+            ProfileRefusals.hostOf(home.url), listOf(home, work), refused,
+            ProfileRefusals.Origin.REFRESH,
+        )
+        assertTrue(snapshot.isRefused(home))
+        assertFalse("a timeout is not a key refusal", snapshot.isRefused(work))
+        assertFalse("a changed key invalidates the row",
+            snapshot.isRefused(home.copy(keyEnc = "enc:new")))
+        assertEquals("https://gw.example", snapshot.host)
+
+        // A host switch invalidates; a same-host sheet reopen keeps the proof.
+        assertTrue(ProfileRefusals.forHost(snapshot, "https://other.example/p/home").entries.isEmpty())
+        assertEquals(snapshot, ProfileRefusals.forHost(snapshot, "https://gw.example/p/work"))
+        // A refresh replaces the snapshot with an empty one before its probes set anything.
+        assertTrue(ProfileRefusals.invalidate(home.url).entries.isEmpty())
+        // A connect-ask origin is recorded, not lost.
+        val connect = ProfileRefusals.fromProbes(
+            ProfileRefusals.hostOf(home.url), listOf(home), refused,
+            ProfileRefusals.Origin.CONNECT,
+        )
+        assertEquals(ProfileRefusals.Origin.CONNECT, connect.entryFor(home)!!.origin)
+        // A targeted re-probe: 401 keeps the refusal, 200 clears it.
+        val still = ProfileRefusals.withProbe(snapshot, snapshot.host, home,
+            ProfilesAsk.Probed("home", "gw.example", 401, "status", "enc:home"),
+            ProfileRefusals.Origin.REPROBE)
+        assertTrue(still.isRefused(home))
+        val fixed = ProfileRefusals.withProbe(snapshot, snapshot.host, home,
+            ProfilesAsk.Probed("home", "gw.example", 200, "profile-route", "enc:home"),
+            ProfileRefusals.Origin.REPROBE)
+        assertFalse(fixed.isRefused(home))
+
+        // In memory only: nothing in Profiles or the prefs persists a refusal.
+        val profiles = File(src, "Profiles.kt").readText()
+        assertFalse("refusals are not part of the persisted profile record",
+            profiles.contains("ProfileRefusals"))
+        assertFalse("refusals are not written to prefs",
+            dialogs.contains("PREF_LIST, Profiles.encode(refusals"))
+        assertTrue("sheet open re-scopes/invalidates the snapshot",
+            dialogs.contains("refusals = ProfileRefusals.forHost(refusals, base)"))
+    }
+
+    /** The refused row: tap opens key entry (never switches), masked field, re-probe bypasses cache. */
+    @Test fun a_refused_row_never_switches_and_offers_a_masked_key_and_reprobe() {
+        assertTrue(sheet.contains("if (r.refused) { onRefused(p); return@row }"))
+        assertTrue(sheet.contains("key refused"))
+        assertTrue(dialogs.contains("onRefused = { p -> promptRefusedKey(p) }"))
+        assertTrue("the key field is a password field",
+            dialogs.contains("InputType.TYPE_TEXT_VARIATION_PASSWORD"))
+        assertTrue(dialogs.contains("SecureStore.seal("))
+        // Re-probe bypasses ProfilesAsk.decide and never stamps the ask cache clock.
+        val reprobe = dialogs.substringAfter("fun reprobe(p: Profiles.Profile) {")
+            .substringBefore("private fun renameError")
+        assertFalse(reprobe.contains("ProfilesAsk.decide"))
+        assertFalse(reprobe.contains("askedAt ="))
+        assertTrue(reprobe.contains("probeOneProfile("))
     }
 
     /** The one row grammar is unchanged: title, one line, an IN USE chip, and a tap that switches. */

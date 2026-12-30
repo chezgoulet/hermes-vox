@@ -137,7 +137,8 @@ operates that gateway — usually you.
 - It cannot make the platform recogniser local. Only an installed on-device model
   does that.
 - It cannot encrypt a secret if the Android Keystore refuses; it keeps the value in
-  plaintext, logs the failure, and retries on the next start.
+  plaintext in app-private storage, the save says so (the failure, never the value, is
+  logged), and retries on the next start.
 - It cannot protect data from a rooted or otherwise compromised operating system.
 - It cannot hide a model download from the host serving it. The host sees the
   request, the time and the network address.

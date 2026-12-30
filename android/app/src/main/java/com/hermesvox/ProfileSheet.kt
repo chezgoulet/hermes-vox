@@ -44,6 +44,8 @@ class ProfileSheet(
     private val onRefresh: () -> Unit,
     /** Long-press a row: rename the local label. The only write this sheet has. */
     private val onRename: (Profiles.Profile) -> Unit,
+    /** Tap a refused row: enter a key / re-probe it. Never switches to it. */
+    private val onRefused: (Profiles.Profile) -> Unit = {},
 ) {
     /** One profile as the sheet shows it. */
     data class Row(
@@ -51,6 +53,8 @@ class ProfileSheet(
         val active: Boolean,
         /** Saved, but this host did not prove it: kept, marked, still switchable. */
         val unavailable: Boolean = false,
+        /** The host refused this row's saved key (401/403): tap opens key entry, never switches. */
+        val refused: Boolean = false,
     )
 
     private var dialog: Dialog? = null
@@ -119,7 +123,12 @@ class ProfileSheet(
 
     private fun profileRow(r: ProfileSheet.Row): View {
         val p = r.profile
-        val detail = listOf(ProfileScope.detail(p), if (r.unavailable) "unavailable" else "")
+        val status = when {
+            r.refused -> "key refused"
+            r.unavailable -> "unavailable"
+            else -> ""
+        }
+        val detail = listOf(ProfileScope.detail(p), status)
             .filter { it.isNotBlank() }.joinToString(" · ")
         return row(
             title = p.name,
@@ -128,12 +137,19 @@ class ProfileSheet(
             // One announcement per row, in reading order: the tab stops nowhere invisible.
             description = listOf(
                 p.name, detail, if (r.active) "in use" else null,
-                if (r.active) "the profile you are talking to" else "switch to this profile",
+                when {
+                    r.refused -> "key refused, tap to enter a key"
+                    r.active -> "the profile you are talking to"
+                    else -> "switch to this profile"
+                },
                 "long press to rename",
             ).filterNotNull().joinToString(", "),
-            dim = r.unavailable,
+            dim = r.unavailable || r.refused,
             onLongPress = { onRename(p) },
         ) {
+            // A refused row never switches: the saved key was rejected, so switching would
+            // only start a broken session. Tap opens key entry / a targeted re-probe.
+            if (r.refused) { onRefused(p); return@row }
             if (r.active) { dismiss(); return@row }
             dismiss()
             onSwitch(p)

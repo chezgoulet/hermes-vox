@@ -452,8 +452,24 @@ object ProfilesAsk {
 
     // ---- probes: the list is a hint, a probe is the proof ----
 
-    /** One proof: the URL a served profile must answer `/v1/models` at. */
-    data class Probe(val name: String, val url: String, val isDefault: Boolean)
+    /**
+     * One proof: the URL a served profile must answer `/v1/models` at, and the stored keys
+     * the probe may use. [keyEnc] is the profile's own saved key when there is one, else the
+     * active connection's stored key; [fallbackKeyEnc] is the active connection's key when
+     * it differs from the profile's own (the own→active trial chain for a stale saved key).
+     * Both are stored forms (normally [SecureStore.PREFIX] ciphertext; a Keystore refusal
+     * may leave the reported [SecureStore.seal] fallback, which is never logged).
+     */
+    data class Probe(
+        val name: String,
+        val url: String,
+        val isDefault: Boolean,
+        val keyEnc: String = "",
+        val fallbackKeyEnc: String = "",
+    ) {
+        /** The host root's `/v1/models` for this probe's host (never the profile route). */
+        val rootUrl: String get() = rootModelsUrl(url)
+    }
 
     /**
      * The probe for each served name. The default answers at the host itself; a named
@@ -461,13 +477,54 @@ object ProfilesAsk {
      * each is asked at exactly one `/v1/models`. Built through [HostProfiles.modelsUrl], so
      * the plan is idempotent: `probes(base, served)` and `probes(base + "/v1/models",
      * served)` are the same URLs, in both directions.
+     *
+     * [local] is the saved registry: a profile that already has a stored key is probed with
+     * **its own** key first, and only a refusal falls through to [activeKeyEnc]. A profile
+     * with no saved key uses the active connection's key directly. The keys are threaded
+     * through as stored forms so the probe runner can decrypt each one for its request and
+     * [settle] can persist the key that actually proved the profile.
      */
-    fun probes(base: String, served: List<HostProfiles.Served>): List<Probe> = served.map {
+    fun probes(
+        base: String,
+        served: List<HostProfiles.Served>,
+        local: List<Profiles.Profile> = emptyList(),
+        activeKeyEnc: String = "",
+    ): List<Probe> = served.map { s ->
+        val url = HostProfiles.modelsUrl(HostProfiles.urlFor(base, s.name, s.isDefault))
+        val addr = HostProfiles.address(url).lowercase()
+        val saved = local.firstOrNull { p -> p.name.equals(s.name, ignoreCase = true) }
+            ?: local.firstOrNull { p -> HostProfiles.address(p.url).lowercase() == addr }
+        val own = saved?.keyEnc.orEmpty()
+        val primary = own.ifBlank { activeKeyEnc }
+        val fallback = if (own.isNotBlank() && own != activeKeyEnc) activeKeyEnc else ""
         Probe(
-            name = it.name,
-            url = HostProfiles.modelsUrl(HostProfiles.urlFor(base, it.name, it.isDefault)),
-            isDefault = it.isDefault,
+            name = s.name,
+            url = url,
+            isDefault = s.isDefault,
+            keyEnc = primary,
+            fallbackKeyEnc = fallback,
         )
+    }
+
+    /**
+     * The host root's `/v1/models` URL for [url], computed from the connection address —
+     * not by appending `/v1/models` to the already-probed profile URL. The old root
+     * fallback did the latter (`modelsUrl(p.url) == p.url`), so it re-asked the profile
+     * route and called a 404 a root answer. Pure, so the URL rule is pinned off-device.
+     */
+    fun rootModelsUrl(url: String): String = HostProfiles.modelsUrl(HostProfiles.rootBase(url))
+
+    /**
+     * The stored key of the saved profile that addresses the host root — the only
+     * credential the root fallback may send. It is deliberately not the active
+     * connection's key when the active connection is a named profile: the root fallback
+     * must never probe the host root with another profile's credential.
+     */
+    fun rootKeyEnc(local: List<Profiles.Profile>, base: String): String {
+        val root = HostProfiles.address(HostProfiles.rootBase(base)).lowercase()
+        return local.firstOrNull { p ->
+            HostProfiles.address(p.url).lowercase() == root
+        }?.keyEnc.orEmpty()
     }
 
     /** At most [PROBE_CONCURRENCY] probes per wave; the caller runs the waves in order. */
@@ -484,8 +541,21 @@ object ProfilesAsk {
      * profile route did not exist; `reason` says which of those it was, so a log reader can
      * tell "this profile is gone" from "this gateway has no per-profile route".
      */
-    data class Probed(val name: String, val host: String, val status: Int, val reason: String) {
+    data class Probed(
+        val name: String,
+        val host: String,
+        val status: Int,
+        val reason: String,
+        /** The stored key that produced this verdict (or the last one tried). Never logged. */
+        val keyEnc: String = "",
+    ) {
         val reachable: Boolean get() = status == 200
+
+        /** 401/403 is the host refusing the credential, not the profile being unreachable. */
+        val keyRefused: Boolean get() = status == 401 || status == 403
+
+        /** Alias used by the picker's refused-row state and the refused accounting. */
+        val refused: Boolean get() = keyRefused
     }
 
     /**
@@ -514,14 +584,23 @@ object ProfilesAsk {
         profileStatus: Int,
         profileBody: String,
         rootStatus: Int? = null,
+        keyEnc: String = "",
     ): Probed = when {
-        profileStatus == 200 -> Probed(name, host, 200, "profile-route")
+        profileStatus == 200 -> Probed(name, host, 200, "profile-route", keyEnc)
         ProfileReach.isMissingAnswer(profileStatus, profileBody) ->
-            Probed(name, host, profileStatus, "unknown-profile")
-        rootStatus == 200 -> Probed(name, host, 200, "root-fallback")
-        rootStatus != null -> Probed(name, host, rootStatus, "root-status")
-        profileStatus < 0 -> Probed(name, host, profileStatus, "timeout")
-        else -> Probed(name, host, profileStatus, "status")
+            Probed(name, host, profileStatus, "unknown-profile", keyEnc)
+        // A 401/403 from the profile route is a credential refusal and is never rescued by
+        // the root, even if a caller hands us a root status: the profile's own refusal wins.
+        profileStatus == 401 || profileStatus == 403 ->
+            Probed(name, host, profileStatus, "status", keyEnc)
+        // A root 401/403 is likewise a refusal, never a fallback success; pin its precedence
+        // over a root 200 (a root status is one value, but the rule is stated explicitly).
+        rootStatus == 401 || rootStatus == 403 ->
+            Probed(name, host, rootStatus, "root-status", keyEnc)
+        rootStatus == 200 -> Probed(name, host, 200, "root-fallback", keyEnc)
+        rootStatus != null -> Probed(name, host, rootStatus, "root-status", keyEnc)
+        profileStatus < 0 -> Probed(name, host, profileStatus, "timeout", keyEnc)
+        else -> Probed(name, host, profileStatus, "status", keyEnc)
     }
 
     /** The one line a probe writes: no key, no route, no body — the host and the verdict. */
@@ -540,17 +619,22 @@ object ProfilesAsk {
         val merge: HostProfiles.Merge,
         /** The names that answered their probe, in served order — what "Add" may offer. */
         val usable: List<HostProfiles.Served>,
-        /** Served names whose probe failed — named in the line, never added. */
+        /** Served names whose probe failed for a non-key reason — never added. */
         val unreachable: List<String>,
         val added: Int,
         val line: String,
+        /** Served names whose probe was a 401/403 key refusal — never added. */
+        val refused: List<String> = emptyList(),
     )
 
     /**
-     * Fold only the *proven* names into [local]. [reachable] is keyed by name and true only
-     * for a 200. A listed name that did not answer is reported in [Applied.unreachable];
-     * a saved profile it matches is kept and marked unavailable by [HostProfiles.merge],
-     * exactly the #382 rule — nothing is removed, repointed or re-keyed.
+     * Fold only the *proven* names into [local]. Outcomes are keyed by name: a
+     * [ProfilesAsk.Probed] carries status/reason/key, and the legacy `Map<String, Boolean>`
+     * shape is still accepted (true = 200, false = unavailable). Only a 200 is usable; a
+     * 401/403 is reported in [Applied.refused], every other failure in
+     * [Applied.unreachable]. A saved profile it matches is kept and marked unavailable by
+     * [HostProfiles.merge] — nothing is removed or repointed — and the key that actually
+     * proved a profile is persisted, which is how an own→active trial on a stale key heals.
      */
     fun settle(
         local: List<Profiles.Profile>,
@@ -558,18 +642,45 @@ object ProfilesAsk {
         keyEnc: String,
         result: Result.Named,
         model: String = "",
-        reachable: Map<String, Boolean>,
+        reachable: Map<String, *> = emptyMap<String, Any>(),
+        probed: Map<String, Probed> = emptyMap(),
     ): Applied {
-        val usable = result.served.filter { reachable[it.name] == true }
-        val unreachable = result.served.filter { reachable[it.name] != true }.map { it.name }
+        fun outcomeFor(name: String): Probed {
+            probed[name]?.let { return it }
+            probed.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.let { return it.value }
+            val raw = reachable[name]
+                ?: reachable.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+            return when (raw) {
+                is Probed -> raw
+                is Boolean -> if (raw) Probed(name, "", 200, "profile-route")
+                else Probed(name, "", -1, "unreachable")
+                else -> Probed(name, "", -1, "unreachable")
+            }
+        }
+        val outcomes = result.served.associate { it.name to outcomeFor(it.name) }
+        val usable = result.served.filter { outcomes[it.name]?.reachable == true }
+        val refused = result.served.filter {
+            val o = outcomes[it.name]
+            o != null && !o.reachable && o.keyRefused
+        }.map { it.name }
+        val unreachable = result.served.filter {
+            val o = outcomes[it.name]
+            o != null && !o.reachable && !o.keyRefused
+        }.map { it.name }
         val default = usable.firstOrNull { it.name == result.default }?.name.orEmpty()
+        val provedKeys = usable.mapNotNull { s ->
+            val k = outcomes[s.name]?.keyEnc.orEmpty()
+            if (k.isBlank()) null else s.name to k
+        }.toMap()
         val merged = HostProfiles.merge(
             local, base, keyEnc,
             HostProfiles.Answer.Advertised(usable, default), model,
+            provedKeys = provedKeys,
         )
         return Applied(
             merged, usable, unreachable, merged.added.size,
-            line(result, merged.added.size, unreachable.size, unreachable),
+            line(result, merged.added.size, unreachable.size, unreachable, refused.size, refused),
+            refused = refused,
         )
     }
 
@@ -577,15 +688,19 @@ object ProfilesAsk {
      * The switcher's one line for a result. A partial refresh names both halves; a full one
      * is the familiar count. Each failure names which failure it was, never an empty list.
      *
-     * [unreachableNames] makes the partial line actionable: the names that did not answer,
-     * which is what #579's report could not say. Empty means the caller only has a count,
-     * and the line falls back to it rather than inventing names.
+     * [unreachableNames] / [refusedNames] make the partial line actionable. A 401/403 is
+     * named as a **key refusal** (`harry refused the key`), never as "not reachable"; a
+     * mixed result names the unreachable group first and the refused group second, both
+     * truncated by [named] to three names plus `and N more`. Empty names fall back to the
+     * count rather than inventing a name.
      */
     fun line(
         result: Result,
         added: Int = 0,
         unreachable: Int = 0,
         unreachableNames: List<String> = emptyList(),
+        refused: Int = 0,
+        refusedNames: List<String> = emptyList(),
     ): String = when (result) {
         is Result.Failed -> when (result.failure) {
             Failure.NO_BLOCK -> FALLBACK_NO_BLOCK
@@ -595,15 +710,18 @@ object ProfilesAsk {
             Failure.TIMEOUT -> FALLBACK_TIMEOUT
         }
         is Result.Named ->
-            if (unreachable > 0)
-                "${count(added, "profile")} added · ${named(unreachableNames, unreachable)} not reachable"
-            else HostProfiles.line(HostProfiles.Answer.Advertised(result.served, result.default))
+            if (unreachable > 0 || refused > 0) {
+                val parts = mutableListOf("${count(added, "profile")} added")
+                if (unreachable > 0) parts += "${named(unreachableNames, unreachable)} not reachable"
+                if (refused > 0) parts += "${named(refusedNames, refused)} refused the key"
+                parts.joinToString(" · ")
+            } else HostProfiles.line(HostProfiles.Answer.Advertised(result.served, result.default))
     }
 
     /**
-     * The names behind "not reachable": up to three, then a count. A count alone told the
-     * owner of #579 that something was wrong and nothing about what to do, and the profile
-     * name is the one word that sends him to the right place on the host.
+     * The names behind "not reachable" / "refused the key": up to three, then a count. A
+     * count alone told the owner of #579 that something was wrong and nothing about what to
+     * do, and the profile name is the one word that sends him to the right place on the host.
      */
     private fun named(names: List<String>, count: Int): String {
         val shown = names.take(3)
@@ -616,9 +734,17 @@ object ProfilesAsk {
      * The ask line's `reason=`: why this refresh ended the way it did. The status says what
      * the host answered; this says what the app made of it, which is the half the field log
      * could not state for #579.
+     *
+     * Named results: `whole` (everything proved), `partial` (some unreachable), `refused`
+     * (only key refusals) or `mixed` (both refusals and other unreachable names).
      */
-    fun reasonOf(result: Result, unreachable: Int = 0): String = when (result) {
-        is Result.Named -> if (unreachable > 0) "partial" else "whole"
+    fun reasonOf(result: Result, unreachable: Int = 0, refused: Int = 0): String = when (result) {
+        is Result.Named -> when {
+            unreachable > 0 && refused > 0 -> "mixed"
+            refused > 0 -> "refused"
+            unreachable > 0 -> "partial"
+            else -> "whole"
+        }
         is Result.Failed -> when (result.failure) {
             Failure.NO_BLOCK -> "no-block"
             Failure.EMPTY_BLOCK -> "empty-block"
