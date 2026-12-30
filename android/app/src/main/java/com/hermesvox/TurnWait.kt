@@ -73,13 +73,16 @@ object TurnWait {
         presenceSpeaks: Boolean,
         approvalWaiting: Boolean,
         callerQuietMs: Long,
+        locale: String = AppLocale.FALLBACK,
     ): String? {
         if (replyStarted || presenceSpeaks || approvalWaiting) return null
         if (said >= MAX_CHECK_INS) return null
         if (callerQuietMs < CALLER_QUIET_MS) return null
         return when {
-            said == 0 && waitedMs >= CHECK_IN_FIRST_MS -> LINE_FIRST
-            said == 1 && waitedMs >= CHECK_IN_SECOND_MS -> LINE_SECOND
+            said == 0 && waitedMs >= CHECK_IN_FIRST_MS -> AppText.pick(locale, LINE_FIRST,
+                "J'attends toujours.", "Sigo esperando.")
+            said == 1 && waitedMs >= CHECK_IN_SECOND_MS -> AppText.pick(locale, LINE_SECOND,
+                "Celui-ci prend un moment. J'attends toujours.", "Esto está tardando un poco. Sigo esperando.")
             else -> null
         }
     }

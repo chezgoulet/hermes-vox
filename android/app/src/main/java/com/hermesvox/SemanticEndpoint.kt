@@ -67,11 +67,43 @@ object SemanticEndpoint {
         "can", "could", "should", "not", "very", "just", "also", "some",
     )
 
+    /** French dangling words: conjunctions, articles, prepositions, fillers and pronouns
+     *  that a finished spoken turn does not end on. Per-locale Kotlin (C7). */
+    private val DANGLING_FR = setOf(
+        "et", "ou", "mais", "donc", "parce", "car", "si", "alors", "que", "qui", "quand",
+        "pendant", "où", "le", "la", "les", "un", "une", "des", "mon", "ma", "mes", "ton",
+        "ta", "tes", "son", "sa", "ses", "notre", "nos", "votre", "vos", "leur", "leurs",
+        "de", "du", "à", "au", "aux", "en", "dans", "sur", "avec", "pour", "par", "vers",
+        "chez", "sans", "sous", "entre", "comme", "euh", "ben", "bah", "je", "tu", "il",
+        "elle", "on", "nous", "vous", "ils", "elles", "est", "sont", "était", "c'est",
+        "ce", "cet", "cette", "ces", "ça", "cela", "ne", "pas", "très", "juste", "aussi",
+        "encore", "un peu", "du coup",
+    )
+
+    /** Spanish dangling words, same rule. */
+    private val DANGLING_ES = setOf(
+        "y", "o", "pero", "porque", "si", "entonces", "que", "quien", "cuando", "mientras",
+        "donde", "el", "la", "los", "las", "un", "una", "unos", "unas", "mi", "mis", "tu",
+        "tus", "su", "sus", "nuestro", "nuestra", "vuestro", "de", "del", "a", "al", "en",
+        "con", "para", "por", "hacia", "sin", "sobre", "entre", "como", "eh", "este", "esta",
+        "esto", "ese", "esa", "eso", "yo", "tú", "él", "ella", "nosotros", "vosotros",
+        "ellos", "ellas", "es", "son", "era", "es que", "no", "muy", "solo", "también",
+        "aún", "apenas", "un poco", "o sea",
+    )
+
+    private fun danglingFor(locale: String?): Set<String> = when (AppText.locale(locale)) {
+        "fr" -> DANGLING_FR
+        "es" -> DANGLING_ES
+        else -> DANGLING
+    }
+
     /** Does [partial] read as a finished turn? Nothing heard yet is not finished. */
-    fun finished(partial: String): Boolean {
-        val words = partial.trim().lowercase().split(Regex("[^a-z']+")).filter { it.isNotEmpty() }
+    fun finished(partial: String, locale: String = AppLocale.FALLBACK): Boolean {
+        val words = partial.trim().lowercase(java.util.Locale.ROOT)
+            .split(Regex("[^a-zà-öø-ÿñüç']+"))
+            .filter { it.isNotEmpty() }
         if (words.isEmpty()) return false
-        return words.last() !in DANGLING
+        return words.last() !in danglingFor(locale)
     }
 
     /** The probability the caller has finished, from the pause, the words and how long the

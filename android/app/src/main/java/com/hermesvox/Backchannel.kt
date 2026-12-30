@@ -48,6 +48,13 @@ object Backchannel {
         SPARSE("sparse", "Sparse", 20_000L, 2),
         NORMAL("normal", "Normal", 10_000L, 4);
 
+        /** Localised row label for Settings; [label] stays the English policy default. */
+        fun localizedLabel(locale: String?): String = when (AppText.locale(locale)) {
+            "fr" -> when (this) { OFF -> "Désactivé"; SPARSE -> "Rare"; NORMAL -> "Normal" }
+            "es" -> when (this) { OFF -> "Desactivado"; SPARSE -> "Escaso"; NORMAL -> "Normal" }
+            else -> label
+        }
+
         companion object {
             fun of(key: String?): Rate = entries.firstOrNull { it.key == key } ?: DEFAULT
         }
@@ -81,6 +88,8 @@ object Backchannel {
         val semantic: SemanticEndpoint.Verdict?,
         /** A reply, greeting or another clip is sounding. */
         val othersSpeaking: Boolean,
+        /** Resolved app locale; governs the ending-word list. */
+        val locale: String = AppLocale.FALLBACK,
     )
 
     /** Call-scoped memory: what has already been said, for the gap and the cap. */
@@ -105,14 +114,15 @@ object Backchannel {
     /** Why an acknowledgement did or did not fire — for tests and the one log line. */
     enum class Why { FIRE, OFF, NOT_TALKING, TOO_SOON_IN_TURN, NO_PAUSE, AT_BOUNDARY, READS_FINISHED, LEANING_FINAL, BUSY, GAP, CAP }
 
-    fun decide(m: Moment, rate: Rate, ledger: Ledger): Why {
+    fun decide(m: Moment, rate: Rate, ledger: Ledger, locale: String? = null): Why {
+        val loc = locale ?: m.locale
         if (rate == Rate.OFF) return Why.OFF
         if (m.speechStartAt <= 0L) return Why.NOT_TALKING
         if (m.othersSpeaking) return Why.BUSY
         if (m.nowMs - m.speechStartAt - m.silentMs < MIN_TALK_MS) return Why.TOO_SOON_IN_TURN
         if (m.silentMs < PAUSE_MIN_MS) return Why.NO_PAUSE
         if (m.silentMs >= pauseCeilingMs(m.endSilenceMs)) return Why.AT_BOUNDARY
-        if (m.partial.isBlank() || SemanticEndpoint.finished(m.partial)) return Why.READS_FINISHED
+        if (m.partial.isBlank() || SemanticEndpoint.finished(m.partial, loc)) return Why.READS_FINISHED
         if (m.semantic != null && m.semantic != SemanticEndpoint.Verdict.CONTINUE) return Why.LEANING_FINAL
         // The gap (≥ 10 s) is far longer than any qualifying pause: one pause, one at most.
         if (m.nowMs - ledger.last() < rate.minGapMs) return Why.GAP
@@ -121,8 +131,8 @@ object Backchannel {
     }
 
     /** Fire-and-record in one step; the caller plays the clip on [Why.FIRE]. */
-    fun tryFire(m: Moment, rate: Rate, ledger: Ledger): Boolean {
-        if (decide(m, rate, ledger) != Why.FIRE) return false
+    fun tryFire(m: Moment, rate: Rate, ledger: Ledger, locale: String? = null): Boolean {
+        if (decide(m, rate, ledger, locale) != Why.FIRE) return false
         ledger.record(m.nowMs)
         return true
     }

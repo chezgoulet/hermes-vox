@@ -25,9 +25,9 @@ object ErBargeGate {
     /** The decision for a user utterance that interrupted a live mind turn.
      *  hasUtterance=false (the barge fired but no stable text yet) → HOLD —
      *  we never cancel on silence (the asymmetry). */
-    fun decide(utterance: String?): Verdict {
+    fun decide(utterance: String?, locale: String = AppLocale.FALLBACK): Verdict {
         if (utterance.isNullOrBlank()) return Verdict.HOLD_MIND
-        return if (ErIntent.isGenuineBarge(utterance)) Verdict.CANCEL_MIND else Verdict.HOLD_MIND
+        return if (ErIntent.isGenuineBarge(utterance, locale)) Verdict.CANCEL_MIND else Verdict.HOLD_MIND
     }
 
     /**
@@ -43,8 +43,8 @@ object ErBargeGate {
      *
      * Silence carries nothing: there is nothing to answer.
      */
-    fun carries(utterance: String?): Boolean {
+    fun carries(utterance: String?, locale: String = AppLocale.FALLBACK): Boolean {
         if (utterance.isNullOrBlank()) return false
-        return ErIntent.classify(utterance).route == ErIntent.Route.ACK_AND_YIELD
+        return ErIntent.classify(utterance, locale).route == ErIntent.Route.ACK_AND_YIELD
     }
 }

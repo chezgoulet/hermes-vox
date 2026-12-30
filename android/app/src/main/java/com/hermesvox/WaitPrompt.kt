@@ -92,21 +92,60 @@ object WaitPrompt {
         "i'll keep waiting", "ill keep waiting",
     )
 
+    // C7: per-locale answers stay beside the English list.
+    private val KEEP_BY_LOCALE: Map<String, Set<String>> = mapOf(
+        "en" to KEEP,
+        "fr" to setOf(
+            "continue", "continuer", "continue s'il te plaît", "poursuis", "poursuivre",
+            "attends", "attendre encore", "attends encore", "je t'attends",
+            "garde l'appel", "encore un peu", "vas-y", "oui", "oui continue",
+            "oui attends", "reste ouvert", "rester ouvert", "je continue d'attendre",
+        ),
+        "es" to setOf(
+            "sigue", "seguir", "continúa", "continua", "espera", "esperar",
+            "sigo esperando", "un poco más", "un poco mas", "sí", "si",
+            "sí continúa", "si continua", "sí espera", "si espera",
+            "sigue esperando", "espera un poco más", "espera un poco mas",
+        ),
+    )
+
+    /** Localised card/prompt text. The English constants above remain the policy default. */
+    fun title(locale: String?): String = AppText.pick(locale, TITLE,
+        "TOUJOURS EN COURS", "SIGUE EN MARCHA")
+    fun question(locale: String?): String = AppText.pick(locale, QUESTION,
+        "Cela prend du temps — continuer d'attendre ou arrêter ?",
+        "Esto está tardando — ¿seguir esperando o parar?")
+    fun labelKeep(locale: String?): String = AppText.pick(locale, LABEL_KEEP,
+        "CONTINUER D'ATTENDRE", "SEGUIR ESPERANDO")
+    fun labelStop(locale: String?): String = AppText.pick(locale, LABEL_STOP,
+        "ARRÊTER", "PARAR")
+    fun lineKept(locale: String?): String = AppText.pick(locale, LINE_KEPT,
+        "D'accord — je continue d'attendre.", "De acuerdo — seguiré esperando.")
+    fun lineStopped(locale: String?): String = AppText.pick(locale, LINE_STOPPED,
+        "J'ai arrêté d'attendre.", "Dejé de esperar.")
+    fun lineNoAnswer(locale: String?): String = AppText.pick(locale, LINE_NO_ANSWER,
+        "Je n'ai pas entendu de réponse, alors j'ai arrêté d'attendre.",
+        "No oí una respuesta, así que dejé de esperar.")
+    fun lineExtended(locale: String?): String = AppText.pick(locale, LINE_EXTENDED,
+        "Le délai supplémentaire a expiré sans réponse, alors j'ai arrêté d'attendre.",
+        "El tiempo extra terminó sin respuesta, así que dejé de esperar.")
+
     /**
      * Maps a recognised utterance to an answer, or null when it is not one. Null is the
      * caller's NEW TURN (the controller dismisses the card and sends the words to the
      * mind) — a hedge is not a yes and not a no.
      */
-    fun resolve(text: String): Answer? {
+    fun resolve(text: String, locale: String = AppLocale.FALLBACK): Answer? {
         if (text.contains('?')) return null
         val said = ApprovalVoice.normalize(text)
         if (said.isEmpty()) return null
         val words = said.split(' ')
         if (words.size > ApprovalVoice.MAX_WORDS) return null
-        if (words.first() in ApprovalVoice.QUESTION) return null
-        if (said in ApprovalVoice.DENY) return Answer.STOP
-        if (words.any { it in ApprovalVoice.NEGATION }) return null
-        if (said in KEEP) return Answer.KEEP
+        if (words.first() in ApprovalVoice.questionWords(locale)) return null
+        if (said in ApprovalVoice.denyWords(locale)) return Answer.STOP
+        if (words.any { it in ApprovalVoice.negationWords(locale) }) return null
+        val keep = KEEP_BY_LOCALE[AppText.locale(locale)] ?: KEEP
+        if (said in keep) return Answer.KEEP
         return null
     }
 
@@ -242,15 +281,16 @@ internal class WaitPromptRun {
  * gateway choices. A later call cannot use anything here as an approval.
  */
 class WaitPromptCard(
-    val title: String = WaitPrompt.TITLE,
-    val question: String = WaitPrompt.QUESTION,
+    val locale: String = AppLocale.FALLBACK,
+    val title: String = WaitPrompt.title(locale),
+    val question: String = WaitPrompt.question(locale),
     val timeoutMs: Long = WaitPrompt.WINDOW_MS,
 ) {
     /** Exactly the two answers this card can hear, in reading order. */
     val answers: List<WaitPrompt.Answer> get() = listOf(WaitPrompt.Answer.KEEP, WaitPrompt.Answer.STOP)
 
     fun label(answer: WaitPrompt.Answer): String = when (answer) {
-        WaitPrompt.Answer.KEEP -> WaitPrompt.LABEL_KEEP
-        WaitPrompt.Answer.STOP -> WaitPrompt.LABEL_STOP
+        WaitPrompt.Answer.KEEP -> if (AppText.locale(locale) == AppLocale.FALLBACK) WaitPrompt.LABEL_KEEP else WaitPrompt.labelKeep(locale)
+        WaitPrompt.Answer.STOP -> if (AppText.locale(locale) == AppLocale.FALLBACK) WaitPrompt.LABEL_STOP else WaitPrompt.labelStop(locale)
     }
 }

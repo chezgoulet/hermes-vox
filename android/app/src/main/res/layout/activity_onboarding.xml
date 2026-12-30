@@ -47,7 +47,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
             style="@style/TextVox.Title"
-            android:text="HERMES VOX" />
+            android:text="@string/hv_ui_hermes_vox" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -90,7 +90,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 style="@style/TextVox.Tag"
-                android:text="HOW THIS WORKS" />
+                android:text="@string/hv_ui_how_this_works" />
 
             <!-- What the being is -->
             <TextView
@@ -99,7 +99,7 @@
                 android:layout_marginTop="10dp"
                 android:gravity="center"
                 android:lineSpacingExtra="3dp"
-                android:text="Hermes is your AI agent — an entity that lives on your own gateway. Vox gives it a body: a presence that listens, thinks and speaks back. You talk to it like a person, not a chatbot page."
+                android:text="@string/hv_ui_hermes_is_your_ai_agent_an_entity_that_lives_on_"
                 android:textColor="@color/hv_text"
                 android:textSize="15sp" />
 
@@ -110,7 +110,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
                 style="@style/TextVox.Label"
-                android:text="WHAT YOU ARE SETTING UP" />
+                android:text="@string/hv_ui_what_you_are_setting_up" />
 
             <TextView
                 android:id="@+id/ob_three_line"
@@ -129,7 +129,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
                 style="@style/TextVox.Label"
-                android:text="PRESENCE — ALPHA, OFF UNTIL YOU TURN IT ON" />
+                android:text="@string/hv_ui_presence_alpha_off_until_you_turn_it_on" />
 
             <TextView
                 android:id="@+id/ob_presence_line"
@@ -147,7 +147,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:gravity="center"
-                android:text="Mic vs push-to-talk: Vox is hands-free — you just talk. There is no PTT button to hold."
+                android:text="@string/hv_ui_mic_vs_push_to_talk_vox_is_hands_free_you_just_t"
                 android:textColor="@color/hv_text_dim"
                 android:textSize="13sp" />
 
@@ -158,7 +158,7 @@
                 android:layout_marginTop="18dp"
                 android:background="@drawable/bg_button_primary"
                 android:elevation="4dp"
-                android:text="Got it — connect"
+                android:text="@string/hv_ui_got_it_connect"
                 android:textColor="@color/hv_bg"
                 android:textSize="16sp" />
 
@@ -168,7 +168,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 style="@style/TextVox.Label"
-                android:text="Skip for now"
+                android:text="@string/hv_ui_skip_for_now"
                 android:minHeight="48dp"
                 android:minWidth="48dp"
                 android:gravity="center"

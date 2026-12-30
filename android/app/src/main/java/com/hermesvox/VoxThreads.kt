@@ -46,6 +46,10 @@ object VoxThreads {
         if (pref in MIN..MAX) pref else (cores / 2).coerceIn(1, 2)
 
     /** The value string shown on the Settings row. */
-    fun label(pref: Int): String =
-        if (pref in MIN..MAX) "$pref thread${if (pref == 1) "" else "s"}" else "Auto"
+    fun label(pref: Int, locale: String = AppLocale.FALLBACK): String =
+        if (pref in MIN..MAX) when (AppText.locale(locale)) {
+            "fr" -> "$pref fil${if (pref == 1) "" else "s"}"
+            "es" -> "$pref hilo${if (pref == 1) "" else "s"}"
+            else -> "$pref thread${if (pref == 1) "" else "s"}"
+        } else AppText.pick(locale, "Auto", "Auto", "Auto")
 }

@@ -140,3 +140,33 @@ character count:
 - Gate: `bash scripts/gate.sh` runs `scripts/count-literals.py` (with the ratchet),
   `scripts/check-doc-truth.py`, `scripts/check-skill-claims.py`, the full Gradle unit suite
   and the stream/mTLS harnesses.
+
+## Coverage — 0.11 French and Spanish (#528 LOC3–LOC5)
+
+Preliminary but comprehensive French and Spanish coverage under C1–C9. English remains
+the fallback; the resolver, `auto` sentinel and per-locale speech intents are the single
+implementation for all three languages.
+
+| Surface | Resource / code | Coverage |
+|---|---|---|
+| Main, onboarding, models, entity dialog, mTLS, model cards | `res/values*/strings.xml` (`hv_ui_*`, `hv_models_*`, `hv_onboard_*`) | all layout copy extracted to resources; `fr` and `es` complete with key/placeholder parity |
+| Settings | `res/values*/strings.xml` (`hv_ui_*`, `hv_s_*`, `hv_hint_*`) | section rows, hints, pickers, dialogs, toasts, jargon help, restore/default prompts |
+| Approval card and wait prompt | `MainActivity` + `core/Approval.kt` + `WaitPrompt.kt` + `hv_approval_*`/`hv_wait_*` resources | card titles, questions, buttons, state lines, a11y labels and spoken/voice answers |
+| Speech intent lists (C7, per-locale Kotlin) | `ErIntent`, `SemanticEndpoint`, `Backchannel`, `core/Approval` (`ApprovalVoice`/`ApprovalChoices`/`ApprovalCopy`), `WaitPrompt`, `TurnRepair`, `TurnWait`, `ErFillers` | French and Spanish backchannel/barge/approval/wait vocabularies, dangling-word lists and spoken lines |
+| Recognition and voice capability (C4/C5) | `AppLocale`, `SttLanguage`, `VoiceCapability`, `VoiceController`, `WarmTts`, `SettingsActivity` | recogniser/tag, STT auto sentinel labels, voice capability warning and language labels follow the resolved app locale; no new `Locale.US` |
+| Numbers, sizes and rates | `AppText`, `ModelRowState`, `ModelProgress`, `MemoryBudget`, `SettingsActivity` | decimal separator (`1,0` in fr/es), MB/Mo, backchannel rate labels and look-control values formatted per locale |
+| Store text | `fastlane/metadata/android/{fr-FR,es-ES}/` | title, short and full descriptions translated; independent-app disclaimer kept |
+| Tests | `LocalisationCoverageTest`, updated `LocalisationTest` suite | key/placeholder parity, layout resource completeness, no English fallbacks on covered keys, speech intents, approval/wait copy, formatting and store metadata |
+
+Ratchet: extraction lowered the recorded baseline to
+`kotlin_sentence_literals=1818`, `layout_android_text_literals=52`,
+`kotlin_ui_literal_sites=27`, `layout_user_visible_literals=53` in
+`scripts/localisation-baseline.json`.
+
+**Intentionally deferred.** Full L4 linguistic approval for French and Spanish remains a
+separate bar (native review, locale device pass); internal logs and debug-only labels are
+not translated; the 0.10.0 release note and historical release notes are not translated;
+model/voice catalogue proper names and licence names stay as upstream; secondary sheets
+outside the covered surface (sessions/profile detail, share/commands internals, debug
+harness) keep their existing backlog literals under the ratchet until a later extraction
+lane.

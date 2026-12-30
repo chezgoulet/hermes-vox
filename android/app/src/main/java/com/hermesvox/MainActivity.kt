@@ -499,7 +499,7 @@ open class MainActivity : AppCompatActivity() {
         agentName = findViewById(R.id.agent_name)
         // #174: the agent's name is where the active profile shows, so it is where it switches.
         agentName.setOnClickListener { profiles.showSwitcher() }
-        agentName.contentDescription = "Profiles"
+        agentName.contentDescription = getString(R.string.hv_cd_profiles)
         reply = findViewById(R.id.reply_crawl); reply.setRole("reply")
         stream = findViewById(R.id.stream); stream.setRole("sse")
         avatar = findViewById(R.id.avatar)
@@ -652,7 +652,7 @@ open class MainActivity : AppCompatActivity() {
         voxFailedFor = null      // each call gets its own first-call ask for the profile
         sampleResources()   // #191: the memory picture before the models warm, should the load kill us
         if (missingKeyPrompt()) return   // C0: empty key -> clear Settings prompt
-        val s = session ?: run { setStatus("Connect first", true); return }
+        val s = session ?: run { setStatus(getString(R.string.hv_status_connect_first), true); return }
         if (callLive) return
         s.resetConversation()
         LatencyStats.resetSessionTurns()   // C3: a new call is a fresh session (session_turns counts from here)
@@ -660,7 +660,7 @@ open class MainActivity : AppCompatActivity() {
             if (!callStartPending) {
                 callStartPending = true
                 val rationale = ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.RECORD_AUDIO)
-                setStatus(if (rationale) "Mic needs to be enabled to start the call" else "Mic permission needed to start the call", true)
+                setStatus(if (rationale) getString(R.string.hv_status_mic_rationale) else getString(R.string.hv_status_mic_needed), true)
                 val needNotif = ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
                     PackageManager.PERMISSION_GRANTED
                 // RECORD_AUDIO is always requested for the mic-type foreground service;
@@ -789,7 +789,7 @@ open class MainActivity : AppCompatActivity() {
                 c.presenceActive = false
             } else {
                 VoxLog.e("warm: models never loaded after ~90s (${c.warmDiagnostics()})")
-                setStatus("Voice models failed to load", true)
+                setStatus(getString(R.string.hv_status_voicemodels_failed), true)
                 return
             }
         }
@@ -821,7 +821,7 @@ open class MainActivity : AppCompatActivity() {
         val ttsIssueNow = c.ttsStatus()
         if (ttsIssueNow.isNotBlank()) {
             VoxLog.w("event=tts-degraded reason=$ttsIssueNow")
-            setStatus("Spoken replies off — $ttsIssueNow", true)
+            setStatus(getString(R.string.hv_status_spoken_off, ttsIssueNow), true)
         }
         // Warmth just completed. THIS is the moment the gateway may honestly be
         // tested (B2c): re-dial now, so the pill moves Initializing -> Dialing ->
@@ -857,7 +857,7 @@ open class MainActivity : AppCompatActivity() {
         c.setVoiceChannelOpen(true)   // the voice channel is open -> replies may speak
         c.start(listener, prefs.getBoolean("duplex", true))
         enterCallUi()
-        setStatus(if (voiceLegLine.isBlank()) "On call" else voiceLegLine, voiceLegLine.isNotBlank())
+        setStatus(if (voiceLegLine.isBlank()) getString(R.string.hv_status_on_call) else voiceLegLine, voiceLegLine.isNotBlank())
         // Talk anyway: the call names what it started without, once, in the gate's own words.
         if (readinessMissing.isNotBlank()) {
             VoxLog.w("event=call-ready-skip missing=\"$readinessMissing\"")
@@ -1029,7 +1029,7 @@ open class MainActivity : AppCompatActivity() {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 startCall()   // mic granted -> the call proceeds (warm + open the line)
             } else {
-                setStatus("Mic permission denied — tap call to retry", true)
+                setStatus(getString(R.string.hv_status_mic_denied), true)
             }
         }
     }
@@ -1047,7 +1047,7 @@ open class MainActivity : AppCompatActivity() {
         callSeconds = ((android.os.SystemClock.elapsedRealtime() - callStartedAt) / 1000L).toInt().coerceAtLeast(0)
         updatePip()   // a call re-armed on resume may float again
         enterCallUi()
-        setStatus("On call", false)
+        setStatus(getString(R.string.hv_status_on_call), false)
     }
 
     private fun enterCallUi() {
@@ -1300,8 +1300,8 @@ open class MainActivity : AppCompatActivity() {
 
     private fun updateCallButton() {
         val b = findViewById<Button>(R.id.call) ?: return
-        if (callLive) { b.text = "\u2706"; b.setTextColor(ContextCompat.getColor(this, R.color.hv_call_live)); b.contentDescription = "Hang up call" }
-        else { b.text = "\u2706"; b.setTextColor(ContextCompat.getColor(this, R.color.hv_call_idle)); b.contentDescription = "Start call" }
+        if (callLive) { b.text = "\u2706"; b.setTextColor(ContextCompat.getColor(this, R.color.hv_call_live)); b.contentDescription = getString(R.string.hv_cd_hang_up) }
+        else { b.text = "\u2706"; b.setTextColor(ContextCompat.getColor(this, R.color.hv_call_idle)); b.contentDescription = getString(R.string.hv_cd_start_call) }
     }
     /** #281: one line of plain language on the state line, mirrored to the call notification. */
     private fun showOperation(line: String) {
@@ -2363,7 +2363,7 @@ open class MainActivity : AppCompatActivity() {
         // document, so the next render is the new entity — not the one just left.
         if (PresenceGate.enabled(prefs)) switchPresenceProfile()
         VoxLog.d("event=profile-switch profiles=${synced.size} callEnded=$wasLive scoped=${writes.size}")
-        setStatus(if (wasLive) "Call ended · ${p.name} · new conversation" else "${p.name} · new conversation", true)
+        setStatus(if (wasLive) getString(R.string.hv_status_call_ended_profile, p.name) else getString(R.string.hv_status_profile_new, p.name), true)
     }
 
     protected fun connectFromPrefs() {
@@ -2473,10 +2473,10 @@ open class MainActivity : AppCompatActivity() {
      */
     protected fun armApproval(prompt: String?) {
         if (missingKeyPrompt()) return
-        val s = session ?: run { setStatus("Connect first", true); return }
+        val s = session ?: run { setStatus(getString(R.string.hv_status_connect_first), true); return }
         val input = prompt?.takeIf { it.isNotBlank() } ?: ApprovalArm.PROMPT
         VoxLog.d("event=approval-arm-request prompt=${input.replace('\n', ' ').take(160)}")
-        setStatus("Arming an approval…", true)
+        setStatus(getString(R.string.hv_status_arming), true)
         Thread({
             try {
                 val runId = s.startArmRun(input)
@@ -2491,7 +2491,7 @@ open class MainActivity : AppCompatActivity() {
                 }
             } catch (e: Exception) {
                 VoxLog.w("event=approval-arm-failed err=${e.message?.take(160)}")
-                runOnUiThread { setStatus("Arm failed: ${e.message?.take(80)}", true) }
+                runOnUiThread { setStatus(getString(R.string.hv_status_arm_failed, e.message?.take(80).orEmpty()), true) }
             }
         }, "approval-arm").start()
     }
@@ -2507,7 +2507,7 @@ open class MainActivity : AppCompatActivity() {
             runCommand(c) {}
             return
         }
-        val s = session ?: run { setStatus("Connect first", true); return }
+        val s = session ?: run { setStatus(getString(R.string.hv_status_connect_first), true); return }
         if (text.isBlank()) return
         // K2: typing /compress (or /compact) is the same native command as picking it
         // from the commands sheet — status feedback + the gateway's answer in a card,
@@ -2553,9 +2553,9 @@ open class MainActivity : AppCompatActivity() {
                 // #281/#280: a new turn retires the last turn's steps, a held failure included.
                 if (state == "thinking") clearOperation()
                 val words = when (state) {
-                    "listening" -> "Listening…"
-                    "thinking" -> "The entity is working…"
-                    "speaking" -> "Speaking…"
+                    "listening" -> getString(R.string.hv_status_listening)
+                    "thinking" -> getString(R.string.hv_status_working)
+                    "speaking" -> getString(R.string.hv_status_speaking)
                     "warming" -> ConnectionPhase.pill(ConnectionPhase.Phase.WARMING)
                     else -> idleStatus()
                 }
@@ -2569,7 +2569,7 @@ open class MainActivity : AppCompatActivity() {
                 }
                 // #282: while a request waits, the line says so — a late state callback
                 // must not put the waiting phase back into "working".
-                val base = if (approvalWaiting) "Waiting for your approval"
+                val base = if (approvalWaiting) getString(R.string.hv_status_approval_wait)
                     else StateLine.words(running, opHeld, words)
                 // #373 follow-up: the spoken-replies line outranks the ambient words but
                 // never a running step or a held failure. Without this it was overwritten
@@ -2761,53 +2761,54 @@ open class MainActivity : AppCompatActivity() {
             approvalWaiting = true
             waitCardUp = false
             approvalCard.visibility = View.VISIBLE
-            approvalTitle.text = "APPROVAL NEEDED"
+            approvalTitle.text = getString(R.string.hv_ui_approval_needed)
             approvalLine.text = prompt.line
             approvalLine.contentDescription = prompt.line
             approvalState.text = ""
             approvalState.visibility = View.GONE
             buildApprovalButtons(prompt)
             // The state audit (#280) asked for exactly this: a request is not "work".
-            setStatus("Waiting for your approval", true)
-            if (callLive) VoiceService.update(this@MainActivity, "Waiting for your approval")
+            setStatus(getString(R.string.hv_status_approval_wait), true)
+            if (callLive) VoiceService.update(this@MainActivity, getString(R.string.hv_status_approval_wait))
             // The transcript is the record; a timed-out request must stay in it rather
             // than vanish when the card is replaced by the next turn.
-            appendConvo("! Approval needed: ${prompt.action}")
+            appendConvo(getString(R.string.hv_approval_convo_needed, prompt.action))
         } }
         override fun onApprovalResolved(prompt: ApprovalPrompt, choice: String, timedOut: Boolean) { runOnUiThread {
             approvalBusy = false
             approvalWaiting = false
             approvalState.visibility = View.VISIBLE
+            val locale = AppLocale.current(this@MainActivity)
             approvalState.text = when {
-                timedOut -> "TIMED OUT — DENIED"
-                choice == "deny" -> "DENIED"
-                else -> "APPROVED · ${ApprovalChoices.label(choice)}"
+                timedOut -> getString(R.string.hv_approval_timed_out)
+                choice == "deny" -> getString(R.string.hv_approval_denied)
+                else -> getString(R.string.hv_approval_approved, ApprovalChoices.label(choice, locale))
             }
             approvalChoices.removeAllViews()
             approvalChoices.visibility = View.GONE
             appendConvo(
                 when {
-                    timedOut -> "! Approval timed out — denied: ${prompt.action}"
-                    choice == "deny" -> "! Approval denied: ${prompt.action}"
-                    else -> "! Approved ${ApprovalChoices.spoken(choice)}: ${prompt.action}"
+                    timedOut -> getString(R.string.hv_approval_convo_timeout, prompt.action)
+                    choice == "deny" -> getString(R.string.hv_approval_convo_denied, prompt.action)
+                    else -> getString(R.string.hv_approval_convo_approved, ApprovalChoices.spoken(choice, locale), prompt.action)
                 }
             )
             if (timedOut) {
                 // The card and the transcript carry the timeout; the run itself continues
                 // (the agent adapts to the deny), so the state line returns to work.
-                appendStream("// approval timed out — denied")
+                appendStream(getString(R.string.hv_approval_timeout_stream))
             }
-            setStatus("The entity is working…", true)
-            if (callLive) VoiceService.update(this@MainActivity, "The entity is working…")
+            setStatus(getString(R.string.hv_status_working), true)
+            if (callLive) VoiceService.update(this@MainActivity, getString(R.string.hv_status_working))
         } }
         override fun onApprovalClosed(prompt: ApprovalPrompt, reason: String) { runOnUiThread {
             approvalBusy = false
             approvalWaiting = false
             approvalState.visibility = View.VISIBLE
-            approvalState.text = "ENDED WITH THE RUN"
+            approvalState.text = getString(R.string.hv_approval_ended)
             approvalChoices.removeAllViews()
             approvalChoices.visibility = View.GONE
-            appendConvo("! Approval ended with the run: ${prompt.action}")
+            appendConvo(getString(R.string.hv_approval_convo_ended, prompt.action))
         } }
         /**
          * The silent ceiling's question. It uses the approval card's layout and tap-or-voice
@@ -2822,11 +2823,11 @@ open class MainActivity : AppCompatActivity() {
             approvalTitle.text = card.title
             approvalLine.text = card.question
             approvalLine.contentDescription = card.question
-            approvalState.text = "10 seconds — then I stop"
+            approvalState.text = getString(R.string.hv_wait_timeout_hint)
             approvalState.visibility = View.VISIBLE
             buildWaitButtons(card)
-            setStatus("Still working — keep waiting or stop?", true)
-            if (callLive) VoiceService.update(this@MainActivity, "Still working — keep waiting or stop?")
+            setStatus(getString(R.string.hv_status_wait_question), true)
+            if (callLive) VoiceService.update(this@MainActivity, getString(R.string.hv_status_wait_question))
         } }
         override fun onWaitPromptResolved(card: WaitPromptCard, outcome: WaitPrompt.Outcome) { runOnUiThread {
             waitCardUp = false
@@ -2839,22 +2840,22 @@ open class MainActivity : AppCompatActivity() {
             approvalCard.visibility = View.GONE
             when (outcome) {
                 WaitPrompt.Outcome.KEEP -> {
-                    setStatus("The entity is working…", true)
-                    if (callLive) VoiceService.update(this@MainActivity, "The entity is working…")
+                    setStatus(getString(R.string.hv_status_working), true)
+                    if (callLive) VoiceService.update(this@MainActivity, getString(R.string.hv_status_working))
                 }
                 WaitPrompt.Outcome.STOP -> {
-                    setStatus("Stopped waiting", true)
-                    if (callLive) VoiceService.update(this@MainActivity, "Stopped waiting")
+                    setStatus(getString(R.string.hv_status_stopped_waiting), true)
+                    if (callLive) VoiceService.update(this@MainActivity, getString(R.string.hv_status_stopped_waiting))
                 }
                 WaitPrompt.Outcome.NO_ANSWER -> {
-                    appendStream("// no answer — stopped waiting")
-                    setStatus("Stopped waiting", true)
-                    if (callLive) VoiceService.update(this@MainActivity, "Stopped waiting")
+                    appendStream(getString(R.string.hv_wait_no_answer_stream))
+                    setStatus(getString(R.string.hv_status_stopped_waiting), true)
+                    if (callLive) VoiceService.update(this@MainActivity, getString(R.string.hv_status_stopped_waiting))
                 }
                 WaitPrompt.Outcome.EXTENDED -> {
-                    appendStream("// still silent after the extra time — stopped")
-                    setStatus("Stopped waiting", true)
-                    if (callLive) VoiceService.update(this@MainActivity, "Stopped waiting")
+                    appendStream(getString(R.string.hv_wait_extended_stream))
+                    setStatus(getString(R.string.hv_status_stopped_waiting), true)
+                    if (callLive) VoiceService.update(this@MainActivity, getString(R.string.hv_status_stopped_waiting))
                 }
                 WaitPrompt.Outcome.DISMISSED -> {
                     // The stream resumed, a new turn started, or an approval took the screen.
@@ -2879,7 +2880,7 @@ open class MainActivity : AppCompatActivity() {
                 }
                 return@runOnUiThread
             }
-            val shown = if (degraded) "Spoken replies off — $line" else line
+            val shown = if (degraded) getString(R.string.hv_status_spoken_off, line) else line
             voiceLegLine = shown
             setStatus(shown, true)
             if (callLive) VoiceService.update(this@MainActivity, shown)
@@ -2898,21 +2899,21 @@ open class MainActivity : AppCompatActivity() {
         for (choice in prompt.choices) {
             val deny = choice == "deny"
             val b = Button(this)
-            b.text = prompt.label(choice)
+            b.text = prompt.label(choice, AppLocale.current(this))
             b.textSize = 12f
             b.isAllCaps = false
             b.letterSpacing = 0.06f
             b.setTextColor(ContextCompat.getColor(this, if (deny) R.color.hv_text else R.color.hv_cyan))
             b.background = ContextCompat.getDrawable(this, if (deny) R.drawable.bg_chip else R.drawable.bg_button_ghost)
-            b.contentDescription = if (deny) "No — deny this action"
-                else "Approve — ${ApprovalChoices.spoken(choice)}"
+            b.contentDescription = if (deny) getString(R.string.hv_approval_deny_cd)
+                else getString(R.string.hv_approval_approve_cd, ApprovalChoices.spoken(choice, AppLocale.current(this)))
             b.layoutParams = android.widget.LinearLayout.LayoutParams(
                 0, (44 * density).toInt(), 1f).apply { marginEnd = (6 * density).toInt() }
             b.setOnClickListener {
                 if (approvalBusy) return@setOnClickListener
                 approvalBusy = true
                 for (i in 0 until approvalChoices.childCount) approvalChoices.getChildAt(i).isEnabled = false
-                approvalState.text = "SENDING…"
+                approvalState.text = getString(R.string.hv_approval_sending)
                 approvalState.visibility = View.VISIBLE
                 liveController?.answerApproval(choice)
             }
@@ -2939,14 +2940,14 @@ open class MainActivity : AppCompatActivity() {
             b.letterSpacing = 0.06f
             b.setTextColor(ContextCompat.getColor(this, if (stop) R.color.hv_text else R.color.hv_cyan))
             b.background = ContextCompat.getDrawable(this, if (stop) R.drawable.bg_chip else R.drawable.bg_button_ghost)
-            b.contentDescription = if (stop) "Stop waiting" else "Keep waiting"
+            b.contentDescription = if (stop) getString(R.string.hv_wait_stop_cd) else getString(R.string.hv_wait_keep_cd)
             b.layoutParams = android.widget.LinearLayout.LayoutParams(
                 0, (44 * density).toInt(), 1f).apply { marginEnd = (6 * density).toInt() }
             b.setOnClickListener {
                 if (approvalBusy) return@setOnClickListener
                 approvalBusy = true
                 for (i in 0 until approvalChoices.childCount) approvalChoices.getChildAt(i).isEnabled = false
-                approvalState.text = if (stop) "STOPPING…" else "KEEPING WAITING…"
+                approvalState.text = if (stop) getString(R.string.hv_wait_stopping) else getString(R.string.hv_wait_keeping)
                 approvalState.visibility = View.VISIBLE
                 liveController?.answerWaitPrompt(answer)
             }
@@ -3052,7 +3053,7 @@ open class MainActivity : AppCompatActivity() {
      * profile switch, and the live call is the same agent.
      */
     private fun adoptSession(row: Sessions.Row): Boolean {
-        val s = session ?: run { setStatus("Connect first", true); return false }
+        val s = session ?: run { setStatus(getString(R.string.hv_status_connect_first), true); return false }
         s.adoptConversation(row.id)
         adoption.adopt(row)
         // The screen now belongs to the adopted session: nothing from the thread just left
@@ -3154,7 +3155,7 @@ open class MainActivity : AppCompatActivity() {
 
     protected fun showShare() {
         if (missingKeyPrompt()) return
-        if (session == null) { setStatus("Connect first", true); return }
+        if (session == null) { setStatus(getString(R.string.hv_status_connect_first), true); return }
         shareSheet.show()
     }
 
@@ -3197,7 +3198,7 @@ open class MainActivity : AppCompatActivity() {
             @Suppress("DEPRECATION")
             launchOutside { startActivityForResult(intent, REQ_FILE) }
         } catch (_: Throwable) {
-            setStatus("No file picker on this device", true)
+            setStatus(getString(R.string.hv_status_no_file_picker), true)
         }
     }
 
@@ -3247,7 +3248,7 @@ open class MainActivity : AppCompatActivity() {
         produce: () -> FileStage.Result,
     ) {
         if (missingKeyPrompt()) return
-        if (session == null) { setStatus("Connect first", true); return }
+        if (session == null) { setStatus(getString(R.string.hv_status_connect_first), true); return }
         shareSheet.showReading(name)
         val mine = ++stageSeq
         Thread({
@@ -3311,7 +3312,7 @@ open class MainActivity : AppCompatActivity() {
 
     private fun routeShareIntent(intent: Intent) {
         if (missingKeyPrompt()) return
-        if (session == null) { setStatus("Connect first", true); return }
+        if (session == null) { setStatus(getString(R.string.hv_status_connect_first), true); return }
         when (intent.action) {
             Intent.ACTION_SEND -> {
                 @Suppress("DEPRECATION")
@@ -3420,7 +3421,7 @@ open class MainActivity : AppCompatActivity() {
         // next turn sends provider+model per request.
         prefs.edit().putString("model", modelId).putString("provider", prov).apply()
         val ok = try { s.setModel(modelId); s.setProvider(prov); true } catch (e: Throwable) { false }
-        if (!ok) { setStatus("Couldn't switch the model", true); return }
+        if (!ok) { setStatus(getString(R.string.hv_status_couldnt_switch), true); return }
         s.resetConversation()   // re-init the session under the new backend
         LatencyStats.resetSessionTurns()   // C3: fresh backend = fresh session
         sesModel = modelId; sesProvider = prov
@@ -3451,7 +3452,7 @@ open class MainActivity : AppCompatActivity() {
                     "The agent is $status" to (if (version.isBlank()) "It answered, without a version." else "Version $version")
                 } catch (e: Throwable) { "The agent answered" to raw.take(400) }
                 androidx.appcompat.app.AlertDialog.Builder(this)
-                    .setTitle(title).setMessage(card).setPositiveButton("OK", null).show()
+                    .setTitle(title).setMessage(card).setPositiveButton(R.string.hv_ok, null).show()
             }
         }
     }
@@ -3472,7 +3473,7 @@ open class MainActivity : AppCompatActivity() {
      */
     private fun compressContext(onDone: (Boolean) -> Unit = {}) {
         if (missingKeyPrompt()) { onDone(false); return }   // C0: empty key -> the clear Settings prompt
-        val s = session ?: run { setStatus("Connect first", true); onDone(false); return }
+        val s = session ?: run { setStatus(getString(R.string.hv_status_connect_first), true); onDone(false); return }
         setStatus(CompressCommand.RUNNING, true)
         kotlin.concurrent.thread {
             val reply = try { s.turnStored(CompressCommand.DIRECTIVE) } catch (e: Throwable) {
@@ -3486,7 +3487,7 @@ open class MainActivity : AppCompatActivity() {
                 androidx.appcompat.app.AlertDialog.Builder(this)
                     .setTitle(CompressCommand.TITLE)
                     .setMessage(CompressCommand.card(reply))
-                    .setPositiveButton("OK", null).show()
+                    .setPositiveButton(R.string.hv_ok, null).show()
             }
         }
     }
@@ -3521,12 +3522,12 @@ open class MainActivity : AppCompatActivity() {
         unregisterRouteCallback()  // C3: no line -> no route rebuilds
         clearAdoptedSession()      // #437: /new and /clear leave the host's session behind
         clearConversationUi()
-        if (!wasLive) setStatus("New session started", true)
+        if (!wasLive) setStatus(getString(R.string.hv_status_new_session), true)
     }
 
     /** /reconnect — re-ping /v1/health (via gateway) + re-init the session. */
     private fun reconnect(onDone: (Boolean) -> Unit = {}) {
-        setStatus("Reconnecting…", true)
+        setStatus(getString(R.string.hv_status_reconnecting), true)
         kotlin.concurrent.thread {
             val u = prefs.getString("url", "").orEmpty()
             val k = storedKey()
@@ -3546,7 +3547,7 @@ open class MainActivity : AppCompatActivity() {
                     fetchResumed(rejoin.id)
                 }
                 if (ConversationReset.plan(ConversationReset.Trigger.RECONNECT, wasLive, ok).rearm) startCall()   // and re-arms it, as /new does
-                setStatus(if (ok) "Reconnected" else "Reconnect failed — check network + address", true)
+                setStatus(if (ok) getString(R.string.hv_status_reconnected) else getString(R.string.hv_status_reconnect_failed), true)
                 onDone(ok)
             }
         }
@@ -3554,9 +3555,9 @@ open class MainActivity : AppCompatActivity() {
 
     private fun showHelpCard() {
         androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("Commands")
+            .setTitle(R.string.hv_commands)
             .setMessage(CommandCatalog.helpText())   // #226: written from the catalogue, never out of step
-            .setPositiveButton("OK", null).show()
+            .setPositiveButton(R.string.hv_ok, null).show()
     }
 
     private fun toast(msg: String) = android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()

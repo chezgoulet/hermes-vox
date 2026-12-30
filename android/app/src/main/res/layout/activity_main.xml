@@ -19,7 +19,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:text="HERMES VOX" />
+            android:text="@string/hv_ui_hermes_vox" />
         <TextView
             android:id="@+id/status"
             style="@style/TextVox.Tag"
@@ -53,7 +53,7 @@
             style="@style/TextVox.Tag"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="APPROVAL NEEDED" />
+            android:text="@string/hv_ui_approval_needed" />
 
         <TextView
             android:id="@+id/approval_line"
@@ -95,7 +95,7 @@
             style="@style/TextVox.Tag"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="WHAT'S NEW" />
+            android:text="@string/hv_ui_what_s_new" />
 
         <!-- A long note scrolls inside the card instead of pushing the being, the call
              controls and "Got it" off the screen (CappedScrollView). -->
@@ -134,7 +134,7 @@
             android:paddingHorizontal="12dp"
             android:focusable="true"
             android:clickable="true"
-            android:text="GOT IT" />
+            android:text="@string/hv_ui_got_it" />
     </LinearLayout>
 
     <!-- Presence hero (the being occupies the upper field) -->
@@ -236,7 +236,7 @@
             android:text="⚙"
             android:textColor="@color/hv_text"
             android:textSize="18sp"
-            android:contentDescription="Settings" />
+            android:contentDescription="@string/hv_ui_settings" />
         <Space
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -251,7 +251,7 @@
             android:text="✆"
             android:textSize="24sp"
             android:textColor="@color/hv_cyan"
-            android:contentDescription="Start call" />
+            android:contentDescription="@string/hv_ui_start_call" />
         <Space
             android:layout_width="0dp"
             android:layout_height="wrap_content"

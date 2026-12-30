@@ -75,19 +75,13 @@ class ModelsActivity : AppCompatActivity() {
                 .forEach { ModelDownloads.enqueue(this, it) }
         }
 
-        findViewById<TextView>(R.id.m_subtitle)?.text =
-            "Grouped by what each model does for you. ★ marks the recommended set — " +
-                "install those first and you can make your first call. Everything else is optional."
+        findViewById<TextView>(R.id.m_subtitle)?.text = getString(R.string.hv_models_subtitle)
 
         updateHeaderStatus()
         // #120-D: define the jargon once, in plain language, right where the
         // downloads happen (matches the onboarding step + main-screen coach
         // marks copy, so a term always carries the same meaning).
-        findViewById<TextView>(R.id.m_how)?.text =
-            "Hearing turns your speech into text and notices when you start or stop " +
-            "talking. Voice speaks the replies. Being runs the optional on-device " +
-            "presence layer. Downloads keep going if you leave this screen, and a " +
-            "stopped download resumes where it left off."
+        findViewById<TextView>(R.id.m_how)?.text = getString(R.string.hv_models_how)
         bindAdvanced()
         buildCards()
     }
@@ -100,14 +94,15 @@ class ModelsActivity : AppCompatActivity() {
         val need = required.size
         val complete = installed == need
         reqStatus.text = if (complete)
-            "✓ Voice ready — $need/$need required models installed"
+            getString(R.string.hv_models_ready, need, need)
         else
-            "⚠ Setup required — $installed/$need required voice models installed"
+            getString(R.string.hv_models_setup, installed, need)
         reqStatus.setTextColor(ContextCompat.getColor(this,
             if (complete) R.color.hv_ok else R.color.hv_warn))
         downloadAll.isEnabled = !complete
-        downloadAll.text = if (complete) "All required voice models installed ✓"
-            else "Install the ${need - installed} missing required voice model${if (need - installed == 1) "" else "s"}"
+        downloadAll.text = if (complete) getString(R.string.hv_models_all_ready)
+            else if (need - installed == 1) getString(R.string.hv_models_install_one, need - installed)
+            else getString(R.string.hv_models_install_many, need - installed)
     }
 
     /** #219: shelve by job (Hearing, Voice, Being, other) instead of one flat list. */
@@ -126,7 +121,7 @@ class ModelsActivity : AppCompatActivity() {
                 v.findViewById<TextView>(R.id.mi_purpose).text =
                     spec.purpose.ifBlank { spec.desc }
                 v.findViewById<TextView>(R.id.mi_size).text =
-                    ModelRowState.sizeLabel(spec.sizeMB)
+                    ModelRowState.sizeLabel(spec.sizeMB, AppLocale.current(this, prefs))
                 cards[spec.id] = CardUi(
                     action = v.findViewById(R.id.mi_action),
                     state = v.findViewById(R.id.mi_state),
@@ -179,21 +174,18 @@ class ModelsActivity : AppCompatActivity() {
     private fun showLicence(spec: ModelSpec) {
         val licence = spec.licence ?: return
         AlertDialog.Builder(this)
-            .setTitle("${spec.name} — licence")
-            .setMessage("This model is not open source. It is offered under the ${licence.name}, " +
-                "which its licensor can revoke. It is downloaded straight from the upstream release " +
-                "to this phone; Hermes Vox does not ship it.\n\n${licence.attribution}.\n\n" +
-                "Read the model card (it links the full licence) before accepting:\n${licence.modelCardUrl}")
-            .setPositiveButton("Accept & download") { _, _ ->
+            .setTitle(getString(R.string.hv_models_licence_title, spec.name))
+            .setMessage(getString(R.string.hv_models_licence_msg, licence.name, licence.attribution, licence.modelCardUrl))
+            .setPositiveButton(R.string.hv_models_accept_download) { _, _ ->
                 ModelLicences.accept(this, spec)
                 ModelDownloads.enqueue(this, spec)
                 render(spec, ModelDownloads.state(this, spec))
             }
-            .setNeutralButton("Model card") { _, _ ->
+            .setNeutralButton(R.string.hv_models_model_card) { _, _ ->
                 try { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(licence.modelCardUrl))) }
                 catch (_: Throwable) { Toast.makeText(this, licence.modelCardUrl, Toast.LENGTH_LONG).show() }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.hv_models_cancel, null)
             .show()
     }
 
@@ -205,7 +197,7 @@ class ModelsActivity : AppCompatActivity() {
         row.setOnClickListener {
             val open = panel.visibility != View.VISIBLE
             panel.visibility = if (open) View.VISIBLE else View.GONE
-            label.text = if (open) "hide ›" else "show ›"
+            label.text = if (open) getString(R.string.hv_models_hide) else getString(R.string.hv_ui_show)
             row.contentDescription = getString(
                 if (open) R.string.hv_models_advanced_hide else R.string.hv_models_advanced_show)
         }
@@ -221,14 +213,14 @@ class ModelsActivity : AppCompatActivity() {
             loadSource()
             if (raw.isNotBlank() && raw.trim() != resolved) {
                 Toast.makeText(this,
-                    "Not a http:// or https:// address — using the default source.",
+                    R.string.hv_models_bad_source,
                     Toast.LENGTH_LONG).show()
             }
         }
         findViewById<Button>(R.id.m_source_reset).setOnClickListener {
             prefs.edit().putString(ModelCatalog.KEY_SOURCE, ModelCatalog.DEFAULT_SOURCE).apply()
             loadSource()
-            Toast.makeText(this, "Using the default source.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.hv_models_default_source_used, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -238,15 +230,16 @@ class ModelsActivity : AppCompatActivity() {
         val effective = ModelCatalog.source(this)
         sourceField.setText(effective)
         sourceStatus.text =
-            if (effective == ModelCatalog.DEFAULT_SOURCE) "Using the default source."
-            else "Using a custom source for new downloads."
+            if (effective == ModelCatalog.DEFAULT_SOURCE) getString(R.string.hv_models_default_source_used)
+            else getString(R.string.hv_models_custom_source)
     }
 
     /** One card, drawn from the pure [ModelRowState] mapping of the download state. */
     private fun render(spec: ModelSpec, st: ModelDownloads.State) {
         val c = cards[spec.id] ?: return
         val accepted = ModelLicences.isAccepted(this, spec.id)
-        val row = ModelRowState.of(st, spec.licence, accepted)
+        val locale = AppLocale.current(this, prefs)
+        val row = ModelRowState.of(st, spec.licence, accepted, locale)
 
         c.state.text = row.state
         c.state.setTextColor(toneColor(row.tone))
@@ -274,8 +267,8 @@ class ModelsActivity : AppCompatActivity() {
         }
         c.action.setOnClickListener(onClick)
 
-        val badge = ModelRowState.licenceBadge(spec.licence, accepted)
-            ?: ModelRowState.cardBadge(spec.cardUrl)
+        val badge = ModelRowState.licenceBadge(spec.licence, accepted, locale)
+            ?: ModelRowState.cardBadge(spec.cardUrl, locale)
         c.licence.visibility = if (badge == null) View.GONE else View.VISIBLE
         if (badge != null) {
             c.licence.text = badge
@@ -286,7 +279,7 @@ class ModelsActivity : AppCompatActivity() {
         }
 
         c.recommended.visibility = if (spec.recommended) View.VISIBLE else View.GONE
-        c.size.text = ModelRowState.sizeLabel(spec.sizeMB)
+        c.size.text = ModelRowState.sizeLabel(spec.sizeMB, locale)
     }
 
     private fun toneColor(tone: ModelRowState.Tone): Int = ContextCompat.getColor(this, when (tone) {

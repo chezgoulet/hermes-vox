@@ -1,0 +1,11 @@
+Application indépendante. Non créée par Nous Research ni affiliée à eux.
+
+Hermes Vox donne une voix à Hermes, l'agent IA que vous exécutez déjà, et le met sur votre téléphone.
+
+C'est un client, pas un service : vous le pointez vers une passerelle Hermes que vous contrôlez — la même que vos autres agents utilisent — et vous lui parlez. L'application n'inclut ni compte, ni abonnement, ni serveur propre.
+
+La reconnaissance vocale fonctionne sur l'appareil, l'audio n'est donc pas envoyé à un tiers pour transcription. Ce qui quitte le téléphone est ce que vous choisissez d'envoyer à votre passerelle. Les modèles vocaux ne sont pas fournis : l'application les télécharge au premier usage depuis leurs hébergeurs d'origine (GitHub et Hugging Face).
+
+La conversation est montrée comme une présence vivante plutôt qu'une liste de messages : un être dessiné par le GPU qui bouge avec l'état de l'agent, avec une transcription que vous pouvez relire.
+
+Nécessite Android 7.0 ou plus récent et une passerelle Hermes joignable. Apportez votre propre passerelle ; l'application n'en inclut pas.

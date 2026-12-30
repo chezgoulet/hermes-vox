@@ -22,5 +22,6 @@ class ApprovalPrompt(
     val labels: Map<String, String> = emptyMap(),
 ) {
     /** The button text for [choice]. The wire word is unchanged; only the label differs. */
-    fun label(choice: String): String = labels[choice] ?: ApprovalChoices.label(choice)
+    fun label(choice: String, locale: String = AppLocale.FALLBACK): String =
+        labels[choice] ?: ApprovalChoices.label(choice, locale)
 }
