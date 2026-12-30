@@ -39,6 +39,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="Hermes Vox"
+        android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.HermesVox"
         android:allowBackup="false"
         android:fullBackupContent="false"

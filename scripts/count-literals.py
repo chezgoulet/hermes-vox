@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""count-literals.py — the three literal families, counted in the gate (G0.5).
+"""count-literals.py — the literal families, counted and ratcheted in the gate (G0.5/#528).
 
-Stdlib only, deterministic (sorted paths, no timestamps). Prints the three counts and the
-rule each one uses:
+Stdlib only, deterministic (sorted paths, no timestamps). Prints the counts and the rule each
+one uses:
 
   kotlin_sentence_literals
       String literals (double-quoted or raw triple-quoted) in
@@ -15,10 +15,21 @@ rule each one uses:
   string_resources
       `<string ...>` entries in `android/app/src/main/res/values*/strings.xml`.
 
-This script only counts; it fixes no literal.
+  kotlin_ui_literal_sites
+      Kotlin UI assignments whose value is a quoted string literal (`.text = "…"`,
+      `setText("…")`, `setTitle("…")`, `setMessage("…")`, `Toast.makeText(..., "…")`,
+      `contentDescription = "…"`), counted with a simple source regex.
+  layout_user_visible_literals
+      Literal `android:text`, `android:hint` and `android:contentDescription` attributes
+      in layouts (not `@resource` references).
+
+The ratchet reads `scripts/localisation-baseline.json` and fails (exit 1) when a hard-coded
+family rises above the recorded baseline; it accepts the recorded baseline and any decrease.
+It never translates or fixes a literal.
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -27,9 +38,22 @@ ROOT = Path(__file__).resolve().parent.parent
 KOTLIN_ROOT = ROOT / "android/app/src/main/java"
 LAYOUT_ROOT = ROOT / "android/app/src/main/res/layout"
 VALUES_ROOT = ROOT / "android/app/src/main/res"
+BASELINE = ROOT / "scripts/localisation-baseline.json"
 
 TEXT_ATTR = re.compile(r'\bandroid:text\s*=\s*"([^"]*)"')
+USER_ATTR = re.compile(r'\bandroid:(?:text|hint|contentDescription)\s*=\s*"([^"]*)"')
 STRING_TAG = re.compile(r"<string\b")
+KOTLIN_UI_LITERAL = re.compile(
+    r'(?:\.text\s*=\s*|setText\(\s*|setTitle\(\s*|setMessage\(\s*|'
+    r'Toast\.makeText\([^,]+,\s*|contentDescription\s*=\s*)'
+    r'("(?:[^"\\]|\\.)*")'
+)
+RATCHET_FAMILIES = (
+    "kotlin_sentence_literals",
+    "layout_android_text_literals",
+    "kotlin_ui_literal_sites",
+    "layout_user_visible_literals",
+)
 
 
 def _decode_escapes(raw: str) -> str:
@@ -199,7 +223,8 @@ def is_sentence(s: str) -> bool:
 
 
 def self_test() -> None:
-    """Synthetic parser fixtures: comments, raw strings, templates, event= exclusion."""
+    """Synthetic parser fixtures: comments, raw strings, templates, event= exclusion,
+    UI-literal counting, and the ratchet (baseline passes, a new literal fails)."""
     src = (
         '// "line comment sentence ignored"\n'
         '/* "block comment sentence ignored" /* nested "still ignored" */ */\n'
@@ -224,6 +249,59 @@ def self_test() -> None:
     assert sum(1 for s in found if is_sentence(s)) == 5, [
         s for s in found if is_sentence(s)
     ]
+    # UI literal sites are counted even for single-word labels.
+    ui_src = 'view.text = "Settings"\nToast.makeText(this, "Saved", Toast.LENGTH_SHORT)\nview.text = label\n'
+    assert len(_ui_literals(ui_src)) == 2, _ui_literals(ui_src)
+    # Ratchet: equal/lower passes, a new literal in any family fails.
+    base = {"kotlin_sentence_literals": 2, "layout_android_text_literals": 1,
+            "kotlin_ui_literal_sites": 1, "layout_user_visible_literals": 1}
+    assert ratchet_errors(dict(base), base) == []
+    assert ratchet_errors({**base, "kotlin_sentence_literals": 3}, base)
+    assert ratchet_errors({**base, "kotlin_ui_literal_sites": 2}, base)
+    assert ratchet_errors({**base, "layout_android_text_literals": 2}, base)
+    assert ratchet_errors({**base, "layout_user_visible_literals": 2}, base)
+
+
+def _ui_literals(text: str) -> list[str]:
+    return [m.group(1) for m in KOTLIN_UI_LITERAL.finditer(text) if len(m.group(1)) > 2]
+
+
+def count_kotlin_ui_literals() -> int:
+    total = 0
+    for path in sorted(KOTLIN_ROOT.rglob("*.kt")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        total += len(_ui_literals(text))
+    return total
+
+
+def count_layout_user_visible() -> int:
+    total = 0
+    for path in sorted(LAYOUT_ROOT.rglob("*.xml")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for m in USER_ATTR.finditer(text):
+            value = m.group(1).strip()
+            if value and not value.startswith("@"):
+                total += 1
+    return total
+
+
+def ratchet_errors(current: dict[str, int], baseline: dict[str, int]) -> list[str]:
+    errors: list[str] = []
+    for family in RATCHET_FAMILIES:
+        if family not in baseline:
+            errors.append(f"count-literals ratchet: baseline is missing {family}")
+            continue
+        if family not in current:
+            errors.append(f"count-literals ratchet: current counts are missing {family}")
+            continue
+        limit = int(baseline[family])
+        now = int(current[family])
+        if now > limit:
+            errors.append(
+                f"count-literals ratchet: {family} rose to {now} (baseline {limit}); "
+                "move the new user-visible text into a string resource instead of raising the baseline"
+            )
+    return errors
 
 
 def count_kotlin() -> int:
@@ -262,16 +340,52 @@ def main() -> int:
     kotlin = count_kotlin()
     layout = count_layout()
     strings = count_strings()
+    ui = count_kotlin_ui_literals()
+    visible = count_layout_user_visible()
+    current = {
+        "kotlin_sentence_literals": kotlin,
+        "layout_android_text_literals": layout,
+        "kotlin_ui_literal_sites": ui,
+        "layout_user_visible_literals": visible,
+    }
     print(
         f"count-literals: kotlin_sentence_literals={kotlin} "
         f"layout_android_text_literals={layout} string_resources={strings}"
+    )
+    print(
+        f"count-literals: kotlin_ui_literal_sites={ui} "
+        f"layout_user_visible_literals={visible}"
     )
     print(
         "count-literals rule: kotlin_sentence_literals = quoted/raw Kotlin string literals in "
         "android/app/src/main/java/**/*.kt containing whitespace and a letter, excluding "
         "`event=` log templates; layout_android_text_literals = literal android:text=\"...\" "
         "in res/layout/**/*.xml (not @resource references); string_resources = <string> "
-        "entries in res/values*/strings.xml"
+        "entries in res/values*/strings.xml; kotlin_ui_literal_sites = Kotlin UI "
+        "assignments with a quoted literal; layout_user_visible_literals = literal "
+        "android:text/hint/contentDescription in layouts"
+    )
+    if "--write-baseline" in sys.argv[1:]:
+        baseline = {
+            "baseline": "0.11 localisation foundation (#528 LOC0-LOC2)",
+            "recorded": "2026-12-30",
+            **current,
+        }
+        BASELINE.write_text(json.dumps(baseline, indent=2, sort_keys=True) + "\n")
+        print(f"count-literals ratchet: wrote {BASELINE.relative_to(ROOT)}")
+        return 0
+    if not BASELINE.is_file():
+        print(f"count-literals ratchet: baseline {BASELINE.relative_to(ROOT)} is missing", file=sys.stderr)
+        return 2
+    baseline = json.loads(BASELINE.read_text())
+    errors = ratchet_errors(current, baseline)
+    if errors:
+        for e in errors:
+            print(e, file=sys.stderr)
+        return 1
+    print(
+        "count-literals ratchet: OK "
+        + " ".join(f"{f}={current[f]}<={int(baseline[f])}" for f in RATCHET_FAMILIES)
     )
     return 0
 

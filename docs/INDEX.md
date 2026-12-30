@@ -11,7 +11,8 @@
 - **The research:** `RESEARCH-2026-10-voice-agents.md` (read as historical — it predates `Overlap` and
   `Resume`), `REVIEW-KYLLENE.md`, `SECOND-OPINIONS-2026-11-13.md`.
 - **The rules:** `../DECISIONS.md`, `GOVERNANCE.md`, `../SPRINT-PLAN.md` (superseded in sequence by the
-  roadmap; still the description of how work is sequenced), `DOC-TRUTH.yml`.
+  roadmap; still the description of how work is sequenced), `DOC-TRUTH.yml`, and `LOCALISATION.md`
+  (the 0.11 localisation contract C1–C9).
 - **The past:** `archive/`, 129 files, one line each in [`ARCHIVE.md`](ARCHIVE.md). Nothing there is a
   claim about the current build, and the gate does not check it.
 

@@ -378,3 +378,47 @@
   doc: README.md
   file: android/app/src/main/res/layout/activity_onboarding.xml
   match: '@string/hv_independent'
+
+# ---- 0.11 localisation foundation (#528 LOC0-LOC2) ----
+
+- id: localisation-auto-sentinel
+  says: "the `auto` sentinel"
+  doc: docs/LOCALISATION.md
+  file: android/app/src/main/java/com/hermesvox/AppLocale.kt
+  match: 'const val AUTO = "auto"'
+
+- id: localisation-supported-set
+  says: "**English, French and Spanish**"
+  doc: docs/LOCALISATION.md
+  file: android/app/src/main/java/com/hermesvox/AppLocale.kt
+  match: 'val SUPPORTED: List<String> = listOf\("en", "fr", "es"\)'
+
+- id: localisation-platform-recogniser
+  says: "Platform recogniser"
+  doc: docs/LOCALISATION.md
+  file: android/app/src/main/java/com/hermesvox/VoiceController.kt
+  match: 'AppLocale\.languageTag\(context\)'
+
+- id: localisation-system-tts-locale
+  says: "System TTS"
+  doc: docs/LOCALISATION.md
+  file: android/app/src/main/java/com/hermesvox/WarmTts.kt
+  match: 'AppLocale\.locale\(context\)'
+
+- id: localisation-voice-capability-set
+  says: "Piper, Supertonic and system"
+  doc: docs/LOCALISATION.md
+  file: android/app/src/main/java/com/hermesvox/VoiceCapability.kt
+  match: 'val ENGINES: List<String> = listOf\(PIPER, SUPERTONIC, SYSTEM\)'
+
+- id: localisation-ratchet-baseline
+  says: "scripts/localisation-baseline.json"
+  doc: docs/LOCALISATION.md
+  file: scripts/count-literals.py
+  match: 'scripts/localisation-baseline\.json'
+
+- id: localisation-approval-wait-surface
+  says: "share one card surface"
+  doc: docs/LOCALISATION.md
+  file: android/app/src/main/java/com/hermesvox/MainActivity.kt
+  match: 'approvalCard\.visibility = View\.VISIBLE'

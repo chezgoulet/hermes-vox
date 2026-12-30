@@ -142,4 +142,14 @@ internal object TtsPolicy {
 
     /** The one-line status the call screen shows for a plan ("" = nothing to say). */
     fun statusLine(plan: TtsPlan): String = if (plan.action == TtsPlan.Action.SPEAK) "" else plan.reason
+
+    /** C5: the voice capability set — Piper, Supertonic and the system voice. */
+    fun capabilities(): Map<String, VoiceCapability.Capability> = VoiceCapability.capabilities()
+
+    fun supportsLanguage(token: String?, language: String): Boolean =
+        VoiceCapability.supports(token, language)
+
+    /** A mismatch warns only; it never changes [plan] or blocks the call. */
+    fun languageWarning(token: String?, language: String): String? =
+        VoiceCapability.warning(token, language)
 }

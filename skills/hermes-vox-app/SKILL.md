@@ -396,7 +396,7 @@ the section's own refusal cannot disagree.
 |---|---|---|---|---|
 | Speech-to-text backend | `stt_backend` | `on-device` | `on-device`, `platform` (Google), or `remote` (a server you run) | (android/app/src/main/java/com/hermesvox/VoiceController.kt `val backend = prefString(ModelCatalog.KEY_STT_BACKEND, ModelCatalog.BACKEND_ONDEVICE)`) |
 | STT model | `stt_model` | `whisper-base` | Which offline recogniser runs | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `const val DEFAULT_STT_MODEL = "whisper-base"`) |
-| Spoken language | `stt_language` | "" (auto-detect) | Decode language for a **multilingual** Whisper. The row is HIDDEN unless the selected recogniser is multilingual; picking an English-only model with a language stored offers the multilingual one with its download size | (android/app/src/main/java/com/hermesvox/SttLanguage.kt `fun rowVisible(backend: String?, shippedModel: String?, streamingModel: String?): Boolean =`) |
+| Spoken language | `stt_language` | `auto` (follows the app language; `""` is still Whisper auto-detect) | Decode language for a **multilingual** Whisper. Existing stored values (`fr`, `en`, `es`, `de`, `it`, `""`) are preserved; `auto` follows the resolved app locale. The row is HIDDEN unless the selected recogniser is multilingual; picking an English-only model with a language stored offers the multilingual one with its download size | (android/app/src/main/java/com/hermesvox/SttLanguage.kt `fun rowVisible(backend: String?, shippedModel: String?, streamingModel: String?): Boolean =`) (android/app/src/main/java/com/hermesvox/SttLanguage.kt `fun effectiveCode(stored: String?, appLocale: String): String`) |
 | (streaming arm) | `stt_stream_model` | unset | Selecting a streaming model stores it here and leaves `stt_model` as the fallback | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `stt_stream_model`) |
 | Voice CPU threads | `voice_threads` | Auto (0) | Thread override for STT and TTS; applies on the next model load | (android/app/src/main/java/com/hermesvox/VoxThreads.kt `fun stt`) |
 | Remote STT URL | `stt_remote_url` | "" | The server audio is POSTed to; blank means the remote leg is unavailable | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `bindRemoteTextField(R.id.stt_remote_url, KEY_STT_REMOTE_URL) { it.trim() }`) |
@@ -412,6 +412,10 @@ the section's own refusal cannot disagree.
 | Delivery | `voice` | `system` (shown as "Natural") | Synthesis register: Natural / Bright / Deep | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `private fun deliveryLabel(): String = when (prefs.getString("voice", "system")) {`) |
 | Speaker | `tts_speaker_<model>` | Supertonic F2 (id 1), Piper 0 | The engine's built-in voice, per engine. UPMC has two (Jessica, Pierre); Siwis and Tom have one, so their row hides | (android/app/src/main/java/com/hermesvox/VoiceSpeakers.kt `fun defaultId(engine: SherpaVoice): Int = when (engine) {`) |
 | Speak responses | `speak_responses` | true | Whether replies are voiced at all | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `speak.isChecked = prefs.getBoolean("speak_responses", true)`) |
+
+A selected voice whose declared languages do not include the resolved app language only warns
+(Settings toast and `event=voice-language-mismatch`); it still speaks. The capability set is
+Piper, Supertonic and system (android/app/src/main/java/com/hermesvox/VoiceCapability.kt `val ENGINES: List<String> = listOf(PIPER, SUPERTONIC, SYSTEM)`).
 
 **Engine, register and speaker belong to the profile.** All three rows carry "· profile <name>", are
 recorded into the profile you are on when you switch away, and are written from the profile you switch
@@ -437,6 +441,7 @@ voice replies at all) stays device-wide: it is about how you use the phone, not 
 
 | UI | Key | Default | What it changes | Reference |
 |---|---|---|---|---|
+| App language | `app_language` | `auto` (follow the phone) | The single locale source for the app and speech: English, French or Spanish; `auto` follows the phone's locale list and falls back to English. Explicit overrides win; recognition and voice capability checks follow the resolved locale | (android/app/src/main/java/com/hermesvox/AppLocale.kt `const val AUTO = "auto"`) (android/app/src/main/java/com/hermesvox/AppLocale.kt `val SUPPORTED: List<String> = listOf("en", "fr", "es")`) |
 | Theme | `theme` | `system` | System / Dark / Light | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `label("theme", "system") + " · " + label("layout_mode", "presence") + " · " +`)`) |
 | Screen layout | `layout_mode` | `presence` | "Being" (avatar fills the screen) or "Transcript" | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `label("theme", "system") + " · " + label("layout_mode", "presence") + " · " +`) |
 | Keep screen on during calls | `keep_screen_on` | true | A window flag while a call is open; no wake lock | (android/app/src/main/java/com/hermesvox/ScreenAwake.kt `KEEP_SCREEN_ON_DEFAULT = true`) |
@@ -755,7 +760,9 @@ Do not send a user hunting for these.
   (android/app/src/main/java/com/hermesvox/EndpointRule.kt `DEFAULT_HARD_MS = 0`). This tree
   never writes it, so the ceiling is always off; do not offer it as an adjustable setting.
 - `stt_language` — written by Settings, and only for a multilingual
-  recogniser (the row is hidden otherwise). The `.en` models always decode English
+  recogniser (the row is hidden otherwise); an install with no stored value gets `auto`
+  (follows the app language) once, while every existing stored value is kept. The `.en`
+  models always decode English
   (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `fun whisperLanguage(modelId: String, pref: String?): String =`).
 - `provider` — the per-request provider override, written when a model is picked from the
   gateway's model list (android/app/src/main/java/com/hermesvox/MainActivity.kt `putString("provider"`).

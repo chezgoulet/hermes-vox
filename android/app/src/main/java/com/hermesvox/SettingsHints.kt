@@ -23,6 +23,7 @@ object SettingsHints {
         "row_being_advanced",    // the disclosure chip itself
         "row_presence_advanced", // the disclosure chip itself
         "row_visual_cycle_all",  // carries its own description line
+        "row_app_language",      // carries its own description line (C6: string resource)
     )
 
     val HINTS: Map<String, String> = linkedMapOf(

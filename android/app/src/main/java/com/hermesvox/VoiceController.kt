@@ -27,7 +27,6 @@ import com.hermesvox.core.TurnBudget
 import com.hermesvox.core.TurnRoute
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.ExecutorService
 
@@ -675,6 +674,8 @@ class VoiceController(private val context: Context, private val session: HermesS
         // Blessed default: auto-use the best installed on-device voice — Supertonic
         // consistent one in the field), else Supertonic — and System only when neither is present. An explicit
         // user choice in Settings always wins.
+        val requestedVoice = prefString("tts", ModelCatalog.defaultTts(context))
+        VoiceCapability.warning(requestedVoice, AppLocale.current(context))?.let { VoxLog.w(it) }
         val host = TtsEngineHost(
             requested = { prefString("tts", ModelCatalog.defaultTts(context)) },
             installed = { id -> ModelCatalog.isInstalled(context, id) },
@@ -2336,7 +2337,7 @@ class VoiceController(private val context: Context, private val session: HermesS
             recognizer = r
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.US.toLanguageTag())
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, AppLocale.languageTag(context))
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             }
             r.startListening(intent)
