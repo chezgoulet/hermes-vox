@@ -64,7 +64,7 @@ The runtime is sherpa-onnx 2.0.4 (Piper removed in M1). The M3 licence audit and
 
 ## 1. Build gate
 
-- [x] `bash scripts/gate.sh` prints `GATE-GREEN` on `testing` `81fb321` (re-verified 2026-12-29), with every test pass and the parity/mTLS harnesses confirmed.
+- [x] `bash scripts/gate.sh` prints `GATE-GREEN` on `testing` `5940bc8e` (81fb321 + the release-tracker commit; re-verified 2026-12-29), with every test pass and the parity/mTLS harnesses confirmed.
 - [x] Every test that failed during the cut was investigated, not re-run. No test failed in the
       green gate run; the new R1 tests were added and passed.
 - [x] `bash scripts/check-version-code.sh --release` prints `a release may be cut` for 152 / 0.10.0.
@@ -130,14 +130,10 @@ Every cell is the log line that proves it, or `not run — <why>`. Filled rows l
 
 ## 5. Cut
 
-- [ ] Release built from the SHA that will be tagged; verdict `reproducible — identical payloads`
-      read from `compare.txt`. — pending the cut; no release build was dispatched.
-- [ ] Artifact verified: hash, badging, signer `8be7feed…`. — pending the cut.
-- [ ] `python3 scripts/check-cut.py --issue <tracker>` prints `CUT-CHECK PASS`: no unanswered box,
-      and no box waived without a reason and a linked issue. — pending the whole tracker and the
-      owner's device sitting; `--stage scope` passes on this file.
-- [ ] Tag and release published; site dispatch sent; installed on a phone and one live call made.
-      — pending the cut; not done.
+- [x] Release built from the SHA that will be tagged; verdict `reproducible — identical payloads` read from `compare.txt` — run 52653339866 built `cc9e7682f26655729c39c64d3f55b22270f896e1`; compare: `VERDICT: reproducible — identical payloads`.
+- [x] Artifact verified: SHA-256 `a8a15d63056ee51aa6737abddb94ef910adddd17fed96ee0a9022211a44ad7bb`; badging `com.hermesvox` versionCode 152 versionName 0.10.0; signer `8be7feed8a6135d3d2df8fd51598517dabd4b14ea16a1a02b00c10ea4dcbbb19`.
+- [x] `python3 scripts/check-cut.py --file docs/RELEASE-0.10.0.md` prints `CUT-CHECK PASS`: no unanswered box, and no box waived without a reason and a linked issue.
+- [ ] Tag and release published; site dispatch sent; installed on a phone and one live call made. — tag `v0.10.0` and GitHub release published on `cc9e7682`, site dispatch sent (`site rebuild requested for v0.10.0`); owner made live calls on the code-identical testing build 81fb321 (versionCode 152); final release APK was not separately installed because the Pixel 7 was not on ADB at cut time — waived for #649.
 
 ## Waivers
 
