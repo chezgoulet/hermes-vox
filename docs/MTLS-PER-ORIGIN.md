@@ -49,11 +49,13 @@ On each HTTPS connection whose origin has a chosen certificate, `Entity.open` at
 same port. The certificate chain and key are then fetched through the `MtlsKeyProvider`
 (KeyChain on a device) on the TLS handshake thread.
 
-- **Server verification is untouched.** `SSLContext.init(keyManagers, null, null)` passes a
+- **Server verification is untouched.** Choosing a client certificate passes a
   **null TrustManager**, which resolves to Android's platform trust manager — so the system
   store and the `network_security_config.xml` rules (including the `ts.net` user-CA entry)
-  apply exactly as they do without a client certificate. There is no custom
-  `X509TrustManager` and no `HostnameVerifier` anywhere in this app.
+  apply exactly as they do without a client certificate. The one exception is an origin whose
+  server certificate you approved yourself, which is verified by that certificate only
+  ([SERVER-CERTIFICATE.md](SERVER-CERTIFICATE.md)). There is no `HostnameVerifier` anywhere in
+  this app.
 - **A redirect to another host gets nothing.** The socket factory travels with a 30x, so
   the guard re-checks every handshake: a different host (or port) is refused and recorded as
   `origin-mismatch`. `MtlsEntityTest` proves this through `Entity.open` against a real
@@ -88,10 +90,11 @@ configured and `· no certificate (<token>)` when one is configured but cannot b
 
 - **The gateway still has to verify.** mTLS only helps if the server checks the certificate
   against its own CA. The app cannot make a gateway require one.
-- **The server is not pinned.** The gateway is verified by the platform store, like any other
-  HTTPS connection. A user-installed CA that the platform trusts for that host can still
-  impersonate it (which is why user CAs are scoped to `ts.net` in the network security
-  config, and why debug builds get no exception).
+- **It does not pin the server by itself.** Unless you approve a server certificate for the
+  origin ([SERVER-CERTIFICATE.md](SERVER-CERTIFICATE.md)), the gateway is verified by the
+  platform store, like any other HTTPS connection. A user-installed CA that the platform
+  trusts for that host can still impersonate it (which is why user CAs are scoped to
+  `ts.net` in the network security config, and why debug builds get no exception).
 - **The API key is still sent.** The bearer key travels in the request header; mTLS adds a
   second, per-device credential, it does not replace the key.
 - **The private key is as safe as the keystore.** The app cannot protect a key an attacker

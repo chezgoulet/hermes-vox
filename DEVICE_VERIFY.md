@@ -47,14 +47,42 @@ to keep it working:
    **ts.net endpoints only** (Settings → Security → Trust device certificates), so
    no rebuild and no cleartext. The anchor is deliberately not trusted for every
    host: a user CA is exactly what a work proxy or a hostile profile would use.
-   A LAN gateway with a self-signed certificate is no longer trusted — use a
-   certificate the system store trusts, or `tailscale serve`.
+   A LAN gateway with a self-signed certificate is no longer trusted by default — use a
+   certificate the system store trusts, `tailscale serve`, or approve your own CA in the app
+   (docs/SERVER-CERTIFICATE.md).
 2. **Put any HTTPS terminator in front of it** — Caddy, Traefik with a real
    certificate, or Cloudflare Tunnel — and enter that HTTPS URL.
 
 A plain-HTTP gateway now fails with an error that says exactly this, including
 the `tailscale serve` command. Model downloads were always HTTPS and are
 unaffected.
+
+## Device pass — approved server certificate (#629)
+
+1. Put a gateway behind a private CA or a self-signed certificate (for example `openssl s_server`
+   or Caddy with an internal CA), reachable on the LAN over HTTPS. Confirm the connection fails
+   first and Settings → Entity → **Test entity connection** names the untrusted certificate
+   (debug text: `This phone does not trust the server's certificate…`).
+2. Settings → Entity & Connection → Entity → **Server certificate → Fetch**: pick the CA (or the
+   server certificate for an exact pin), compare the displayed SHA-256 with
+   `openssl x509 -in ca.crt -noout -fingerprint -sha256`, then **Trust**.
+3. Test again: connection test is ok, a live voice turn streams, and the Settings entity row says
+   `· own server certificate`. Rotate the server certificate under the approved CA and confirm a
+   live turn still works; replace it with a certificate from another CA and confirm the turn
+   fails closed with `server-cert-mismatch` and no request reaches the server.
+4. Change the gateway address in Settings → Entity (to the same host on another port, or another
+   host), Save, and change it back: the old origin's approval is gone and the connection is refused
+   until **Trust** is done again. The row says *Address changed — approve the certificate again*
+   while the old address is being edited.
+5. With a client certificate also configured, repeat step 2: both the server approval and the
+   client certificate must apply (the gateway sees `CN=gateway-client`). Try a wrong host name in
+   the address: it must refuse with a host-name error, not accept the certificate.
+6. Approve a certificate whose validity window has passed or starts in the future: it is rejected
+   at approval (`That certificate is expired or not valid yet`), and a stored expired/not-yet-valid
+   anchor refuses the connection as `server-cert-expired`.
+7. Corrupt `server_trust_<host>:<port>` in the app's private prefs (debug build) and connect: it
+   fails closed as `trusted-cert-unreadable`, never falling back to the system store. Check the
+   runtime log has one `event=server-trust state=refused reason=… host=…` line per change.
 
 ## First run (onboarding)
 

@@ -248,6 +248,9 @@
                 android:textColorHint="@color/hv_text_dim"
                 android:textSize="16sp" />
 
+            <!-- #629: a gateway behind a private CA or a self-signed certificate. -->
+            <include layout="@layout/server_certificate" />
+
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

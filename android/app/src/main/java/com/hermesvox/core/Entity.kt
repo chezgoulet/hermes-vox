@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** An error the entity connector reports: a non-2xx answer, an unusable body, a
  *  failed or abandoned turn. Transport failures surface as their IOException. */
-class HermesException(message: String) : Exception(message)
+class HermesException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
  * The shared HTTP plumbing for every entity request (HttpURLConnection — the
@@ -119,6 +119,9 @@ internal object Entity {
             return block(c)
         } catch (e: IOException) {
             if (fired.get()) throw HermesException("$what: timed out after ${timeoutMs / 1000}s")
+            // A refused server certificate has a named, actionable reason: surface it on
+            // every live path rather than "could not reach the gateway".
+            ServerTrust.explain(e)?.let { throw HermesException(it, e) }
             // Android refuses cleartext to anything but a tailnet name (#126). The
             // platform's message names the rule but not the way out of it.
             cleartextHint(e.message)?.let { throw HermesException(it) }

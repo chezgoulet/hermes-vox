@@ -4248,42 +4248,6 @@ class VoiceController(private val context: Context, private val session: HermesS
     private fun gatewayKey(): String =
         GatewayKey.resolve(prefString("key", ""), SecureStore::decrypt)
 
-    fun testConnection(): String {
-        val u = prefString("url", ""); val k = gatewayKey()
-        if (u.isBlank()) return "no endpoint set"
-        var out = "endpoint=" + u
-        try {
-            val c = java.net.URL(u.trimEnd('/') + "/v1/models").openConnection() as java.net.HttpURLConnection
-            if (c is javax.net.ssl.HttpsURLConnection) com.hermesvox.core.MtlsConfig.applyIfConfigured(c, u)
-            c.requestMethod = "GET"; c.connectTimeout = 8000; c.readTimeout = 8000
-            c.setRequestProperty("Authorization", "Bearer " + k)
-            out += "\nping -> " + c.responseCode
-        } catch (e: Throwable) { out += "\nping error: " + e.message }
-        try {
-            val c = java.net.URL(u.trimEnd('/') + "/v1/responses").openConnection() as java.net.HttpURLConnection
-            if (c is javax.net.ssl.HttpsURLConnection) com.hermesvox.core.MtlsConfig.applyIfConfigured(c, u)
-            try {
-                c.requestMethod = "POST"; c.connectTimeout = 8000; c.readTimeout = 8000; c.doOutput = true
-                c.setRequestProperty("Authorization", "Bearer " + k)
-                c.setRequestProperty("Content-Type", "application/json")
-                // M2: the conn-test probe must NOT make the entity think. The old payload
-                // {"model":"","input":"hello","stream":true} POSTed a REAL generation (an
-                // empty-model route -> the default entity answers "hello") and then walked
-                // away. Now: stream OFF and NO input — reachability + auth only, nothing
-                // for the model to respond to.
-                val payload = "{\"model\":\"\",\"stream\":false}"
-                c.outputStream.use { it.write(payload.toByteArray()) }
-                val code = c.responseCode
-                val body = (if (code >= 400) c.errorStream else c.inputStream)?.bufferedReader()?.use { it.readText() } ?: ""
-                out += "\nstream -> " + code + " " + body.take(200)
-            } finally {
-                c.disconnect()
-            }
-        } catch (e: Throwable) { out += "\nstream error: " + e.message }
-        VoxLog.d("conn-test: " + out)
-        return out
-    }
-
     /**
      * ONE probe of the gateway, as two legs: a GET /v1/models ping and (optionally) a
      * POST /v1/responses stream-off probe (no input — M2: the probe never makes the
@@ -4323,8 +4287,10 @@ class VoiceController(private val context: Context, private val session: HermesS
             if (pingCode == 200) ProfileReach.clearedByModels(u.trimEnd('/') + "/v1/models")
             else ProfileReach.observe(pingCode, pingBody, u.trimEnd('/'), StreamRoute.currentProfile())
         } catch (e: Throwable) {
-            // The CLASS NAME is the diagnosis when there is no message. Never "unknown".
-            pingRe = ConnectionPhase.reason(e.javaClass.simpleName, e.message)
+            // A refused server certificate names why; otherwise the CLASS NAME is the
+            // diagnosis when there is no message. Never "unknown".
+            pingRe = com.hermesvox.core.ServerTrust.explain(e)
+                ?: ConnectionPhase.reason(e.javaClass.simpleName, e.message)
         }
         var streamCode = ConnectionPhase.NOT_RUN; var streamRe = ""
         if (includeStream) {
@@ -4353,7 +4319,8 @@ class VoiceController(private val context: Context, private val session: HermesS
                     c.disconnect()
                 }
             } catch (e: Throwable) {
-                streamRe = ConnectionPhase.reason(e.javaClass.simpleName, e.message)
+                streamRe = com.hermesvox.core.ServerTrust.explain(e)
+                    ?: ConnectionPhase.reason(e.javaClass.simpleName, e.message)
             }
         }
         // The host's missing-profile 404 is its own state — not a bad route, key or network.
@@ -4443,7 +4410,7 @@ class VoiceController(private val context: Context, private val session: HermesS
     }
 
     /** Plain-language connection test (WS3): success/failure copy + the raw reason
-     *  in small debug text. Same entity url + bearer key as testConnection().
+     *  in small debug text. Same entity url/key and TLS choices as [probeConnection].
      *  BLOCKING — [testConnectionAsync] is the entry the UI uses. */
     fun testConnectionHuman(): String {
         val u = prefString("url", "")

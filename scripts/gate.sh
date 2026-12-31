@@ -171,7 +171,8 @@ for suite in \
   "TEST-com.hermesvox.core.MtlsConfigTest.xml" \
   "TEST-com.hermesvox.core.MtlsKeyManagerTest.xml" \
   "TEST-com.hermesvox.core.MtlsHandshakeTest.xml" \
-  "TEST-com.hermesvox.core.MtlsEntityTest.xml"; do
+  "TEST-com.hermesvox.core.MtlsEntityTest.xml" \
+  "TEST-com.hermesvox.core.ServerTrustTest.xml"; do
   xml="android/app/build/test-results/testDebugUnitTest/$suite"
   [ -f "$xml" ] || gate_die "Test suite $suite did not run ($xml missing)."
   grep -q 'tests="[1-9][0-9]*" skipped="0" failures="0" errors="0"' "$xml" \
