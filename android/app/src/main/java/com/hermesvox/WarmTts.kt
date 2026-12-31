@@ -82,6 +82,9 @@ class SystemTts(private val context: Context) : VoxTts {
     @Volatile private var reason: String = ""
     /** The last per-utterance failure the engine itself reported ("" = none). */
     @Volatile private var lastError: String = ""
+    /** Register set at init; speech_rate is re-applied per utterance so a pref change applies. */
+    @Volatile private var baseSpeechRate: Float = 1f
+    @Volatile private var basePitch: Float = 1f
     private var seq = 0
     /** The live utterance's finish, so stop() can report a deliberate cut instead of
      *  waiting for a callback the platform may never send. */
@@ -92,6 +95,8 @@ class SystemTts(private val context: Context) : VoxTts {
     override val profile: TtsProfile get() = TtsProfiles.SYSTEM
     override fun init(onReady: (Boolean) -> Unit) {
         val (rate, pitch) = voiceRegister(currentVoiceRegister(context))
+        baseSpeechRate = rate
+        basePitch = pitch
         try {
             currentFinish = null
             tts?.shutdown()
@@ -165,6 +170,12 @@ class SystemTts(private val context: Context) : VoxTts {
             main.post { onDone(TtsOutcome(TtsEnd.FAILED, "engine not initialised")) }
             return
         }
+        // Apply the register and the current speech_rate pref per utterance (not only at init),
+        // matching Supertonic/Piper; no settings writer ships yet, so this stays 1.0 by default.
+        try {
+            t.setPitch(basePitch)
+            t.setSpeechRate(baseSpeechRate * currentSpeechRate(context))
+        } catch (_: Throwable) {}
         val id = "hv" + (++seq)
         val done = AtomicBoolean(false)
         // ~90 ms/char is slower than speech (~60-70), +8 s: a watchdog, not a cue.

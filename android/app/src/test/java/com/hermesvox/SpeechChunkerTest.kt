@@ -143,6 +143,7 @@ class SpeechChunkerTest {
         val texts = listOf(
             "Bonjour. Comment vas-tu aujourd'hui ? J'ai vérifié le serveur NUC1 : la charge CPU est de 71.5%.",
             "Le Dr. Chen a envoyé un courriel à pierre.cosson@gmail.com avant 9h30. Peux-tu le rappeler ?",
+            "Voici un texte, fin. Suite arrive ensuite ici.",
             "Oui.",
             "Un texte sans aucune ponctuation qui continue longtemps et qui doit être découpé.",
             "— ! ... Bonjour tout le monde",
@@ -176,18 +177,26 @@ class SpeechChunkerTest {
         val firstDomain = "Send this log to pierre.cosson@example.com today"
         assertEquals(profile.firstChunkTarget, firstDomain.indexOf('.') + 1)
 
-        // Emit a 12-char first sentence: 12 * 3x growth => a 36-char next target.
-        val grownPrefix = "Salut monde. "
-        val grownTarget = Math.round("Salut monde.".length * profile.growth)
+        // Emit a 17-char first sentence (seam past the 12-char minimum): 17 * 3x growth
+        // => a 51-char next target that is actually reached by the schedule.
+        val firstSentence = "Bonjour le monde."
+        val grownPrefix = "$firstSentence "
+        val grownTarget = Math.round(firstSentence.length * profile.growth)
+        assertEquals(51, grownTarget)
         assertNotEquals(profile.firstChunkTarget, grownTarget)
-        val grownDecimal = grownPrefix + "The CPU load on the prod host is 71.5 percent today"
+        assertEquals(listOf(firstSentence), SpeechChunker(profile).chunkAll(grownPrefix.trim()).take(1))
+        val grownDecimal = grownPrefix + "The CPU load on the production server today was 71.5 percent today"
         val grownDecimalRest = grownDecimal.removePrefix(grownPrefix)
         assertEquals(grownTarget, grownDecimalRest.indexOf('.') + 1)
-        val grownDomain = grownPrefix + "Send this log to jean.dupont@hermes.example.com today"
+        val grownDomain = grownPrefix + "Could you send this log file to jean.dupont@hermes.example.com today"
         val grownDomainRest = grownDomain.removePrefix(grownPrefix)
         val domainBoundaryDot = grownDomainRest.indexOf('.', grownDomainRest.indexOf('.') + 1)
         assertEquals(grownTarget, domainBoundaryDot + 1)
 
+        for (grown in listOf(grownDecimal, grownDomain)) {
+            assertEquals("the grown target must follow a real 17-char first chunk",
+                firstSentence, SpeechChunker(profile).chunkAll(grown).first())
+        }
         val cases = listOf(
             firstTarget to "71.5",
             firstDomain to "pierre.cosson@example.com",
@@ -208,6 +217,68 @@ class SpeechChunkerTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun clause_before_a_sentence_dot_agrees_for_whole_text_and_any_delta_packing() {
+        val text = "Voici un texte, fin. Suite arrive ensuite ici."
+        val want = listOf("Voici un texte, fin.", "Suite arrive ensuite ici.")
+        assertEquals(want, SpeechChunker(profile).chunkAll(text))
+        assertEquals("char-by-char", want, streamIn(text) { _, _ -> 1 })
+        val rnd = Random(0x6512)
+        for (maxPart in listOf(2, 4, 8)) {
+            repeat(200) {
+                val out = streamIn(text) { i, len -> minOf(len - i, 1 + rnd.nextInt(maxPart)) }
+                assertEquals("maxPart=$maxPart", want, out)
+            }
+        }
+    }
+
+    @Test
+    fun at_target_sentence_dot_with_preceding_clause_prefers_the_sentence() {
+        // First target (24): comma at 13, sentence dot exactly at the target boundary.
+        val firstText = "Vois le texte, fini ici. La suite arrive."
+        assertEquals(profile.firstChunkTarget, firstText.indexOf('.') + 1)
+        assertTrue(firstText.indexOf(',') in profile.minChunkChars until profile.firstChunkTarget)
+        val firstChunks = SpeechChunker(profile).chunkAll(firstText)
+        assertEquals("Vois le texte, fini ici.", firstChunks.first())
+        assertEquals("char-by-char first target", firstChunks, streamIn(firstText) { _, _ -> 1 })
+
+        // Grown target (51 after the 17-char first sentence): comma at 14, sentence dot at 51.
+        val firstSentence = "Bonjour le monde."
+        val grownPrefix = "$firstSentence "
+        val grownTarget = Math.round(firstSentence.length * profile.growth)
+        assertEquals(51, grownTarget)
+        val grownRest = "Voici un texte, puis encore du texte et c'est fini."
+        assertEquals(grownTarget, grownRest.indexOf('.') + 1)
+        assertTrue(grownRest.indexOf(',') in profile.minChunkChars until grownTarget)
+        val grownText = grownPrefix + grownRest
+        val grownChunks = SpeechChunker(profile).chunkAll(grownText)
+        assertEquals(firstSentence, grownChunks.first())
+        assertEquals(grownRest, grownChunks[1])
+        assertEquals("char-by-char grown target", grownChunks, streamIn(grownText) { _, _ -> 1 })
+
+        val rnd = Random(0x6513)
+        for (text in listOf(firstText, grownText)) {
+            val whole = SpeechChunker(profile).chunkAll(text)
+            for (maxPart in listOf(2, 4, 8)) {
+                repeat(200) {
+                    val out = streamIn(text) { i, len -> minOf(len - i, 1 + rnd.nextInt(maxPart)) }
+                    assertEquals("text=<$text> maxPart=$maxPart", whole, out)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun a_single_token_longer_than_max_is_the_documented_whole_token_exception() {
+        val longToken = "https://example.com/" + "a".repeat(70)
+        assertTrue(longToken.length > profile.maxChunkChars)
+        val chunks = SpeechChunker(profile).chunkAll("Voir $longToken maintenant")
+        assertTrue("token must stay whole: $chunks", chunks.any { it == longToken })
+        assertTrue("the over-max exception is deliberate: ${chunks.map { it.length }}",
+            chunks.any { it.length > profile.maxChunkChars })
+        assertEquals("char-by-char", chunks, streamIn("Voir $longToken maintenant") { _, _ -> 1 })
     }
 
     private fun streamIn(text: String, nextSize: (Int, Int) -> Int): List<String> {

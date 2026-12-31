@@ -55,6 +55,11 @@ data class TtsProfile(
      * Worst-case single-chunk audio for this profile: the slowest measured/declared rate,
      * the hardest Delivery × mood × user speech_rate combination, with the measured 1.1 s
      * fragment floor. Whole-utterance/unchunked profiles report 0 (no streaming track).
+     *
+     * This bounds normal chunks up to [maxChunkChars]. A single whitespace-delimited token
+     * longer than [maxChunkChars] (a URL or email, for example) is deliberately emitted whole
+     * by [SpeechChunker] rather than split mid-token, so that exception can exceed this bound;
+     * the 17.0 s Supertonic track is sized for the max-chunk envelope, not unbounded tokens.
      */
     val worstChunkAudioSeconds: Float
         get() = if (!chunked || multilingualCharsPerSecond <= 0f) 0f
@@ -134,7 +139,7 @@ object TtsProfiles {
         multilingualCharsPerSecond = 0f,
         firstChunkTarget = 0,
         minChunkChars = 0,
-        maxChunkChars = Int.MAX_VALUE,
+        maxChunkChars = 0,
         growth = 1f,
         silenceScale = 0.2f,
         leadTrimMs = 0,

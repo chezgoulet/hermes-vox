@@ -8,17 +8,22 @@ package com.hermesvox
  * short for latency. This chunker is profile-driven ([TtsProfile]) and stateful only for the
  * bounded growth schedule; the *text* rule remains a pure function of the accumulated prefix:
  *
- *  1. A short first chunk: sentence seam if already complete, else the first clause once the
- *     buffer holds min chars, else a word-boundary cut at the first target.
+ *  1. A short first chunk: a settled sentence seam as soon as one is complete past min chars
+ *     (even below the first target), else at the first target a clause seam, else a
+ *     word-boundary cut. A clause is never emitted early: the sentence ending later in the
+ *     same target window must win identically for whole-text and streamed buffers.
  *  2. Later chunks prefer the earliest complete sentence ending inside the current target
  *     window; growth is bounded by `previous actual length × growth` and the profile max.
  *  3. A clause seam is a fallback only when the target window is reached without a sentence
- *     ending (keeps latency bounded without chopping a live sentence on every comma).
+ *     ending (keeps latency bounded without chopping a live sentence on every comma). While
+ *     a live dot is unsettled (NEED_MORE, distinct from NO_SEAM) every clause and cap fallback
+ *     waits for the next delta too, mirroring [StreamTextChunker].
  *  4. No token is split, no punctuation-only chunk is emitted, and a dot at the live buffer
  *     end always waits for the next delta (or flush) because the token could still continue
  *     without whitespace (`71.` + `5`, `pierre.` + `cosson`). Once whitespace settles it at
  *     the target an unambiguous word-final dot is accepted, so streaming and whole-text agree
- *     without stalling mid-reply.
+ *     without stalling mid-reply. A single token longer than the profile max is emitted whole
+ *     by design (see [TtsProfile.worstChunkAudioSeconds] and docs/evidence/651-speech-chunking.md).
  *  5. [reset] is called at stream begin/flush/stop/engine adoption; the schedule restarts at
  *     short first-chunk sizing after every boundary.
  */
@@ -58,33 +63,37 @@ class SpeechChunker(initialProfile: TtsProfile = TtsProfiles.SUPERTONIC) {
         val target = currentTargetChars()
         if (!final && s.length < min) return -1
 
-        // While live and shorter than the target, a complete sentence (or the first clause)
-        // may still be emitted early: it is found from the prefix, so delta packing cannot
-        // change the result.
+        // While live and shorter than the target, only a settled complete sentence may be
+        // emitted early: it is found from the prefix, so delta packing cannot change the
+        // result. Clause and cap fallbacks wait for the full target window so the first-chunk
+        // precedence is the same whether the whole text is buffered or arrives char by char.
         val earlyLimit = minOf(max, s.length)
         if (!final && s.length < target) {
             val sentence = firstSentenceSeam(s, min, earlyLimit, final, target)
             if (sentence >= 0) return sentence + 1
-            if (chunkIndex == 0) {
-                val clause = firstClauseSeam(s, min, earlyLimit, final, earliest = true)
-                if (clause >= 0) return clause + 1
-            }
             return -1
         }
 
         // The target window is full (or the buffer is final): decisions now use the fixed
         // target window, never unread text beyond it, so streaming and whole-text agree.
         val limit = minOf(target, s.length)
-        val sentence = firstSentenceSeam(s, min, limit, final, target)
-        if (sentence >= 0) return sentence + 1
+        when (val sentence = firstSentenceSeam(s, min, limit, final, target)) {
+            NEED_MORE -> return -1
+            NO_SEAM -> {}
+            else -> return sentence + 1
+        }
 
-        val clause = firstClauseSeam(s, min, limit, final, earliest = chunkIndex == 0)
-        if (clause >= 0) return clause + 1
+        // An unsettled live buffer-end dot waits for the next delta (or flush) before any
+        // clause or cap fallback can fire.
+        if (!final && hasUnsettledBufferEndDot(s, target)) return -1
+
+        when (val clause = firstClauseSeam(s, min, limit, final, earliest = chunkIndex == 0)) {
+            NEED_MORE -> return -1
+            NO_SEAM -> {}
+            else -> return clause + 1
+        }
 
         if (final && s.length <= limit) return s.length
-        // An unsettled live buffer-end dot waits for the next delta (or flush) rather than
-        // triggering a word-boundary cut before the token it terminates.
-        if (!final && hasUnsettledBufferEndDot(s, target)) return -1
         return capCut(s, limit, final)
     }
 
@@ -155,7 +164,7 @@ class SpeechChunker(initialProfile: TtsProfile = TtsProfiles.SUPERTONIC) {
                 '.' -> when (dotKind(s, i, final, target)) {
                     Dot.SENTENCE -> if (speakable(s, i + 1)) return i
                     Dot.NOT_SENTENCE -> {}
-                    Dot.NEEDS_MORE -> return -1
+                    Dot.NEEDS_MORE -> return NEED_MORE
                 }
             }
             i++
@@ -163,21 +172,36 @@ class SpeechChunker(initialProfile: TtsProfile = TtsProfiles.SUPERTONIC) {
         return NO_SEAM
     }
 
-    /** Clause punctuation only; used as a latency fallback when no sentence ends in the window. */
+    /**
+     * Clause punctuation only; used as a latency fallback when no sentence ends in the window.
+     * Returns the seam index, [NO_SEAM], or [NEED_MORE] when punctuation at the live buffer end
+     * could still be extended by the next delta (e.g. `3,` + `14`, or a spaced dash arriving).
+     */
     private fun firstClauseSeam(s: CharSequence, from: Int, to: Int, final: Boolean, earliest: Boolean): Int {
         var found = NO_SEAM
         var i = from
         val end = minOf(to, s.length)
         while (i < end) {
-            val hit = when (s[i]) {
+            val c = s[i]
+            if (c == ',' || c == ';' || c == ':') {
+                if (i + 1 >= s.length) {
+                    if (!final) return NEED_MORE
+                    if (speakable(s, i + 1)) {
+                        if (earliest) return i
+                        found = i
+                    }
+                } else if (s[i + 1].isWhitespace() && speakable(s, i + 1)) {
+                    if (earliest) return i
+                    found = i
+                }
+                i++
+                continue
+            }
+            if (c == '-' && i + 1 >= s.length && !final) return NEED_MORE
+            val hit = when (c) {
                 '—', '–' -> speakable(s, i + 1)
                 '-' -> i > 0 && s[i - 1].isWhitespace() && i + 1 < s.length &&
                     s[i + 1].isWhitespace() && speakable(s, i + 1)
-                ',', ';', ':' -> when {
-                    i + 1 >= s.length -> final && speakable(s, i + 1)
-                    s[i + 1].isWhitespace() -> speakable(s, i + 1)
-                    else -> false
-                }
                 else -> false
             }
             if (hit) {
@@ -267,5 +291,6 @@ class SpeechChunker(initialProfile: TtsProfile = TtsProfiles.SUPERTONIC) {
 
     companion object {
         private const val NO_SEAM = -1
+        private const val NEED_MORE = -2
     }
 }

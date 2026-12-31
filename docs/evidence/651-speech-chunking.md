@@ -28,6 +28,20 @@ until the separate piper-restore lane adds its measured profile; Piper stays on 
 - Required track at 1.5× headroom: `11.028 × 1.5 = 16.543 s`; rounded up to **17.0 s**.
   Actual headroom: `17.0 / 11.028 = 1.54×`.
 - First chunk worst audio: `max(1.1, 24 / (9.6 × 0.56672)) = 4.41 s` (headroom 3.85×).
+- Single-token exception: `SpeechChunker` never splits a token, so a whitespace-delimited
+  token longer than `maxChunkChars` (a URL or email) is emitted whole and can exceed the
+  17.0 s envelope. `TtsProfile.worstChunkAudioSeconds` bounds normal chunks up to
+  `maxChunkChars` (60), not unbounded single tokens; this exception is documented in code
+  and pinned by `SpeechChunkerTest`.
+
+## Chunker precedence
+
+`SpeechChunker` may emit a settled complete sentence early (below the first target), but the
+first-clause and word-boundary/cap fallbacks wait for the target window. Inside that window a
+sentence seam always wins over an earlier clause comma, so whole-text `chunkAll()` and
+char-by-char/random delta packing produce the same chunks (including
+`Voici un texte, fin. Suite arrive ensuite ici.`). A live unsettled dot (`NEED_MORE`, kept
+distinct from `NO_SEAM`) suppresses clause and cap fallbacks until the next delta or flush.
 
 ## Boundary sound
 
@@ -36,8 +50,10 @@ voiced sample, keeps the profile's 20 ms lead / 30 ms tail margins with a ramp c
 kept silence (never touching voiced samples), and prepends the 30 ms seam gap to each streamed
 chunk after the first so the speech cursor's phrase sample counts stay consistent. One-shot
 `play()` and `speakBlocking()` use the same trim with no inter-chunk gap. `speech_rate` (pref
-`speech_rate`, 0.7–2.0 in 0.1 steps, default 1.0) is applied to Supertonic synthesis
-(`voiceSpeed × mood.speed × speech_rate`) and to System TTS.
+`speech_rate`, 0.7–2.0 in 0.1 steps, default 1.0) is read per synthesis for Supertonic/Piper
+(`voiceSpeed × mood.speed × speech_rate`) and System TTS (register × `speech_rate`).
+No settings writer/UI ships in this lane yet, so the pref stays at its 1.0 default until the
+settings lane lands; the sizing/tuning path is wired, not a shipped user control.
 
 ## Acceptance evidence paths
 

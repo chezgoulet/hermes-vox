@@ -66,7 +66,7 @@ class TtsProfileTest {
         assertEquals(TtsProvider.SYSTEM, s.provider)
         assertFalse(s.chunked)
         assertTrue(s.wholeUtterance)
-        assertEquals(Int.MAX_VALUE, s.maxChunkChars)
+        assertEquals(0, s.maxChunkChars)
         assertEquals(0f, s.worstChunkAudioSeconds, 0f)
 
         assertEquals(TtsProfiles.SUPERTONIC, TtsProfiles.forVoice(SherpaVoice.SUPERTONIC))
