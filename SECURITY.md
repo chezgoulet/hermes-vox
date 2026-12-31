@@ -161,8 +161,11 @@ one, chosen by you from Android's credential store, bound to **(profile, origin)
   certificate to the new origin; the row says to choose it again. Profiles on the same
   origin can select different certificates. Every gateway request sends `Connection: close`,
   and a profile switch resets the connection/TLS generation, so no keep-alive socket or
-  certificate is reused across a switch. Candidate probes use their own candidate profile's
-  binding; remote STT and model downloads never present the gateway client certificate.
+  certificate is reused across a switch. A live session captures its profile id and generation
+  while it is built; a request from a superseded generation is refused (`profile-switched`)
+  rather than presenting the next profile's certificate with the old URL/key. Candidate probes
+  use their own candidate profile's binding; remote STT and model downloads never present the
+  gateway client certificate.
 - The app never exports, serialises, logs or copies the private key. It holds a
   `PrivateKey` handle from `KeyChain.getPrivateKey` for the duration of a handshake.
 - When no certificate is sent, one line names why:

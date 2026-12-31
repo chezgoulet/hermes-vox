@@ -7,7 +7,6 @@ import com.hermesvox.core.Json
 import com.hermesvox.core.JsonException
 import java.security.MessageDigest
 import java.util.Locale
-import java.util.UUID
 
 /**
  * Profiles — saved connections, one active at a time (#174).
@@ -46,13 +45,15 @@ object Profiles {
     const val PREF_SCOPED = "profile_scoped"
 
     /**
-     * The live (active) profile's stable id, written with the connection on a switch.
+     * Live copy of the active profile's stable id, written with the connection on a save or
+     * switch and pinned by legacy-certificate migration before any profile record exists.
      *
      * [Profile.id] is the identity certificates bind to, not the user's display label and not
-     * the address: a rename or an address edit keeps it. The active id is derived from the
-     * active registry record first; this pref is only the live copy for the window before the
-     * first profile is seeded (or when there is no saved list yet). There is deliberately no
-     * separate active-id preference: the record is the source of truth.
+     * the address: a rename or an address edit keeps it. The active registry record is the
+     * source of truth whenever [PREF_LIST] has the active entry; this pref is only the live
+     * pre-seed copy (no saved list yet, or a legacy install whose first profile has not been
+     * seeded). It exists so a host-name adoption between startup migration and first seeding
+     * cannot derive a different id and orphan the migrated certificate record.
      */
     const val K_ID = "profile_id"
 
@@ -65,9 +66,6 @@ object Profiles {
     const val K_AGENT = "agent_name"
     const val K_SCOPE = "session_scope"
     const val K_PROVIDER = "provider"
-
-    /** A fresh opaque id for a newly created profile. */
-    fun newId(): String = "p_" + UUID.randomUUID().toString().replace("-", "").take(16)
 
     /**
      * The stable fallback id for a profile that has none yet: deterministic from its label and
@@ -148,9 +146,9 @@ object Profiles {
 
     /**
      * The active profile's stable id, read from the live prefs getter. The active registry
-     * record wins (that is the derived record, not a second stored active-id pref); the live
-     * [K_ID] covers the window before a record exists; a legacy install derives the same id
-     * the first seeded profile will get.
+     * record always wins over the live copy; [K_ID] covers the pre-seed window before a
+     * record exists (and is pinned by legacy migration), and with neither a legacy install
+     * derives the deterministic id the first seeded profile will get.
      */
     fun activeId(get: (String) -> String): String {
         val active = activeName(get)

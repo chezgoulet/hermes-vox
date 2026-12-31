@@ -12,10 +12,16 @@ package com.hermesvox.core
  * and no job trigger. [NoDestructiveRequestsTest] makes the no-DELETE rule
  * structural.
  */
-internal class GatewayClient(private val baseURL: String, private val apiKey: String) {
+internal class GatewayClient(
+    private val baseURL: String,
+    private val apiKey: String,
+    private val profileId: String? = null,
+    private val generation: Long? = null,
+) {
 
     private fun get(path: String): Pair<Int, String> {
-        val c = Entity.open("GET", Entity.url(baseURL, path), Entity.headers(apiKey, ""), TIMEOUT_MS, TIMEOUT_MS)
+        val c = Entity.open("GET", Entity.url(baseURL, path), Entity.headers(apiKey, ""), TIMEOUT_MS, TIMEOUT_MS,
+            profileId, generation)
         return Entity.exchange(c, TIMEOUT_MS.toLong(), "hermes $path") {
             val code = c.responseCode
             val body = Entity.body(c)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
@@ -56,7 +62,7 @@ internal class GatewayClient(private val baseURL: String, private val apiKey: St
         }).toByteArray(Charsets.UTF_8)
         val c = Entity.open("POST", Entity.url(baseURL, "/v1/runs/${segment(runId)}/approval"),
             Entity.headers(apiKey, "") + ("Content-Type" to "application/json"),
-            TIMEOUT_MS, TIMEOUT_MS)
+            TIMEOUT_MS, TIMEOUT_MS, profileId, generation)
         return Entity.exchange(c, TIMEOUT_MS.toLong(), "hermes approval") {
             Entity.send(c, body)
             val code = c.responseCode
@@ -81,7 +87,7 @@ internal class GatewayClient(private val baseURL: String, private val apiKey: St
         val body = Json.encode(linkedMapOf<String, Any?>("input" to input)).toByteArray(Charsets.UTF_8)
         val c = Entity.open("POST", Entity.url(baseURL, "/v1/runs"),
             Entity.headers(apiKey, "") + ("Content-Type" to "application/json"),
-            TIMEOUT_MS, TIMEOUT_MS)
+            TIMEOUT_MS, TIMEOUT_MS, profileId, generation)
         return Entity.exchange(c, TIMEOUT_MS.toLong(), "hermes run") {
             Entity.send(c, body)
             val code = c.responseCode
@@ -116,7 +122,7 @@ internal class GatewayClient(private val baseURL: String, private val apiKey: St
      */
     fun stopRun(runId: String) {
         val c = Entity.open("POST", Entity.url(baseURL, "/v1/runs/${segment(runId)}/stop"),
-            Entity.headers(apiKey, ""), TIMEOUT_MS, STOP_TIMEOUT_MS)
+            Entity.headers(apiKey, ""), TIMEOUT_MS, STOP_TIMEOUT_MS, profileId, generation)
         Entity.exchange(c, STOP_TIMEOUT_MS.toLong(), "hermes run stop") {
             val code = c.responseCode
             if (code != 200 && code != 202 && code != 204) {

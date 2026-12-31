@@ -636,20 +636,12 @@ class SettingsActivity : AppCompatActivity() {
                         // quietly back to "None".
                         val dropped = com.hermesvox.core.MtlsConfig.getAlias(prefs, profileId, finalOrigin)
                         val addressChanged = finalOrigin != chosenFor && finalOrigin != initialOrigin
-                        when (val d = com.hermesvox.core.MtlsConfig.saveAlias(
-                            initialOrigin, chosenFor, currentAlias, finalOrigin)) {
-                            is com.hermesvox.core.MtlsConfig.SaveAlias.Write ->
-                                com.hermesvox.core.MtlsConfig.setAlias(prefs, profileId, finalOrigin, d.alias)
-                            com.hermesvox.core.MtlsConfig.SaveAlias.Leave -> Unit
-                        }
-                        // Seed-on-save: a profile with no explicit record for this origin
-                        // gets one now (its choice, a migrated legacy alias, or explicit
-                        // none), so no future read can fall back to an ambient alias.
-                        // Legacy migration is only for the unchanged address; an address
-                        // edit must not inherit a stale legacy alias for the new origin.
-                        com.hermesvox.core.MtlsConfig.seedOnSave(
-                            prefs, profileId, finalOrigin, currentAlias,
-                            allowLegacy = finalOrigin == initialOrigin)
+                        // One rule owns both the write and the seed: a Write stores its
+                        // resolved alias and seeds that; a Leave seeds null (letting an
+                        // active-profile legacy migration run) and never the on-screen
+                        // choice that was made for a different origin.
+                        com.hermesvox.core.MtlsConfig.saveAndSeed(
+                            prefs, profileId, initialOrigin, chosenFor, currentAlias, finalOrigin)
                         if (addressChanged && (dropped != null || !currentAlias.isNullOrBlank())) {
                             Toast.makeText(this,
                                 getString(R.string.hv_s_cert_changed_toast),
@@ -1098,13 +1090,15 @@ class SettingsActivity : AppCompatActivity() {
         val model = prefs.getString("model", "hermes-agent").orEmpty().ifBlank { "hermes-agent" }
         val provider = prefs.getString("provider", "").orEmpty()
         val scope = prefs.getString(SessionScope.PREF, "").orEmpty()
+        val profileId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
+        val generation = com.hermesvox.core.MtlsConfig.generation()
         val label = findViewById<TextView>(R.id.set_vox_val)
         label.text = getString(R.string.hv_s_asking_entity)
         // Off the UI thread: the directive turn is a real /v1/responses call
         // (turnStored blocks up to 120s) — same shape as /compress.
         kotlin.concurrent.thread {
             // M6: declared like the live session (scope + provider), not a bare one.
-            val s = EntitySession.of(u, SecureStore.decrypt(k) ?: k, model, provider, scope)
+            val s = EntitySession.of(u, SecureStore.decrypt(k) ?: k, model, provider, scope, profileId, generation)
             // #220: one call does extract → repair → validate, so a document that arrives
             // inside a fence or behind a courtesy line is mirrored on the FIRST attempt
             // instead of costing the user a second button press. The retry below stays as
@@ -1209,10 +1203,13 @@ class SettingsActivity : AppCompatActivity() {
         if (u.isBlank() || key.isBlank()) return
         note.text = getString(R.string.hv_s_asking_host)
         note.visibility = android.view.View.VISIBLE
+        val probeProfileId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
+        val probeGeneration = com.hermesvox.core.MtlsConfig.generation()
         kotlin.concurrent.thread {
             val answer = try {
                 val body = com.hermesvox.core.HermesSession(
                     u, key, prefs.getString("model", "hermes-agent").orEmpty().ifBlank { "hermes-agent" },
+                    probeProfileId, probeGeneration,
                 ).ping()
                 HostEntity.answer(200, body)
             } catch (_: Throwable) {
@@ -1927,9 +1924,12 @@ class SettingsActivity : AppCompatActivity() {
         showCommandIcon(CommandGlyph.current(this))
         bindKeepScreenOn()
         findViewById<android.view.View>(R.id.row_test_conn)?.setOnClickListener {
+            val testProfileId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
+            val testGeneration = com.hermesvox.core.MtlsConfig.generation()
             val c = com.hermesvox.VoiceController(this, com.hermesvox.core.HermesSession(
                 prefs.getString("url", "").orEmpty(),
-                SecureStore.decrypt(prefs.getString("key", "").orEmpty()).orEmpty(), ""))
+                SecureStore.decrypt(prefs.getString("key", "").orEmpty()).orEmpty(), "",
+                testProfileId, testGeneration))
             // 0.5.1: the test runs OFF the UI thread. Run on it — as this handler used
             // to — and Android refuses the socket outright (NetworkOnMainThreadException,
             // no message), which is exactly the field log's `ping=false(unknown)

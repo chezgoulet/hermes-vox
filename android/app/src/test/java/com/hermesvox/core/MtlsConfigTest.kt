@@ -1,5 +1,6 @@
 package com.hermesvox.core
 
+import com.hermesvox.Profiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -11,6 +12,9 @@ import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLSocketFactory
 
 class MtlsConfigTest {
+    private fun active(prefs: FakeSharedPreferences): String =
+        Profiles.activeId { prefs.getString(it, "").orEmpty() }
+
 
     /** A connection is not opened: [MtlsConfig.applyIfConfigured] only sets the factory,
      *  so the test sees exactly what the request would have carried. */
@@ -58,7 +62,7 @@ class MtlsConfigTest {
 
         // A chosen alias builds the factory through the production path.
         val origin = MtlsConfig.originOf("https://gateway.example/")!!
-        MtlsConfig.setAlias(prefs, origin, "first")
+        MtlsConfig.setAlias(prefs, active(prefs), origin, "first")
         val conn = FakeHttps()
         assertNull(MtlsConfig.applyIfConfigured(conn, "https://gateway.example/"))
         assertNotNull("the configured certificate must be attached", conn.applied)
@@ -96,7 +100,7 @@ class MtlsConfigTest {
         MtlsConfig.applyIfConfigured(FakeHttps(), "https://gateway.example/")
         assertEquals(MtlsConfig.Reason.NO_ALIAS, MtlsConfig.failureFor(origin))
 
-        MtlsConfig.setAlias(prefs, origin, "first")
+        MtlsConfig.setAlias(prefs, active(prefs), origin, "first")
         assertNull(MtlsConfig.applyIfConfigured(FakeHttps(), "https://gateway.example/"))
         assertNull("a working certificate clears the stale reason", MtlsConfig.failureFor(origin))
     }

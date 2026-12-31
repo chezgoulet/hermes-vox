@@ -68,8 +68,15 @@ class ProfileMtlsWiringTest {
 
     @Test fun entityAndVoiceProbesCarryTheProfileTlsPathAndConnectionClose() {
         val entity = src("core/Entity.kt")
-        assertTrue(entity.contains("MtlsConfig.applyIfConfigured(c, url)"))
+        assertTrue(entity.contains("MtlsConfig.applyIfConfigured("))
+        assertTrue(entity.contains("profileId = profileId, expectedGeneration = generation"))
+        assertTrue(entity.contains("Reason.PROFILE_SWITCHED"))
         assertTrue(entity.contains("c.setRequestProperty(\"Connection\", \"close\")"))
+        val entitySession = src("EntitySession.kt")
+        assertTrue("EntitySession captures the profile id while the session is built",
+            entitySession.contains("profileId: String = Profiles.activeId(pref)"))
+        assertTrue("EntitySession captures the connection generation while the session is built",
+            entitySession.contains("generation: Long = MtlsConfig.generation()"))
         val voice = src("VoiceController.kt")
         val probe = voice.substringAfter("fun probeConnection(").substringBefore("fun testConnectionAsync(")
         assertEquals("both probe legs apply TLS", 2,
@@ -109,9 +116,17 @@ class ProfileMtlsWiringTest {
         val settings = src("SettingsActivity.kt")
         assertTrue(settings.contains("val profileId = Profiles.activeId"))
         assertTrue(settings.contains("MtlsConfig.getAlias(prefs, profileId,"))
-        assertTrue(settings.contains("MtlsConfig.setAlias(prefs, profileId, finalOrigin, d.alias)"))
-        assertTrue(settings.contains("MtlsConfig.seedOnSave("))
+        assertTrue(settings.contains("MtlsConfig.saveAndSeed("))
+        assertTrue("the dialog must not seed the raw on-screen alias",
+            !settings.contains("seedOnSave("))
         assertTrue(settings.contains("putString(Profiles.K_ID, profileId)"))
+        val mtls = src("core/MtlsConfig.kt")
+        assertTrue(mtls.contains("fun saveAndSeed("))
+        assertTrue(mtls.contains("setAlias(prefs, profileId, finalOrigin, rule.alias)"))
+        assertTrue(mtls.contains("seedOnSave(prefs, profileId, finalOrigin, resolved, allowLegacy = finalOrigin == initialOrigin)"))
+        assertFalse("the ambient two-argument alias overloads must be gone",
+            mtls.contains("fun getAlias(prefs: SharedPreferences, origin: Origin)"))
+        assertFalse(mtls.contains("fun setAlias(prefs: SharedPreferences, origin: Origin"))
         val main = src("MainActivity.kt")
         assertFalse(main.contains("PREF_ACTIVE_ID"))
         assertTrue(main.contains("MtlsConfig.resetForProfileSwitch(incoming.id)"))

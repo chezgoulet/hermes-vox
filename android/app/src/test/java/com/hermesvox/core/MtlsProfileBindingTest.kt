@@ -116,6 +116,12 @@ class MtlsProfileBindingTest {
             .putString(MtlsConfig.PREF_PREFIX + MtlsConfig.Origin("2001:db8::1", 9000).key, "third")
             .apply()
 
+        // A non-active profile is refused: no record is created and the legacy key survives
+        // for the active profile.
+        assertEquals(0, MtlsConfig.migrateLegacy(prefs, work.id))
+        assertEquals("first", prefs.getString(MtlsConfig.PREF_PREFIX + origin.key, null))
+        assertNull(MtlsConfig.getAlias(prefs, work.id, origin))
+
         assertEquals(3, MtlsConfig.migrateLegacy(prefs, home.id))
         assertEquals("first", MtlsConfig.getAlias(prefs, home.id, origin))
         assertEquals("second", MtlsConfig.getAlias(prefs, home.id, other))
@@ -143,14 +149,63 @@ class MtlsProfileBindingTest {
         assertNull(MtlsConfig.getAlias(prefs, work.id, origin))
     }
 
-    @Test fun seedOnSaveMigratesLegacyIfPresentButProfileIsNotActive() {
+    @Test fun seedOnSaveForNonActiveProfileNeverConsumesTheLegacyAlias() {
         setup(home, work, active = "home")
         prefs.edit().putString(MtlsConfig.PREF_PREFIX + origin.key, "legacy").apply()
+        // A non-active profile may get its explicit record, but not the legacy certificate.
         MtlsConfig.seedOnSave(prefs, work.id, origin, null)
-        assertEquals("legacy", MtlsConfig.getAlias(prefs, work.id, origin))
+        assertTrue(MtlsConfig.hasRecord(prefs, work.id, origin))
+        assertNull(MtlsConfig.getAlias(prefs, work.id, origin))
+        assertEquals("legacy", prefs.getString(MtlsConfig.PREF_PREFIX + origin.key, null))
+        // The active profile still receives the legacy alias, once, and consumes the key.
+        assertEquals("legacy", MtlsConfig.getAlias(prefs, home.id, origin))
         assertNull(prefs.getString(MtlsConfig.PREF_PREFIX + origin.key, null))
-        // The active home profile did not silently get the same legacy certificate.
-        assertNull(MtlsConfig.getAlias(prefs, home.id, origin))
+    }
+
+    @Test fun saveAndSeedUsesOnlyTheResolvedWriteAliasForWriteClearAndAddressChange() {
+        setup(home, work, active = "home")
+        val a = MtlsConfig.Origin("gateway-a.example", 443)
+        val b = MtlsConfig.Origin("gateway-b.example", 443)
+
+        // Write: the explicit choice for this origin is stored and seeded.
+        val write = MtlsConfig.saveAndSeed(prefs, home.id, a, a, "first", a)
+        assertTrue(write is MtlsConfig.SaveAlias.Write)
+        assertEquals("first", MtlsConfig.getAlias(prefs, home.id, a))
+
+        // Clear: an explicit empty record, never a delete that could later resurrect legacy.
+        val clear = MtlsConfig.saveAndSeed(prefs, home.id, a, a, null, a)
+        assertEquals(MtlsConfig.SaveAlias.Write(null), clear)
+        assertTrue(MtlsConfig.hasRecord(prefs, home.id, a))
+        assertNull(MtlsConfig.getAlias(prefs, home.id, a))
+
+        // Address change: A's on-screen alias is not carried to B; B gets explicit none.
+        MtlsConfig.setAlias(prefs, home.id, a, "first")
+        val changed = MtlsConfig.saveAndSeed(prefs, home.id, a, a, "first", b)
+        assertEquals(MtlsConfig.SaveAlias.Write(null), changed)
+        assertTrue(MtlsConfig.hasRecord(prefs, home.id, b))
+        assertNull(MtlsConfig.getAlias(prefs, home.id, b))
+        assertEquals("first", MtlsConfig.getAlias(prefs, home.id, a))
+    }
+
+    @Test fun chooseForBThenRevertToAIsLeaveAndNeverWritesBsCertificateToA() {
+        setup(home, work, active = "home")
+        val a = MtlsConfig.Origin("gateway-a.example", 443)
+        val b = MtlsConfig.Origin("gateway-b.example", 443)
+        // A has no existing record: the old raw-alias seed would have written B's choice
+        // under A here. Leave resolves to null, so A gets an explicit none instead.
+        val rule = MtlsConfig.saveAndSeed(prefs, home.id, a, b, "chosen-for-b", a)
+        assertEquals(MtlsConfig.SaveAlias.Leave, rule)
+        assertTrue(MtlsConfig.hasRecord(prefs, home.id, a))
+        assertNull(MtlsConfig.getAlias(prefs, home.id, a))
+
+        // With a legacy alias on the reverted origin, Leave seeds the migrated legacy value,
+        // not the on-screen certificate that was chosen for B.
+        val c = MtlsConfig.Origin("gateway-c.example", 443)
+        prefs.edit().putString(MtlsConfig.PREF_PREFIX + c.key, "legacy-for-c").apply()
+        val legacyRule = MtlsConfig.saveAndSeed(prefs, home.id, c, b, "chosen-for-b", c)
+        assertEquals(MtlsConfig.SaveAlias.Leave, legacyRule)
+        assertEquals("legacy-for-c", MtlsConfig.getAlias(prefs, home.id, c))
+        assertNull(prefs.getString(MtlsConfig.PREF_PREFIX + c.key, null))
     }
 
     @Test fun connectionSnapshotCarriesProfileOriginAliasAndGenerationAndResetsOnSwitch() {
@@ -177,6 +232,47 @@ class MtlsProfileBindingTest {
         assertNotNull(MtlsConfig.getSocketFactory(origin, "second", profileId = work.id))
         MtlsConfig.resetForProfileSwitch(home.id)
         assertEquals(g1 + 1, MtlsConfig.generation())
+    }
+
+    @Test fun applyIfConfiguredRejectsAStaleProfileGeneration() {
+        setup(home, work, active = "home")
+        MtlsConfig.setAlias(prefs, home.id, origin, "first")
+        val stale = MtlsConfig.resetForProfileSwitch(home.id)
+        MtlsConfig.resetForProfileSwitch(work.id)
+
+        val conn = FakeHttps()
+        assertEquals(MtlsConfig.Reason.PROFILE_SWITCHED,
+            MtlsConfig.applyIfConfigured(conn, "https://gateway.example/", prefs, home.id, stale))
+        assertNull("a stale generation never attaches a socket factory", conn.applied)
+        assertEquals(MtlsConfig.Reason.PROFILE_SWITCHED, MtlsConfig.failureFor(origin))
+    }
+
+    @Test fun legacyMigrationPinsTheFallbackIdBeforeFirstSeedAndHostNameAdoption() {
+        val p = FakeSharedPreferences()
+        val url = "https://gateway.example"
+        val o = MtlsConfig.originOf(url)!!
+        // No PREF_LIST, no K_ID, blank agent_name: the startup id is the deterministic fallback.
+        p.edit()
+            .putString(Profiles.K_URL, url)
+            .putString(MtlsConfig.PREF_PREFIX + o.key, "legacy")
+            .apply()
+        val startupId = Profiles.activeId { p.getString(it, "").orEmpty() }
+        assertEquals(Profiles.idFor("Default", url), startupId)
+
+        assertEquals(1, MtlsConfig.migrateLegacy(p, startupId))
+        assertEquals("the migrated fallback id is persisted as the live copy",
+            startupId, p.getString(Profiles.K_ID, null))
+
+        // A probe adopts the host-derived name before the first profile is seeded.
+        p.edit().putString(Profiles.K_AGENT, "hosted-agent").apply()
+        assertEquals(startupId, Profiles.activeId { p.getString(it, "").orEmpty() })
+        val seedName = p.getString(Profiles.K_AGENT, "").orEmpty().ifBlank { "Default" }
+            .take(Profiles.NAME_MAX)
+        val first = Profiles.fromPrefs(seedName) { p.getString(it, "").orEmpty() }
+        assertEquals(startupId, first.id)
+        assertEquals("the migrated certificate is reachable by the seeded profile",
+            "legacy", MtlsConfig.getAlias(p, first.id, o))
+        assertNull(p.getString(MtlsConfig.PREF_PREFIX + o.key, null))
     }
 
     @Test fun savedAddressEditIsScopedToTheProfileRecordNotTheDevice() {

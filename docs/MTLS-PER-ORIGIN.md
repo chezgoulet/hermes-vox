@@ -12,8 +12,10 @@ profile identity: `Profiles.kt`.
 
 An **origin** is a host and a port: `gateway.tailnet.ts.net:443`,
 `10.1.2.3:8642`, `[2001:db8::1]:8642`. A **profile** has a stable `Profile.id` that survives
-renames, address edits and switch-away syncs (the record is the source of truth; there is no
-separate active-id preference). The certificate choice is stored as
+renames, address edits and switch-away syncs. The active registry record is the source of truth
+for the active id; `profile_id` (`K_ID`) is a live copy written with the connection and pinned by
+legacy migration before any record exists, so a host-name adoption before first seeding cannot
+derive a different id and orphan a migrated certificate. The certificate choice is stored as
 `mtls_profile_alias_<profileId>_<host>:<port>` in the `hv` preferences, so the binding is
 `(profileId, origin) -> alias`.
 
@@ -24,27 +26,38 @@ separate active-id preference). The certificate choice is stored as
   origin — even if another profile on the same origin has one. Absence is fail-closed.
 - **Legacy migration.** The pre-0.11 device-wide key `mtls_alias_<host>:<port>` is moved once
   to the active profile's explicit record and the legacy key is removed. Migration is granted
-  only to the active profile; other profiles never inherit it. `MtlsConfig.migrateLegacy`
-  performs the move at startup, and a direct lookup also migrates lazily for the active profile.
+  only to the active profile in every entry point (`migrateLegacy`, lazy lookup and the
+  seed-on-save legacy branch); a non-active profile id is refused and never consumes the key.
+  `MtlsConfig.migrateLegacy` performs the move at startup and pins the fallback id it used in
+  `profile_id` so the first seeded profile converges on the id that owns the migrated record.
 - **Seed on save.** Saving the profile's certificate row writes an explicit record for that
   `(profileId, origin)` when none exists (the selected alias, a migrated legacy alias, or an
   explicit empty record when none is chosen), so a later read can never fall back to an ambient
-  alias. An existing record is not overwritten by seeding.
+  alias. `MtlsConfig.saveAndSeed` composes `saveAlias` + the write + the seed: only a resolved
+  `SaveAlias.Write` alias is seeded (`null` on `Leave`, letting an active-profile legacy
+  migration run), so a certificate chosen for another origin and then reverted is never written
+  to the origin the address returned to. An existing record is not overwritten by seeding.
 - **Address edits stay scoped.** Changing the address clears the old/replacement origin's
   record for **that profile only**, and never carries the old host's certificate to a new host.
   The row says *"Address changed — choose the certificate again"*. An alias is only ever written by an explicit choice made on that profile's origin (`MtlsConfig.saveAlias`).
-- **The active profile's record is used for live requests and probes.** `Entity.open`
-  (including `SessionsClient`) selects the active profile's `(profileId, origin)` certificate.
-  `ProfileDialogs` fetch/post requests use the active profile id; each candidate `probeOnce`
-  uses that candidate's own profile id (a saved profile's id, or the deterministic id its new
-  record will get), so a probe can never borrow another profile's certificate.
+- **The active profile's record is used for live requests and probes.** `EntitySession` captures
+  the active profile id and connection generation while the session is built, and `Entity.open`
+  (including `SessionsClient`) passes both into `MtlsConfig.applyIfConfigured`, so a request
+  selects only its owning profile's `(profileId, origin)` certificate. `ProfileDialogs`
+  fetch/post requests use the active profile id; each candidate `probeOnce` uses that
+  candidate's own profile id (a saved profile's id, or the deterministic id its new record
+  will get), so a probe can never borrow another profile's certificate.
 - **No reuse across a switch.** A connection snapshot carries `(profileId, origin, alias,
   generation)`. Switching profiles bumps the generation, clears cached socket factories and
-  failure state, and rebuilds the session even when URL/key/model/scope match. Gateway
-  requests also send `Connection: close`, so each request performs a fresh TLS handshake and
-  no keep-alive socket from the profile just left is reused. `MtlsProfileHandshakeTest` proves
-  both switch directions (`A -> B -> A`) on one origin with distinct certificates and three
-  handshakes.
+  failure state, and rebuilds the session even when URL/key/model/scope match. A request from
+  a superseded generation is fenced at open time (`profile-switched`) instead of presenting the
+  new profile's certificate with the old profile's URL/key; a connection already opened under
+  the old profile keeps that profile's socket factory for its handshake. Gateway requests also
+  send `Connection: close`, so each request performs a fresh TLS handshake and no keep-alive
+  socket from the profile just left is reused. `MtlsProfileHandshakeTest` proves both switch
+  directions (`A -> B -> A`) on one origin with distinct certificates and three handshakes,
+  plus a switch-mid-flight case (an A connection completing after the switch and an old-session
+  request being fenced).
 
 ## How to choose one
 
@@ -106,6 +119,7 @@ event=mtls state=unavailable reason=<token> host=<host:port>
 | `origin-mismatch` | the connection went to a different host or port (a redirect) |
 | `origin-unverified` | the connection's origin could not be verified at all |
 | `picker-cancelled` | the certificate picker was dismissed |
+| `profile-switched` | the profile changed before the request connected (stale generation fenced) |
 
 The same token appears in Settings: the Entity row reads `· mTLS` when a certificate is
 configured and `· no certificate (<token>)` when one is configured but cannot be used. A bare
@@ -136,7 +150,7 @@ configured and `· no certificate (<token>)` when one is configured but cannot b
 | the origin-scoped `X509ExtendedKeyManager` | `core/MtlsKeyManager.kt` |
 | KeyChain access (blocking IPC, handshake threads only) | `core/AndroidKeyChainProvider.kt` |
 | process-wide install and legacy migration (in `Application.onCreate`) | `VoxApplication.kt` |
-| request path and `Connection: close` | `core/Entity.kt`, `VoiceController.kt`, `ProfileDialogs.kt` |
+| request path and `Connection: close` | `core/Entity.kt`, `EntitySession.kt`, `VoiceController.kt`, `ProfileDialogs.kt` |
 | the row and the picker | `SettingsActivity.kt`, `res/layout/mtls_certificate.xml` |
 | stable profile id | `Profiles.kt` |
 

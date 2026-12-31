@@ -28,7 +28,13 @@ internal data class RequestOptions(
  * model/provider/sessionKey are re-declared from Settings while a turn may be in
  * flight on another thread, so they are read and written under one lock.
  */
-internal class ResponsesClient(val baseURL: String, val apiKey: String, model: String) {
+internal class ResponsesClient(
+    val baseURL: String,
+    val apiKey: String,
+    model: String,
+    val profileId: String? = null,
+    val generation: Long? = null,
+) {
     private val lock = Any()
     private var model = model
     private var provider = ""
@@ -128,7 +134,8 @@ internal class ResponsesClient(val baseURL: String, val apiKey: String, model: S
      */
     fun response(input: String, previousResponseId: String): ResponseResult {
         val c = Entity.open("POST", Entity.url(baseURL, "/v1/responses"),
-            entityHeaders() + ("Content-Type" to "application/json"), RESPONSE_TIMEOUT_MS, RESPONSE_TIMEOUT_MS)
+            entityHeaders() + ("Content-Type" to "application/json"), RESPONSE_TIMEOUT_MS, RESPONSE_TIMEOUT_MS,
+            profileId, generation)
         return Entity.exchange(c, RESPONSE_TIMEOUT_MS.toLong(), "hermes responses") {
             Entity.send(c, buildBody(input, previousResponseId, false))
             if (c.responseCode != 200) {
@@ -150,7 +157,8 @@ internal class ResponsesClient(val baseURL: String, val apiKey: String, model: S
      * (`data[0].id`); a ping that threw it away made the user type the name.
      */
     fun ping(): String {
-        val c = Entity.open("GET", Entity.url(baseURL, "/v1/models"), entityHeaders(), PING_TIMEOUT_MS, PING_TIMEOUT_MS)
+        val c = Entity.open("GET", Entity.url(baseURL, "/v1/models"), entityHeaders(), PING_TIMEOUT_MS, PING_TIMEOUT_MS,
+            profileId, generation)
         return Entity.exchange(c, PING_TIMEOUT_MS.toLong(), "hermes ping") {
             val code = c.responseCode
             val raw = Entity.body(c)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()

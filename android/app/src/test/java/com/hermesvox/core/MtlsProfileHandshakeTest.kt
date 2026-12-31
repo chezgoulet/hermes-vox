@@ -1,5 +1,6 @@
 package com.hermesvox.core
 
+import com.hermesvox.EntitySession
 import com.hermesvox.Profiles
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -177,6 +178,83 @@ class MtlsProfileHandshakeTest {
                     req.contains("Connection: close", ignoreCase = true) ||
                         req.contains("connection: close", ignoreCase = true))
             }
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun aRequestStartedUnderAIsFencedAfterSwitchToBAndAnOpenConnectionKeepsAsCertificate() {
+        val server = (serverContext().serverSocketFactory
+            .createServerSocket(0, 5, InetAddress.getByName("localhost")) as SSLServerSocket)
+            .apply { needClientAuth = true; soTimeout = 5000 }
+        val port = server.localPort
+        val certs = CopyOnWriteArrayList<String>()
+        val requests = CopyOnWriteArrayList<String>()
+        val done = CountDownLatch(2)
+
+        Thread({
+            for (i in 0 until 2) {
+                try {
+                    (server.accept() as SSLSocket).use { s ->
+                        s.soTimeout = 5000
+                        s.startHandshake()
+                        val peer = s.session.peerCertificates.firstOrNull() as? X509Certificate
+                        certs += peer?.subjectX500Principal?.name.orEmpty()
+                        requests += readRequest(s)
+                        val body = "ok"
+                        s.outputStream.write(
+                            ("HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\n" +
+                                "Connection: close\r\n\r\n$body").toByteArray()
+                        )
+                        s.outputStream.flush()
+                    }
+                } catch (e: Throwable) {
+                    certs += "ERROR:${e.javaClass.simpleName}"
+                } finally {
+                    done.countDown()
+                }
+            }
+        }, "mtls-switch-midflight-server").apply { isDaemon = true }.start()
+
+        try {
+            val url = "https://localhost:$port"
+            val home = Profiles.Profile("home", url, "enc:h")
+            val work = Profiles.Profile("work", "$url/p/work", "enc:w")
+            val origin = MtlsConfig.originOf(url)!!
+            prefs.edit()
+                .putString(Profiles.PREF_LIST, Profiles.encode(listOf(home, work)))
+                .putString(Profiles.PREF_ACTIVE, "home")
+                .putString(Profiles.K_ID, home.id)
+                .apply()
+            MtlsConfig.setAlias(prefs, home.id, origin, "first")
+            MtlsConfig.setAlias(prefs, work.id, origin, "second")
+            val genA = MtlsConfig.resetForProfileSwitch(home.id)
+            val sessionA = EntitySession.of(url, "k", "m", "", "", home.id, genA)
+            // The connection's TLS choice is made now, under A.
+            val connA = Entity.open("GET", "$url/v1/models", emptyMap(), 5000, 5000, home.id, genA)
+
+            // Switch to B on the same origin before connA's handshake completes.
+            prefs.edit().putString(Profiles.PREF_ACTIVE, "work").putString(Profiles.K_ID, work.id).apply()
+            val genB = MtlsConfig.resetForProfileSwitch(work.id)
+            assertTrue(genB > genA)
+            try {
+                assertEquals(200, connA.responseCode)
+            } finally { connA.disconnect() }
+            assertEquals("the connection opened under A keeps A's certificate across the switch",
+                listOf("CN=first-client"), certs.toList())
+
+            // A request from the old session that opens after the switch is fenced: it does
+            // not present B's certificate with A's URL/key (or open a connection at all).
+            val e = try { sessionA.ping(); null } catch (t: Throwable) { t }
+            assertTrue("old-profile request must be fenced, got $e", e is HermesException)
+            assertEquals("the fenced request never reached the gateway", 1, requests.size)
+
+            // The new session/current generation still works and presents B's certificate.
+            val sessionB = EntitySession.of(url, "k", "m", "", "", work.id, genB)
+            assertEquals("ok", sessionB.ping())
+            assertTrue(done.await(10, TimeUnit.SECONDS))
+            assertEquals(listOf("CN=first-client", "CN=second-client"), certs.toList())
         } finally {
             server.close()
         }

@@ -1,5 +1,6 @@
 package com.hermesvox.core
 
+import com.hermesvox.Profiles
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,6 +34,7 @@ import javax.net.ssl.TrustManagerFactory
  */
 class ServerTrustTest {
     private val prefs = FakeSharedPreferences()
+    private fun active(): String = Profiles.activeId { prefs.getString(it, "").orEmpty() }
     private val lines = Collections.synchronizedList(mutableListOf<String>())
     private val servers = mutableListOf<Server>()
 
@@ -190,7 +192,7 @@ class ServerTrustTest {
 
     @Test fun itComposesWithAClientCertificate() {
         val s = server("user", clientAuth = true)
-        MtlsConfig.setAlias(prefs, origin(s), "first")
+        MtlsConfig.setAlias(prefs, active(), origin(s), "first")
         failure(url(s))
         trust(s, "user-ca")
         assertEquals(200, get(url(s)))
@@ -204,7 +206,7 @@ class ServerTrustTest {
     @Test fun aProbeAndALiveRequestUseTheSameApprovedTrust() {
         val s = server("user", clientAuth = true)
         val o = origin(s)
-        MtlsConfig.setAlias(prefs, o, "first")
+        MtlsConfig.setAlias(prefs, active(), o, "first")
         // Probe-style GET /v1/models and the live /v1/responses route both go through
         // Entity.open -> MtlsConfig.applyIfConfigured -> ServerTrust, with the same client cert.
         assertNull(refusal(failure(url(s))))
@@ -387,7 +389,7 @@ class ServerTrustTest {
     @Test fun aProbeSuppressesPendingClearsWithoutDeletingStoredApprovals() {
         val s = server("user", clientAuth = true)
         val o = origin(s)
-        MtlsConfig.setAlias(prefs, o, "first")
+        MtlsConfig.setAlias(prefs, active(), o, "first")
         trust(s, "user-ca")
         val stored = ServerTrust.stored(prefs, o)
         assertNotNull(stored)

@@ -78,14 +78,34 @@ internal object Entity {
         }
     }
 
-    fun open(method: String, url: String, headers: Map<String, String>, connectTimeoutMs: Int, readTimeoutMs: Int): HttpURLConnection {
+    fun open(
+        method: String,
+        url: String,
+        headers: Map<String, String>,
+        connectTimeoutMs: Int,
+        readTimeoutMs: Int,
+        profileId: String? = null,
+        generation: Long? = null,
+    ): HttpURLConnection {
         // M4 (0.9.1 review): never send the bearer key over plain HTTP while the tunnel is
         // down. UI paths say the same thing earlier; this is the backstop every request
         // (a resync, a first-call ask) goes through.
         CleartextPolicy.refusal(url)?.let { throw HermesException(it) }
+        // A request belongs to the profile/session that started it. A profile switch bumps
+        // the generation; opening the old profile's request afterwards fails closed instead
+        // of letting it present the new profile's certificate with the old URL/key.
+        if (generation != null && generation != MtlsConfig.generation()) {
+            MtlsConfig.unavailable(MtlsConfig.Reason.PROFILE_SWITCHED, MtlsConfig.originOf(url)?.key)
+            throw HermesException(MtlsConfig.Reason.PROFILE_SWITCHED.token)
+        }
         val c = URL(url).openConnection() as HttpURLConnection
         if (c is javax.net.ssl.HttpsURLConnection) {
-            MtlsConfig.applyIfConfigured(c, url)
+            val reason = MtlsConfig.applyIfConfigured(
+                c, url, profileId = profileId, expectedGeneration = generation,
+            )
+            if (reason == MtlsConfig.Reason.PROFILE_SWITCHED) {
+                throw HermesException(MtlsConfig.Reason.PROFILE_SWITCHED.token)
+            }
         }
         // 0.11 clear policy: every gateway request owns a fresh connection/handshake, so no
         // keep-alive socket from a previous profile can carry over after a switch.
