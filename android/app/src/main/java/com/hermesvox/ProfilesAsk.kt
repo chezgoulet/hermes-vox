@@ -694,10 +694,10 @@ object ProfilesAsk {
             }
             break
         }
-        // Any non-reachable fallback outcome (timeout, 404, or a root-route refusal) is silence
-        // about an own key that was already proven refused; never let it discard that proof.
-        return if (!last.reachable && !last.keyRefused && refusedVerdict != null)
-            refusedVerdict else last
+        // Any non-reachable fallback outcome (timeout, 404, a root-route refusal, or the
+        // fallback key's own refusal) is not evidence about an own key that was already proven
+        // refused; keep the own-key verdict so its key is the one recorded.
+        return if (!last.reachable && refusedVerdict != null) refusedVerdict else last
     }
 
     /** The one line a probe writes: no key, no route, no body — the host and the verdict. */

@@ -680,4 +680,10 @@
     <string name="hv_profile_fallback_unusable_one">el host nombró 1 perfil, ninguno en una forma utilizable</string>
     <string name="hv_profile_fallback_unusable_other">el host nombró %1$d perfiles, ninguno en una forma utilizable</string>
     <string name="hv_profile_fallback_timeout">el host no respondió a tiempo</string>
+    <string name="hv_profile_title">PERFILES</string>
+    <string name="hv_profile_close">Cerrar perfiles</string>
+    <string name="hv_profile_default_note">Uno a la vez — cambiar inicia una conversación nueva</string>
+    <string name="hv_profile_no_profiles">Aún no hay perfiles. Los perfiles se configuran en el host, no en este teléfono.</string>
+    <string name="hv_profile_refresh">Actualizar desde el host</string>
+    <string name="hv_profile_refresh_line">Preguntar al agente qué perfiles sirve</string>
 </resources>

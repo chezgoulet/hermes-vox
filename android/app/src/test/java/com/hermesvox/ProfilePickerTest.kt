@@ -102,6 +102,22 @@ class ProfilePickerTest {
             ProfilesAsk.Probed("home", "gw.example", 401, "root-status", "enc:home"),
             ProfileRefusals.Origin.REPROBE)
         assertTrue("a root-route refusal keeps a proven refusal", rootRefused.isRefused(home))
+        val rootFallback = ProfileRefusals.withProbe(snapshot, snapshot.host, home,
+            ProfilesAsk.Probed("home", "gw.example", 200, "root-fallback", "enc:home"),
+            ProfileRefusals.Origin.REPROBE)
+        assertTrue("a root-fallback 200 proves the root credential, not this profile's key",
+            rootFallback.isRefused(home))
+
+        // A refusal of a fallback key is not this row's own saved-key refusal.
+        val fallbackRefused = ProfilesAsk.Probed(
+            "home", "gw.example", 401, "status", "enc:active")
+        val notOwn = ProfileRefusals.fromProbes(
+            ProfileRefusals.hostOf(home.url), listOf(home),
+            mapOf("home" to fallbackRefused), ProfileRefusals.Origin.REFRESH,
+        )
+        assertFalse("an active-key fallback refusal never marks the saved own key refused",
+            notOwn.isRefused(home))
+        assertTrue(notOwn.entries.isEmpty())
 
         // In memory only: nothing in Profiles or the prefs persists a refusal.
         val profiles = File(src, "Profiles.kt").readText()
@@ -157,6 +173,10 @@ class ProfilePickerTest {
         assertTrue("re-probe checks the current host", reprobe.contains("ProfileRefusals.hostOf(currentBase) != host"))
         assertTrue("re-probe checks the row is still saved", reprobe.contains("val stillSaved = saved != null"))
         assertTrue("re-probe looks the row up by address", reprobe.contains("Profiles.findByAddress(list(), p.url)"))
+        assertTrue("re-probe persists the re-fetched row so a rename survives",
+            reprobe.contains("saveProfileKey(saved.copy(keyEnc = proved))"))
+        assertFalse("re-probe never saves the stale pre-probe profile copy",
+            reprobe.contains("saveProfileKey(p.copy"))
     }
 
     /** A failed refresh keeps the last proven refusal snapshot; only a Named answer replaces it. */
@@ -187,19 +207,34 @@ class ProfilePickerTest {
         assertTrue(sheet.contains("onSwitch(p)"))
         assertTrue("the switch is the tap", sheet.contains("private val onSwitch: (Profiles.Profile) -> Unit"))
         // The list arrives from the host and can be asked again, in place.
-        assertTrue(sheet.contains("\"Refresh from host\""))
+        assertTrue(sheet.contains("act.getString(R.string.hv_profile_refresh)"))
+        assertTrue(sheet.contains("act.getString(R.string.hv_profile_refresh_line)"))
         assertTrue(dialogs.contains("onRefresh = { refreshFromHost(ProfilesAsk.AskKind.REFRESH) }"))
     }
 
     /** A host with no profiles says so — and the line names where profiles are made. */
     @Test fun a_host_with_no_profiles_says_so() {
+        val en = strings("values")
         assertEquals(
             "No profiles yet. Profiles are set up on the host, not on this phone.",
-            ProfileSheet.NO_PROFILES,
+            en.getValue("hv_profile_no_profiles"),
         )
+        assertEquals("PROFILES", en.getValue("hv_profile_title"))
+        assertEquals("Close profiles", en.getValue("hv_profile_close"))
+        assertEquals("One at a time — switching starts a fresh conversation",
+            en.getValue("hv_profile_default_note"))
+        for (locale in listOf("values-fr", "values-es")) {
+            val res = strings(locale)
+            for (key in listOf(
+                "hv_profile_title", "hv_profile_close", "hv_profile_default_note",
+                "hv_profile_no_profiles", "hv_profile_refresh", "hv_profile_refresh_line",
+            )) {
+                assertTrue("$locale is missing $key", res[key].orEmpty().isNotBlank())
+            }
+        }
         assertTrue("the empty state is what an empty list draws",
             sheet.contains("if (shown.isEmpty()) body.addView(empty())"))
-        assertTrue(sheet.contains("text = NO_PROFILES"))
+        assertTrue(sheet.contains("act.getString(R.string.hv_profile_no_profiles)"))
         // Nothing in the empty state offers to create one.
         val empty = sheet.substringAfter("private fun empty(): View =").substringBefore("private fun actionRow")
         assertFalse("no add affordance", empty.contains("Add"))

@@ -680,4 +680,10 @@
     <string name="hv_profile_fallback_unusable_one">the host named 1 profile, none in a usable form</string>
     <string name="hv_profile_fallback_unusable_other">the host named %1$d profiles, none in a usable form</string>
     <string name="hv_profile_fallback_timeout">the host did not answer in time</string>
+    <string name="hv_profile_title">PROFILES</string>
+    <string name="hv_profile_close">Close profiles</string>
+    <string name="hv_profile_default_note">One at a time — switching starts a fresh conversation</string>
+    <string name="hv_profile_no_profiles">No profiles yet. Profiles are set up on the host, not on this phone.</string>
+    <string name="hv_profile_refresh">Refresh from host</string>
+    <string name="hv_profile_refresh_line">Ask the agent which profiles it serves</string>
 </resources>

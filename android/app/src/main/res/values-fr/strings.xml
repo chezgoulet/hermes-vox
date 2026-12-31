@@ -680,4 +680,10 @@
     <string name="hv_profile_fallback_unusable_one">l\'hôte a nommé 1 profil, aucun sous une forme utilisable</string>
     <string name="hv_profile_fallback_unusable_other">l\'hôte a nommé %1$d profils, aucun sous une forme utilisable</string>
     <string name="hv_profile_fallback_timeout">l\'hôte n\'a pas répondu à temps</string>
+    <string name="hv_profile_title">PROFILS</string>
+    <string name="hv_profile_close">Fermer les profils</string>
+    <string name="hv_profile_default_note">Un seul à la fois — basculer démarre une nouvelle conversation</string>
+    <string name="hv_profile_no_profiles">Aucun profil pour l\'instant. Les profils se configurent sur l\'hôte, pas sur ce téléphone.</string>
+    <string name="hv_profile_refresh">Actualiser depuis l\'hôte</string>
+    <string name="hv_profile_refresh_line">Demander à l\'agent quels profils il sert</string>
 </resources>

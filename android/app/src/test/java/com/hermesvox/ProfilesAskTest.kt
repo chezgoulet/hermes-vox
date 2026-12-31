@@ -740,6 +740,20 @@ class ProfilesAskTest {
         assertEquals("enc:own", verdict.keyEnc)
     }
 
+    @Test fun anOwnKeyRefusalSurvivesAFallbackKeyRefusalToo() {
+        val probe = ProfilesAsk.Probe(
+            "work", "$base/p/work/v1/models", false,
+            keyEnc = "enc:own", fallbackKeyEnc = "enc:active",
+        )
+        val verdict = ProfilesAsk.runProbe(
+            probe, emptyList(), { it.removePrefix("enc:") },
+            { _, _ -> 401 to "" },
+        )
+        assertTrue(verdict.keyRefused)
+        assertEquals("the verdict names the own key that was refused, not the fallback",
+            "enc:own", verdict.keyEnc)
+    }
+
     @Test fun anOwnKeyRefusalSurvivesARootRefusedFallbackAttempt() {
         val local = listOf(
             Profiles.Profile("root", base, "enc:root"),

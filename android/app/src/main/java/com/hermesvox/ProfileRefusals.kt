@@ -88,6 +88,10 @@ object ProfileRefusals {
             if (host.isNotBlank() && hostOf(p.url) != host) continue
             val outcome = outcomeFor(p, probed, probes) ?: continue
             if (outcome.reachable || !outcome.keyRefused) continue
+            // A refusal belongs to the key that was actually sent. When the own attempt was
+            // merely route-absent and a fallback (e.g. the active connection's key) was the
+            // one refused on the profile route, this row's saved key was never refused.
+            if (outcome.keyEnc != p.keyEnc) continue
             entries[key(p.url)] = Entry(
                 name = p.name,
                 url = HostProfiles.address(p.url),
@@ -111,7 +115,7 @@ object ProfileRefusals {
         val base = forHost(snapshot, host)
         val entries = base.entries.toMutableMap()
         val k = key(profile.url)
-        if (!outcome.reachable && outcome.keyRefused) {
+        if (!outcome.reachable && outcome.keyRefused && outcome.keyEnc == profile.keyEnc) {
             entries[k] = Entry(
                 name = profile.name,
                 url = HostProfiles.address(profile.url),
@@ -120,9 +124,11 @@ object ProfileRefusals {
                 reason = outcome.reason,
                 origin = origin,
             )
-        } else if (outcome.reachable) {
-            // Only a reachable probe proves the saved key works; a timeout or a root-route
-            // refusal is silence about this credential and must not erase a proven refusal.
+        } else if (outcome.reachable && outcome.reason != "root-fallback") {
+            // Only a profile-route proof proves the saved key works. A root-fallback 200
+            // proves the root credential at the root route, not this profile's key; a timeout,
+            // a root-route refusal or a fallback refusal is silence about this credential and
+            // must not erase a proven refusal.
             entries.remove(k)
         }
         return base.copy(entries = entries)

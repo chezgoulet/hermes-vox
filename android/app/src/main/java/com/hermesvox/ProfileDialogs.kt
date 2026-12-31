@@ -349,13 +349,15 @@ class ProfileDialogs(
                     ProfileRefusals.hostOf(currentBase) != host) return@runOnUiThread
                 val saved = Profiles.findByAddress(list(), p.url)
                 val stillSaved = saved != null && saved.keyEnc == p.keyEnc
-                if (!stillSaved) return@runOnUiThread
+                if (!stillSaved || saved == null) return@runOnUiThread
                 refusals = ProfileRefusals.withProbe(
-                    refusals, host, p, verdict, ProfileRefusals.Origin.REPROBE,
+                    refusals, host, saved, verdict, ProfileRefusals.Origin.REPROBE,
                 )
                 val proved = verdict.provedKeyEnc
-                if (proved != null && proved != p.keyEnc) {
-                    saveProfileKey(p.copy(keyEnc = proved))
+                if (proved != null && proved != saved.keyEnc) {
+                    // Save from the re-fetched row, not the pre-probe copy: an edit made while
+                    // the probe was in flight (a rename) must not be silently reverted.
+                    saveProfileKey(saved.copy(keyEnc = proved))
                 }
                 val shown = open
                 if (shown != null && shown.isShowing()) {

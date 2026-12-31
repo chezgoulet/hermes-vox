@@ -30,9 +30,9 @@ import androidx.core.content.ContextCompat
  * label while the address carries the identity — and the refused-key repair: a saved profile
  * whose key the host refused (401/403) is marked `key refused`, a tap opens a masked key field
  * and a targeted re-probe (never a switch), and saving seals through [SecureStore.seal] with
- * the degraded fallback reported. A host that served none says so ([NO_PROFILES]) instead of
- * offering to create one, and **Refresh from host** is the one action: it asks the agent again
- * and repaints this sheet where the person is looking.
+ * the degraded fallback reported. A host that served none says so (its own resource string)
+ * instead of offering to create one, and **Refresh from host** is the one action: it asks the
+ * agent again and repaints this sheet where the person is looking.
  *
  * Switching is the caller's job ([ProfileDialogs] → `MainActivity.switchProfile`): a switch
  * ends a live call before the new session is built, and this sheet closes on the tap.
@@ -74,7 +74,12 @@ class ProfileSheet(
         if (dialog?.isShowing == true) { refresh(); return }
         val d = VoxSheet.dialog(act)
         val root = VoxSheet.root(act)
-        VoxSheet.header(root, "PROFILES", "Close profiles", { d.dismiss() })
+        VoxSheet.header(
+            root,
+            act.getString(R.string.hv_profile_title),
+            act.getString(R.string.hv_profile_close),
+            { d.dismiss() },
+        )
         val sub = TextView(act, null, 0, R.style.HvRowValue).apply {
             setPadding(0, dp(6), 0, 0)
             setTextColor(color(R.color.hv_text_dim))
@@ -104,7 +109,7 @@ class ProfileSheet(
     private fun paint() {
         val body = list ?: return
         body.removeAllViews()
-        subtitle?.text = note() ?: DEFAULT_NOTE
+        subtitle?.text = note() ?: act.getString(R.string.hv_profile_default_note)
 
         val shown = rows()
         // The host's answer was "none": say it, and offer no way to invent one here.
@@ -112,14 +117,17 @@ class ProfileSheet(
         for (r in shown) body.addView(profileRow(r))
         // The refresh keeps the sheet open: its answer is folded in and repainted here, where the
         // person is looking, instead of behind a closed dialog.
-        body.addView(actionRow("Refresh from host", "Ask the agent which profiles it serves") {
+        body.addView(actionRow(
+            act.getString(R.string.hv_profile_refresh),
+            act.getString(R.string.hv_profile_refresh_line),
+        ) {
             onRefresh()
         })
     }
 
     /** What a host with no profiles to offer says. */
     private fun empty(): View = TextView(act, null, 0, R.style.HvRowValue).apply {
-        text = NO_PROFILES
+        text = act.getString(R.string.hv_profile_no_profiles)
         setTextColor(color(R.color.hv_text_dim))
         setPadding(dp(14), dp(12), dp(14), dp(12))
     }
@@ -227,15 +235,5 @@ class ProfileSheet(
             row.active -> RowTap.STAY
             else -> RowTap.SWITCH
         }
-
-        /** What the sheet says when the host has nothing to report. */
-        const val DEFAULT_NOTE = "One at a time — switching starts a fresh conversation"
-
-        /**
-         * What a host with no profiles to offer says instead of a list. It states the fact and
-         * where the fix lives — the host, never this phone — so the picker cannot be mistaken
-         * for something that creates a profile.
-         */
-        const val NO_PROFILES = "No profiles yet. Profiles are set up on the host, not on this phone."
     }
 }
