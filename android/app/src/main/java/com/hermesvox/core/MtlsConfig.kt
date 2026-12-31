@@ -3,15 +3,30 @@ package com.hermesvox.core
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.annotation.VisibleForTesting
+import com.hermesvox.Profiles
 import com.hermesvox.VoxLog
 import java.net.IDN
 import java.net.InetAddress
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.KeyManager
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocketFactory
+
+/**
+ * One immutable view of the TLS choice made for a request: which profile, which origin, the
+ * explicit alias selected for `(profileId, origin)`, and the profile-switch generation it was
+ * read under. A snapshot with an old generation is stale: it must not be reused after a
+ * profile switch.
+ */
+data class ConnectionSnapshot(
+    val profileId: String,
+    val origin: MtlsConfig.Origin?,
+    val alias: String?,
+    val generation: Long,
+)
 
 /**
  * Per-origin mTLS client certificate configuration and SSLSocketFactory management.
@@ -21,7 +36,11 @@ import javax.net.ssl.SSLSocketFactory
  * manager, or by [ServerTrust] on an origin the owner approved a server certificate for.
  */
 object MtlsConfig {
+    /** Legacy device-wide key prefix: read only to migrate to the active profile once. */
     const val PREF_PREFIX = "mtls_alias_"
+
+    /** Explicit per-profile binding: `(profileId, origin) -> alias`. */
+    const val PROFILE_PREFIX = "mtls_profile_alias_"
 
     /**
      * A TLS origin: the normalised host (see [normaliseHost]) and the port.
@@ -69,6 +88,8 @@ object MtlsConfig {
      *  its own (or none) so nothing here depends on android.util.Log. */
     @Volatile private var logSink: ((String) -> Unit)? = null
     private val socketFactoryCache = ConcurrentHashMap<String, SSLSocketFactory>()
+    private val generationCounter = AtomicLong(0L)
+    @Volatile private var latestSnapshot: ConnectionSnapshot? = null
 
     /**
      * Installs the process-wide runtime facts: the application context, the preference
@@ -141,6 +162,133 @@ object MtlsConfig {
     /** Clears cached SSLSocketFactories. */
     fun invalidateCache() {
         socketFactoryCache.clear()
+    }
+
+    /** The current profile-switch generation (monotonic; bumped by [resetForProfileSwitch]). */
+    fun generation(): Long = generationCounter.get()
+
+    /** The snapshot taken by the most recent [applyIfConfigured] / [snapshotFor] call. */
+    fun currentSnapshot(): ConnectionSnapshot? = latestSnapshot
+
+    /**
+     * The connection view for [profileId] + [url]: origin parsed from the URL, alias looked up
+     * ONLY under `(profileId, origin)`, and the current generation. [prefs] defaults to the
+     * process/environment preference store.
+     */
+    fun snapshotFor(
+        profileId: String,
+        url: String,
+        prefs: SharedPreferences? = null,
+        record: Boolean = true,
+    ): ConnectionSnapshot {
+        val store = prefs ?: testPrefs ?: appPrefs ?: appContext?.getSharedPreferences(PREF_STORE, Context.MODE_PRIVATE)
+        val origin = originOf(url)
+        val alias = if (store != null && origin != null && profileId.isNotBlank()) {
+            getAlias(store, profileId, origin)
+        } else null
+        val snap = ConnectionSnapshot(profileId, origin, alias, generationCounter.get())
+        if (record) latestSnapshot = snap
+        return snap
+    }
+
+    /** Alias for [snapshotFor] for callers that read the active connection's TLS view. */
+    fun snapshot(profileId: String, url: String, prefs: SharedPreferences? = null): ConnectionSnapshot =
+        snapshotFor(profileId, url, prefs, record = true)
+
+    /**
+     * Reset connection/TLS state on a profile switch: bump the generation (so old snapshots
+     * are stale), drop every cached socket factory and failure state, and record the new
+     * profile the next request will bind to. Returns the new generation.
+     */
+    fun resetForProfileSwitch(profileId: String): Long {
+        synchronized(this) {
+            val g = generationCounter.incrementAndGet()
+            socketFactoryCache.clear()
+            lastFailure = null
+            latestSnapshot = ConnectionSnapshot(profileId, null, null, g)
+            return g
+        }
+    }
+
+    /** Alias kept explicit for callers that phrase the same event as a profile switch. */
+    fun onProfileSwitch(profileId: String): Long = resetForProfileSwitch(profileId)
+
+    /** The live profile id derived from the given preference store (never a second stored id). */
+    fun activeProfileId(prefs: SharedPreferences): String =
+        Profiles.activeId { k -> prefs.getString(k, "").orEmpty() }
+
+    /** Whether an explicit record exists for `(profileId, origin)` (even an explicit none). */
+    fun hasRecord(prefs: SharedPreferences, profileId: String, origin: Origin): Boolean =
+        profileId.isNotBlank() && prefs.contains(prefKey(profileId, origin))
+
+    /** The legacy device-wide key, kept only for one-time migration. */
+    internal fun legacyKey(origin: Origin): String = PREF_PREFIX + origin.key
+
+    /** The explicit per-profile key. */
+    fun prefKey(profileId: String, origin: Origin): String = PROFILE_PREFIX + profileId + "_" + origin.key
+
+    /**
+     * Move every legacy device-wide alias (`mtls_alias_<origin>`) onto [profileId]'s explicit
+     * records, once, unless that profile already has a record for the origin. Legacy keys are
+     * removed after migration, so no other profile can later receive them by accident.
+     */
+    fun migrateLegacy(prefs: SharedPreferences, profileId: String): Int {
+        if (profileId.isBlank()) return 0
+        val legacy = prefs.all.keys.filter { it.startsWith(PREF_PREFIX) && !it.startsWith(PROFILE_PREFIX) }
+        if (legacy.isEmpty()) return 0
+        val editor = prefs.edit()
+        var moved = 0
+        for (k in legacy) {
+            val origin = originFromKey(k) ?: continue
+            val value = prefs.getString(k, null)
+            val target = prefKey(profileId, origin)
+            if (!prefs.contains(target)) {
+                editor.putString(target, value?.trim().orEmpty())
+                moved++
+            }
+            editor.remove(k)
+        }
+        editor.apply()
+        invalidateCache()
+        return moved
+    }
+
+    /**
+     * Seed the explicit record for [profileId] + [origin] when the profile has none yet, on
+     * save. A legacy alias for the origin, if still present, is migrated here; otherwise
+     * [alias] is written (or an explicit empty record when no certificate is configured).
+     * Existing records are never overwritten.
+     */
+    fun seedOnSave(
+        prefs: SharedPreferences,
+        profileId: String,
+        origin: Origin,
+        alias: String?,
+        allowLegacy: Boolean = true,
+    ) {
+        if (profileId.isBlank()) return
+        val key = prefKey(profileId, origin)
+        if (prefs.contains(key)) return
+        val clean = alias?.trim()?.takeIf { it.isNotEmpty() }
+            ?: if (allowLegacy) prefs.getString(legacyKey(origin), null)?.trim()?.takeIf { it.isNotEmpty() } else null
+        val editor = prefs.edit().putString(key, clean.orEmpty())
+        if (allowLegacy && prefs.contains(legacyKey(origin))) editor.remove(legacyKey(origin))
+        editor.apply()
+        invalidateCache()
+        clearFailure(origin)
+    }
+
+    /** Parse `host:port` / `[v6]:port` from a legacy preference key. */
+    private fun originFromKey(key: String): Origin? {
+        val raw = key.removePrefix(PREF_PREFIX)
+        if (raw.isEmpty()) return null
+        val colon = raw.lastIndexOf(':')
+        if (colon <= 0) return null
+        val port = raw.substring(colon + 1).toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
+        var host = raw.substring(0, colon)
+        if (host.startsWith("[") && host.endsWith("]") && host.length > 2) host = host.substring(1, host.length - 1)
+        val normal = normaliseHost(host) ?: return null
+        return Origin(normal, port)
     }
 
     /** scheme://authority — the authority ends at the first path, query or fragment. */
@@ -301,26 +449,62 @@ object MtlsConfig {
         return SaveAlias.Leave
     }
 
-    /** Retrieves the configured certificate alias for [origin], or null if unconfigured. */
-    fun getAlias(prefs: SharedPreferences, origin: Origin): String? {
-        return prefs.getString(PREF_PREFIX + origin.key, null)?.takeIf { it.isNotBlank() }
+    /**
+     * Retrieves the explicit certificate alias for `(profileId, origin)`, or null when this
+     * profile has no certificate there. There is NO fallback to another profile or to a
+     * device-wide alias: an absent record is a missing certificate. A legacy device-wide key
+     * is migrated lazily to the active profile the first time it is consulted, and removed.
+     */
+    fun getAlias(prefs: SharedPreferences, profileId: String, origin: Origin): String? {
+        if (profileId.isBlank()) return null
+        val key = prefKey(profileId, origin)
+        val stored = prefs.getString(key, null)
+        if (stored != null) return stored.trim().takeIf { it.isNotEmpty() }
+        // Legacy migration is granted to the active profile only, and consumes the key so
+        // a different profile can never inherit it afterwards.
+        if (profileId == activeProfileId(prefs)) {
+            val legacy = prefs.getString(legacyKey(origin), null)
+            if (legacy != null) {
+                val clean = legacy.trim()
+                prefs.edit().apply {
+                    putString(key, clean)
+                    remove(legacyKey(origin))
+                }.apply()
+                invalidateCache()
+                clearFailure(origin)
+                return clean.takeIf { it.isNotEmpty() }
+            }
+        }
+        return null
     }
 
-    /** Sets or removes the configured certificate alias for [origin]. */
-    fun setAlias(prefs: SharedPreferences, origin: Origin, alias: String?) {
+    /** Sets or removes the explicit certificate alias for `(profileId, origin)`. */
+    fun setAlias(prefs: SharedPreferences, profileId: String, origin: Origin, alias: String?) {
+        if (profileId.isBlank()) return
+        val key = prefKey(profileId, origin)
         val editor = prefs.edit()
-        val k = PREF_PREFIX + origin.key
+        // Clearing writes an explicit empty record (not a delete): absence could otherwise
+        // let a legacy alias be migrated later and resurrect the certificate the user cleared.
         if (alias.isNullOrBlank()) {
-            editor.remove(k)
+            editor.putString(key, "")
         } else {
-            editor.putString(k, alias.trim())
+            editor.putString(key, alias.trim())
         }
+        // An explicit choice on the active profile supersedes a lingering legacy alias for
+        // this origin; remove it so it can never be migrated to another profile later.
+        if (profileId == activeProfileId(prefs)) editor.remove(legacyKey(origin))
         editor.apply()
         invalidateCache()
-        // The stored value and the recorded failure describe the same origin; a write makes
-        // the old failure stale (it would otherwise label the newly chosen certificate).
         clearFailure(origin)
     }
+
+    /** Legacy two-argument form: the active profile's record for [origin]. */
+    fun getAlias(prefs: SharedPreferences, origin: Origin): String? =
+        getAlias(prefs, activeProfileId(prefs), origin)
+
+    /** Legacy two-argument form: write [alias] for the active profile, not device-wide. */
+    fun setAlias(prefs: SharedPreferences, origin: Origin, alias: String?) =
+        setAlias(prefs, activeProfileId(prefs), origin, alias)
 
     /**
      * Builds or returns a cached [SSLSocketFactory] containing an [MtlsKeyManager]
@@ -332,9 +516,10 @@ object MtlsConfig {
         alias: String,
         customProvider: MtlsKeyProvider? = null,
         serverTrust: String? = null,
+        profileId: String = "",
     ): SSLSocketFactory? {
         val provider = customProvider ?: activeProvider ?: return null
-        val cacheKey = "${origin.key}:$alias\n${serverTrust.orEmpty()}"
+        val cacheKey = "$profileId|${origin.key}:$alias\n${serverTrust.orEmpty()}"
         return socketFactoryCache.computeIfAbsent(cacheKey) {
             val km = MtlsKeyManager(origin.host, origin.port, alias, provider)
             val ctx = SSLContext.getInstance("TLS")
@@ -358,16 +543,26 @@ object MtlsConfig {
         conn: HttpsURLConnection,
         url: String,
         explicitPrefs: SharedPreferences? = null,
+        profileId: String? = null,
     ): Reason? {
+        // 0.11 connection policy: no keep-alive reuse across requests/profile switches. Every
+        // gateway request opens a fresh TLS handshake for the profile that owns it.
+        conn.setRequestProperty("Connection", "close")
         val origin = originOf(url)
-        if (origin == null) {
-            unavailable(Reason.ORIGIN_UNPARSEABLE, authorityOf(url))
-            return Reason.ORIGIN_UNPARSEABLE
-        }
         val prefs = explicitPrefs
             ?: testPrefs
             ?: appPrefs
             ?: appContext?.getSharedPreferences(PREF_STORE, Context.MODE_PRIVATE)
+        val pid = when {
+            profileId != null -> profileId
+            prefs != null -> activeProfileId(prefs)
+            else -> ""
+        }
+        val snap = snapshotFor(pid, url, prefs, record = true)
+        if (origin == null) {
+            unavailable(Reason.ORIGIN_UNPARSEABLE, authorityOf(url))
+            return Reason.ORIGIN_UNPARSEABLE
+        }
         if (prefs == null) {
             unavailable(Reason.NO_CONTEXT, origin.key)
             return Reason.NO_CONTEXT
@@ -375,16 +570,23 @@ object MtlsConfig {
         // The approved server certificate first, and on its own: every way out below that attaches
         // no client certificate must still verify the server by it.
         ServerTrust.applyIfConfigured(conn, url, prefs)
-        val alias = getAlias(prefs, origin)
+        val alias = if (pid.isBlank()) null else getAlias(prefs, pid, origin)
         if (alias == null) {
             unavailable(Reason.NO_ALIAS, origin.key)
             return Reason.NO_ALIAS
         }
-        val factory = getSocketFactory(origin, alias, serverTrust = ServerTrust.storedForConnection(prefs, origin))
+        val factory = getSocketFactory(
+            origin, alias,
+            serverTrust = ServerTrust.storedForConnection(prefs, origin),
+            profileId = pid,
+        )
         if (factory == null) {
             unavailable(Reason.NO_PROVIDER, origin.key)
             return Reason.NO_PROVIDER
         }
+        // Record the actual selection, not just the pre-read snapshot (legacy migration may
+        // have supplied the alias), with the generation it was made under.
+        latestSnapshot = snap.copy(alias = alias)
         conn.sslSocketFactory = factory
         clearFailure(origin)
         return null

@@ -469,6 +469,8 @@ object ProfilesAsk {
         val isDefault: Boolean,
         val keyEnc: String = "",
         val fallbackKeyEnc: String = "",
+        /** Stable id of the saved profile (or the id its new record will get). */
+        val profileId: String = "",
     ) {
         /** The host root's `/v1/models` for this probe's host (never the profile route). */
         val rootUrl: String get() = rootModelsUrl(url)
@@ -508,6 +510,10 @@ object ProfilesAsk {
             isDefault = s.isDefault,
             keyEnc = primary,
             fallbackKeyEnc = fallback,
+            // A saved profile keeps its identity (and its certificate binding); a candidate
+            // that will be saved gets the same deterministic id [HostProfiles.entry] assigns.
+            profileId = saved?.let { Profiles.withId(it).id }
+                ?: Profiles.idFor(s.name.trim(), url),
         )
     }
 
@@ -661,6 +667,17 @@ object ProfilesAsk {
         local: List<Profiles.Profile>,
         resolve: (String) -> String,
         probeOnce: (String, String) -> Pair<Int, String>,
+    ): Probed = runProbeFor(p, local, resolve) { _, url, key -> probeOnce(url, key) }
+
+    /**
+     * Same own→active trial chain, but the request callback also receives the [Probe] so the
+     * transport can select that candidate profile's own `(profileId, origin)` certificate.
+     */
+    fun runProbeFor(
+        p: Probe,
+        local: List<Profiles.Profile>,
+        resolve: (String) -> String,
+        probeOnce: (Probe, String, String) -> Pair<Int, String>,
     ): Probed {
         val attempts = attemptsFor(p)
         val host = hostOf(p.url)
@@ -670,7 +687,7 @@ object ProfilesAsk {
         val rootEnc = rootKeyEnc(local, HostProfiles.rootBase(p.url))
         for (enc in attempts) {
             val plain = resolve(enc)
-            val (code, body) = probeOnce(p.url, plain)
+            val (code, body) = probeOnce(p, p.url, plain)
             // Only a route that does not exist is re-asked at the root: the root answers
             // 200 for any working gateway, so using it for every failure would turn a
             // refused profile into a working one. The root fallback is the host root URL,
@@ -679,7 +696,7 @@ object ProfilesAsk {
             val rootStatus = if (rootProbeNeeded(code, body) && rootUrl != p.url &&
                 rootEnc.isNotBlank()) {
                 val rootPlain = resolve(rootEnc)
-                probeOnce(rootUrl, rootPlain).first
+                probeOnce(p, rootUrl, rootPlain).first
             } else null
             val verdict = probeVerdict(
                 p.name, host, code, body, rootStatus, keyEnc = enc,

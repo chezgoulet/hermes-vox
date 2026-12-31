@@ -1,0 +1,120 @@
+package com.hermesvox
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * #514 call-site and classification checks for the larger TLS surface.
+ *
+ * Every request path is classified explicitly:
+ *  * gateway paths (Entity/SessionsClient, ProfileDialogs, VoiceController probes) carry the
+ *    per-profile client certificate and `Connection: close`;
+ *  * the profile fetches/posts use the active profile's id, while each candidate `probeOnce`
+ *    uses that candidate's own id;
+ *  * RemoteStt is another service: it keeps the per-origin server trust but never presents
+ *    the gateway's client certificate;
+ *  * ModelDownloader fetches public model archives: it uses neither client certificates nor
+ *    an approved gateway server certificate.
+ */
+class ProfileMtlsWiringTest {
+    private val root = File("src/main/java/com/hermesvox")
+    private fun src(rel: String) = File(root, rel).readText()
+
+    @Test fun profileDialogsUsesTheRightProfileForActiveRequestsAndCandidateProbes() {
+        val dialogs = src("ProfileDialogs.kt")
+        assertTrue(dialogs.contains("private fun gateway(url: String, profileId: String): HttpURLConnection"))
+        assertTrue(dialogs.contains("c.setRequestProperty(\"Connection\", \"close\")"))
+        assertTrue(dialogs.contains("MtlsConfig.applyIfConfigured(c, url, prefs, profileId)"))
+        assertTrue("active fetch/post captures the active profile id",
+            dialogs.contains("val activeId = Profiles.activeId"))
+        assertTrue(dialogs.contains("fetch(base, key, scope, activeId)"))
+        assertTrue(dialogs.contains("ask(base, key, model, activeId)"))
+        assertTrue("probeOnce selects the candidate's own profile id, not the active one",
+            dialogs.contains("private fun probeOnce(profileId: String, url: String, key: String)"))
+        assertTrue(dialogs.contains("val c = gateway(url, profileId)"))
+        assertTrue(dialogs.contains("probeOnce = { probe, url, key -> probeOnce(probe.profileId, url, key) }"))
+        assertTrue("reprobe builds the saved row's Probe with its stable id",
+            dialogs.contains("profileId = Profiles.withId(p).id"))
+        assertFalse("probeOnce must not call the device-wide 2-arg alias path",
+            dialogs.contains("MtlsConfig.applyIfConfigured(c, url)"))
+    }
+
+    @Test fun candidateProbesCarryDistinctProfileIdsForTwoProfilesOnOneOrigin() {
+        val base = "https://gw.example"
+        val local = listOf(
+            Profiles.Profile("home", "$base/p/home", "enc:h"),
+            Profiles.Profile("work", "$base/p/work", "enc:w"),
+        )
+        val served = listOf(HostProfiles.Served("home", true), HostProfiles.Served("work"), HostProfiles.Served("lab"))
+        val probes = ProfilesAsk.probes(base, served, local, "enc:h")
+        assertEquals(local[0].id, probes.first { it.name == "home" }.profileId)
+        assertEquals(local[1].id, probes.first { it.name == "work" }.profileId)
+        assertEquals(Profiles.idFor("lab", "$base/p/lab"), probes.first { it.name == "lab" }.profileId)
+        assertNotEquals(probes[0].profileId, probes[1].profileId)
+        // Two saved profiles with the same origin still keep separate ids.
+        val same = listOf(
+            Profiles.Profile("home", "$base/p/home", "enc:h"),
+            Profiles.Profile("work", "$base/p/work", "enc:w"),
+        )
+        val p2 = ProfilesAsk.probes(base, served.take(2), same, "enc:h")
+        assertNotEquals(p2[0].profileId, p2[1].profileId)
+        assertEquals(same[0].id, p2[0].profileId)
+        assertEquals(same[1].id, p2[1].profileId)
+    }
+
+    @Test fun entityAndVoiceProbesCarryTheProfileTlsPathAndConnectionClose() {
+        val entity = src("core/Entity.kt")
+        assertTrue(entity.contains("MtlsConfig.applyIfConfigured(c, url)"))
+        assertTrue(entity.contains("c.setRequestProperty(\"Connection\", \"close\")"))
+        val voice = src("VoiceController.kt")
+        val probe = voice.substringAfter("fun probeConnection(").substringBefore("fun testConnectionAsync(")
+        assertEquals("both probe legs apply TLS", 2,
+            Regex("MtlsConfig\\.applyIfConfigured\\(c, u\\)").findAll(probe).count())
+        assertEquals("both probe legs close their connection", 2,
+            Regex("c\\.setRequestProperty\\(\"Connection\", \"close\"\\)").findAll(probe).count())
+    }
+
+    @Test fun sessionsClientIsClassifiedAsAGatewayClientThroughEntity() {
+        val sessions = src("SessionsClient.kt")
+        assertTrue("SessionsClient uses the shared gateway opener (per-profile mTLS + close)",
+            sessions.contains("Entity.open(\"GET\", url, Entity.headers(key, \"\"),"))
+        assertFalse("SessionsClient must not open raw connections that bypass TLS/profile binding",
+            sessions.contains("openConnection()"))
+        assertFalse(sessions.contains("MtlsConfig"))
+    }
+
+    @Test fun remoteSttIsClassifiedAsASeparateServiceNotTheGateway() {
+        val stt = src("RemoteStt.kt")
+        assertTrue("remote STT keeps per-origin server trust",
+            stt.contains("ServerTrust.applyIfConfigured(c, url, prefs)"))
+        assertFalse("the gateway's client certificate must not be sent to the STT server",
+            stt.contains("MtlsConfig"))
+    }
+
+    @Test fun modelDownloaderIsClassifiedAsPublicModelTraffic() {
+        val dl = src("ModelDownloader.kt")
+        assertTrue("model downloads still use their own raw ranged transfer",
+            dl.contains("openConnection() as HttpURLConnection"))
+        assertFalse("public model archives never receive gateway client certificates",
+            dl.contains("MtlsConfig"))
+        assertFalse("public model archives never use a gateway server-certificate approval",
+            dl.contains("ServerTrust"))
+    }
+
+    @Test fun settingsEntityDialogBindsCertificatesToTheActiveProfileAndSeedsOnSave() {
+        val settings = src("SettingsActivity.kt")
+        assertTrue(settings.contains("val profileId = Profiles.activeId"))
+        assertTrue(settings.contains("MtlsConfig.getAlias(prefs, profileId,"))
+        assertTrue(settings.contains("MtlsConfig.setAlias(prefs, profileId, finalOrigin, d.alias)"))
+        assertTrue(settings.contains("MtlsConfig.seedOnSave("))
+        assertTrue(settings.contains("putString(Profiles.K_ID, profileId)"))
+        val main = src("MainActivity.kt")
+        assertFalse(main.contains("PREF_ACTIVE_ID"))
+        assertTrue(main.contains("MtlsConfig.resetForProfileSwitch(incoming.id)"))
+        assertTrue(main.contains("Profiles.syncAway(left, live"))
+    }
+}

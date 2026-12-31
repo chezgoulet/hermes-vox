@@ -116,6 +116,24 @@
   file: android/app/src/main/java/com/hermesvox/core/MtlsConfig.kt
   match: 'fun saveAlias\('
 
+- id: mtls-profile-binding
+  says: "`(profileId, origin) -> alias`"
+  doc: docs/MTLS-PER-ORIGIN.md
+  file: android/app/src/main/java/com/hermesvox/core/MtlsConfig.kt
+  match: 'fun prefKey\(profileId: String, origin: Origin\)'
+
+- id: mtls-snapshot-fields
+  says: "profileId, origin, alias,"
+  doc: docs/MTLS-PER-ORIGIN.md
+  file: android/app/src/main/java/com/hermesvox/core/MtlsConfig.kt
+  match: 'data class ConnectionSnapshot'
+
+- id: mtls-connection-close
+  says: "Connection: close"
+  doc: docs/MTLS-PER-ORIGIN.md
+  file: android/app/src/main/java/com/hermesvox/core/Entity.kt
+  match: 'setRequestProperty\("Connection", "close"\)'
+
 # ---- the approved server certificate (#629): docs/SERVER-CERTIFICATE.md ----
 
 - id: server-trust-per-origin

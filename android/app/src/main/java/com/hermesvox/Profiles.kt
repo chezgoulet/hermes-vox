@@ -5,6 +5,9 @@ import com.hermesvox.core.JObj
 import com.hermesvox.core.JStr
 import com.hermesvox.core.Json
 import com.hermesvox.core.JsonException
+import java.security.MessageDigest
+import java.util.Locale
+import java.util.UUID
 
 /**
  * Profiles — saved connections, one active at a time (#174).
@@ -42,6 +45,17 @@ object Profiles {
     /** Set once the one-time per-profile inheritance has run ([ProfileScope.migrate]). */
     const val PREF_SCOPED = "profile_scoped"
 
+    /**
+     * The live (active) profile's stable id, written with the connection on a switch.
+     *
+     * [Profile.id] is the identity certificates bind to, not the user's display label and not
+     * the address: a rename or an address edit keeps it. The active id is derived from the
+     * active registry record first; this pref is only the live copy for the window before the
+     * first profile is seeded (or when there is no saved list yet). There is deliberately no
+     * separate active-id preference: the record is the source of truth.
+     */
+    const val K_ID = "profile_id"
+
     /** The connection prefs a profile owns. Voice (including `speech_rate`) and look are
      *  per profile too — see [ProfileScope] and the record's [Profile.own]. The model and
      *  provider are here. */
@@ -51,6 +65,26 @@ object Profiles {
     const val K_AGENT = "agent_name"
     const val K_SCOPE = "session_scope"
     const val K_PROVIDER = "provider"
+
+    /** A fresh opaque id for a newly created profile. */
+    fun newId(): String = "p_" + UUID.randomUUID().toString().replace("-", "").take(16)
+
+    /**
+     * The stable fallback id for a profile that has none yet: deterministic from its label and
+     * address, so an old record decodes to the same id on every read and the first seeded
+     * profile matches the id the live prefs already used for its certificate. Once persisted,
+     * later edits preserve the id rather than deriving a new one.
+     */
+    fun idFor(name: String, url: String): String {
+        val key = name.trim().lowercase(Locale.ROOT) + "\n" +
+            HostProfiles.address(url).lowercase(Locale.ROOT)
+        val digest = MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8))
+        return "p_" + digest.take(8).joinToString("") { "%02x".format(it) }
+    }
+
+    /** [p] with a stable, non-blank id (an empty explicit id is repaired deterministically). */
+    fun withId(p: Profile): Profile =
+        if (p.id.isNotBlank()) p else p.copy(id = idFor(p.name, p.url))
 
     /**
      * The longest saved host name. #384: the profile list comes from the host, whose names
@@ -82,24 +116,57 @@ object Profiles {
         val scope: String = "",
         val provider: String = "",
         val own: Map<String, String> = emptyMap(),
+        /** Stable identity across renames and address edits; never the display label. */
+        val id: String = idFor(name, url),
     )
 
     /** The current single connection, as a profile named [name]. */
-    fun fromPrefs(name: String, get: (String) -> String): Profile = Profile(
-        name = name.trim(),
-        url = get(K_URL).trim(),
-        keyEnc = get(K_KEY),
-        model = get(K_MODEL).ifBlank { "hermes-agent" },
-        agentName = get(K_AGENT),
-        scope = get(K_SCOPE),
-        provider = get(K_PROVIDER),
-    )
+    fun fromPrefs(name: String, get: (String) -> String): Profile {
+        val n = name.trim()
+        val u = get(K_URL).trim()
+        return Profile(
+            name = n,
+            url = u,
+            keyEnc = get(K_KEY),
+            model = get(K_MODEL).ifBlank { "hermes-agent" },
+            agentName = get(K_AGENT),
+            scope = get(K_SCOPE),
+            provider = get(K_PROVIDER),
+            // The live id is threaded through so a settings edit or switch-away sync never
+            // mints a new identity for the same profile; a legacy install falls back to the
+            // deterministic id the first seed will use.
+            id = get(K_ID).trim().ifBlank { idFor(n, u) },
+        )
+    }
 
     /** The pref writes that make [p] the active connection. */
     fun toPrefs(p: Profile): Map<String, String> = linkedMapOf(
         K_URL to p.url, K_KEY to p.keyEnc, K_MODEL to p.model.ifBlank { "hermes-agent" },
         K_AGENT to p.agentName, K_SCOPE to p.scope, K_PROVIDER to p.provider,
+        K_ID to withId(p).id,
     )
+
+    /**
+     * The active profile's stable id, read from the live prefs getter. The active registry
+     * record wins (that is the derived record, not a second stored active-id pref); the live
+     * [K_ID] covers the window before a record exists; a legacy install derives the same id
+     * the first seeded profile will get.
+     */
+    fun activeId(get: (String) -> String): String {
+        val active = activeName(get)
+        find(decode(get(PREF_LIST)), active)?.let { return withId(it).id }
+        get(K_ID).trim().takeIf { it.isNotEmpty() }?.let { return it }
+        val seedName = active.ifBlank { get(K_AGENT).trim().ifBlank { "Default" } }.take(NAME_MAX)
+        return idFor(seedName, get(K_URL).trim())
+    }
+
+    /**
+     * The profile being left, with its live connection values and its own voice/look captured.
+     * Its stable [Profile.id] is preserved from [record], so switching away never rebinds its
+     * client certificate to a different profile id.
+     */
+    fun syncAway(record: Profile, live: Profile, own: Map<String, String>): Profile =
+        live.copy(id = withId(record).id, name = record.name, own = own)
 
     /** Add [p], or replace the profile named [replacing] (default: the same name). */
     fun upsert(list: List<Profile>, p: Profile, replacing: String = p.name): List<Profile> {
@@ -245,11 +312,12 @@ object Profiles {
         Header.title(Header.connection(agent, active))
 
     fun encode(list: List<Profile>): String = Json.encode(list.map {
-        linkedMapOf("name" to it.name, "url" to it.url, "key" to it.keyEnc, "model" to it.model,
-            "agent" to it.agentName, "scope" to it.scope, "provider" to it.provider,
+        val p = withId(it)
+        linkedMapOf("id" to p.id, "name" to p.name, "url" to p.url, "key" to p.keyEnc, "model" to p.model,
+            "agent" to p.agentName, "scope" to p.scope, "provider" to p.provider,
             // This profile's own voice and look. Absent (or empty) on a record written before
             // 0.9.1, which is what makes the device-wide fallback work for it.
-            "own" to it.own)
+            "own" to p.own)
     })
 
     /** Decode the saved list; anything unreadable is dropped rather than crashing the app. */
@@ -262,7 +330,7 @@ object Profiles {
             val name = s("name"); val url = s("url")
             if (name.isBlank() || url.isBlank()) null
             else Profile(name, url, s("key"), s("model").ifBlank { "hermes-agent" }, s("agent"), s("scope"), s("provider"),
-                own = ownOf(o))
+                own = ownOf(o), id = s("id").trim().ifBlank { idFor(name, url) })
         }
     }
 

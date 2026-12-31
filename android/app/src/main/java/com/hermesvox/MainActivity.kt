@@ -2191,6 +2191,9 @@ open class MainActivity : AppCompatActivity() {
         // The declared entity scope (X-Hermes-Session-Key): part of the session
         // identity, so changing it re-dials exactly like url/key/model do.
         @Volatile private var sesScope: String? = null
+        // The stable profile id the shared session was built for: a switch between two
+        // profiles on the same url/key/scope must still rebuild the connection state.
+        @Volatile private var sesProfileId: String? = null
         @Volatile private var active: MainActivity? = null
         @Volatile var callStartedAt = 0L
         @Volatile var liveController: VoiceController? = null
@@ -2239,9 +2242,19 @@ open class MainActivity : AppCompatActivity() {
             val wasLive = callIsLive()
             a?.clearAdoptedSession()   // #437 §6: another host, another set of sessions
             resetActiveConversation()
+            // 0.11: rebuild/reset connection/TLS state for the edited profile too, so no
+            // keep-alive socket or cached socket factory survives the address/cert edit.
+            appPrefs()?.let { p ->
+                com.hermesvox.core.MtlsConfig.resetForProfileSwitch(
+                    Profiles.activeId { k -> p.getString(k, "").orEmpty() },
+                )
+            }
             a?.connectFromPrefs()
             VoxLog.d("event=entity-saved callEnded=$wasLive")
         }
+
+        private fun appPrefs(): android.content.SharedPreferences? =
+            active?.getSharedPreferences("hv", android.content.Context.MODE_PRIVATE)
 
         /** Stop the live line for an ENDED call. In the route-rebuild window between
          *  REPLACED and the replacement there is no controller, so the replaced line's
@@ -2355,17 +2368,22 @@ open class MainActivity : AppCompatActivity() {
         // (Not when the active profile itself was just edited: the saved edit is the newer one.)
         val synced = if (cur.isNotBlank() && !cur.equals(p.name, ignoreCase = true) && Profiles.find(list, cur) != null) {
             val left = Profiles.find(list, cur)!!
-            Profiles.upsert(list, Profiles.fromPrefs(left.name) { prefs.getString(it, "").orEmpty() }
-                .copy(own = ProfileScope.capture(deviceWide)))
+            val live = Profiles.fromPrefs(left.name) { prefs.getString(it, "").orEmpty() }
+            Profiles.upsert(list, Profiles.syncAway(left, live, ProfileScope.capture(deviceWide)))
         } else list
-        val incoming = ProfileScope.adopt(p, deviceWide)
+        val incoming = ProfileScope.adopt(Profiles.withId(p), deviceWide)
         val writes = ProfileScope.switchWrites(incoming, deviceWide)
         val wasLive = callLive
         if (ConversationReset.plan(ConversationReset.Trigger.PROFILE_SWITCH, wasLive).endCall) endCall()
+        // 0.11: a profile switch is a new connection generation. Drop cached
+        // socket factories and old snapshots BEFORE any request can be made for the new
+        // profile, and write its stable id with the connection.
+        com.hermesvox.core.MtlsConfig.resetForProfileSwitch(incoming.id)
         prefs.edit().apply {
             putString(Profiles.PREF_LIST, Profiles.encode(Profiles.upsert(synced, incoming, p.name)))
             ScopedPrefs.write(this, writes)
             putString(Profiles.PREF_ACTIVE, incoming.name)
+            putString(Profiles.K_ID, incoming.id)
         }.apply()
         session?.resetConversation()   // the same url+key (two scopes on one gateway) keeps the object
         LatencyStats.resetSessionTurns()
@@ -2395,6 +2413,7 @@ open class MainActivity : AppCompatActivity() {
         // memory. Blank = undeclared (the gateway's per-transcript default),
         // which is what every install did before this setting existed.
         val sc = SessionScope.normalize(prefs.getString(SessionScope.PREF, "").orEmpty())
+        val pid = Profiles.activeId { prefs.getString(it, "").orEmpty() }
         if (u.isBlank()) return
         // C0: no user-entered key -> surface the Settings prompt (never connect
         // with an empty auth / baked fallback).
@@ -2405,7 +2424,8 @@ open class MainActivity : AppCompatActivity() {
         // M4 (0.9.1 review): never dial plain HTTP while Tailscale is down. The request
         // path enforces this too; here the pill says why instead of failing on the first turn.
         com.hermesvox.core.CleartextPolicy.refusal(u)?.let { setStatus(it, true); return }
-        if (session == null || sesUrl != u || sesKey != k || sesModel != m || sesProvider != p || sesScope != sc) {
+        if (session == null || sesUrl != u || sesKey != k || sesModel != m || sesProvider != p ||
+            sesScope != sc || sesProfileId != pid) {
             // The provider is a per-request override the client sends (the blessed LIGHT
             // PATH) and the scope is stamped on every entity request; both are declared by
             // EntitySession, the one builder every caller uses (M6).
@@ -2416,7 +2436,7 @@ open class MainActivity : AppCompatActivity() {
                     else -> prefs.getString(key, "").orEmpty()
                 }
             }, m)
-            sesUrl = u; sesKey = k; sesModel = m; sesProvider = p; sesScope = sc
+            sesUrl = u; sesKey = k; sesModel = m; sesProvider = p; sesScope = sc; sesProfileId = pid
         }
         // #404: the `/v1/runs` fallback belongs to the active profile. This runs on every
         // connect, and a switch calls connect again, so the choice is re-evaluated rather

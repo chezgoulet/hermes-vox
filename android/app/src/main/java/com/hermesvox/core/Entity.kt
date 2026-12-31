@@ -87,6 +87,9 @@ internal object Entity {
         if (c is javax.net.ssl.HttpsURLConnection) {
             MtlsConfig.applyIfConfigured(c, url)
         }
+        // 0.11 clear policy: every gateway request owns a fresh connection/handshake, so no
+        // keep-alive socket from a previous profile can carry over after a switch.
+        c.setRequestProperty("Connection", "close")
         c.requestMethod = method
         c.connectTimeout = connectTimeoutMs
         c.readTimeout = readTimeoutMs

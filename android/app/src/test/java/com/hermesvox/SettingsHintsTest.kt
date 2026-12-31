@@ -331,6 +331,8 @@ class SettingsHintsTest {
             // same write that updates the active name. Added deliberately with that prompt.
             "Profiles.PREF_LIST",
             "Profiles.PREF_ACTIVE",
+            // #514: the live stable profile id written with a saved connection/profile switch.
+            "Profiles.K_ID",
             "SemanticEndpoint.KEY",
             "SemanticEndpoint.KEY_EAGERNESS",
             "SessionScope.PREF",

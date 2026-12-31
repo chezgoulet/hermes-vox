@@ -132,7 +132,8 @@ object ProfileScope {
      * future build wrote) is carried through untouched.
      */
     fun adopt(p: Profiles.Profile, deviceWide: (Scoped) -> String?): Profiles.Profile {
-        val own = LinkedHashMap(p.own)
+        val base = Profiles.withId(p)
+        val own = LinkedHashMap(base.own)
         for (k in KEYS) {
             val existing = own[k.key]?.trim().orEmpty()
             if (existing.isNotEmpty()) {
@@ -158,7 +159,7 @@ object ProfileScope {
             }
             if (v.isNotEmpty()) own[k.key] = v
         }
-        return p.copy(own = own)
+        return base.copy(own = own)
     }
 
     /**
@@ -172,11 +173,12 @@ object ProfileScope {
         p: Profiles.Profile,
         deviceWide: (Scoped) -> String? = { null },
     ): Profiles.Profile {
-        val own = LinkedHashMap(p.own)
+        val base = Profiles.withId(p)
+        val own = LinkedHashMap(base.own)
         val existing = own[SpeechRate.PREF]?.trim().orEmpty()
         if (existing.isNotEmpty()) {
             own[SpeechRate.PREF] = SpeechRate.format(SpeechRate.parse(existing))
-            return p.copy(own = own)
+            return base.copy(own = own)
         }
         val ownVoice = own["voice"]?.trim().orEmpty()
         val deviceRate = deviceWide(BY_KEY.getValue(SpeechRate.PREF))?.trim().orEmpty()
@@ -186,7 +188,7 @@ object ProfileScope {
             else -> SpeechRate.presetFor(deviceWide(BY_KEY.getValue("voice")))
         }
         own[SpeechRate.PREF] = SpeechRate.format(rate)
-        return p.copy(own = own)
+        return base.copy(own = own)
     }
 
     /** [backfillSpeechRate] for every profile in the registry. */

@@ -210,16 +210,22 @@ object HostProfiles {
 
     /** One registry entry for a served profile. The name is display only; scope and provider
      *  are left undeclared because the host did not report them. */
-    fun entry(base: String, keyEnc: String, served: Served, model: String = ""): Profiles.Profile =
-        Profiles.Profile(
-            name = served.name.trim(),
-            url = urlFor(base, served.name.trim(), served.isDefault),
+    fun entry(base: String, keyEnc: String, served: Served, model: String = ""): Profiles.Profile {
+        val name = served.name.trim()
+        val url = urlFor(base, name, served.isDefault)
+        return Profiles.Profile(
+            name = name,
+            url = url,
             keyEnc = keyEnc,
             model = model.ifBlank { "hermes-agent" },
-            agentName = served.name.trim(),
+            agentName = name,
             scope = "",
             provider = "",
+            // Stable from the profile's serving address, so the candidate probe and the saved
+            // record derive the same id (and the same per-profile certificate binding).
+            id = Profiles.idFor(name, url),
         )
+    }
 
     /**
      * Fold a served list into [local]. Existing entries are never repointed; only a blank

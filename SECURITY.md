@@ -135,13 +135,15 @@ fingerprint ([docs/SERVER-CERTIFICATE.md](docs/SERVER-CERTIFICATE.md)). For that
 **Fetch** reads the certificate over a network that is not verified yet. Comparing the
 fingerprint is what makes that approval mean something.
 
-## Per-origin client certificates
+## Per-profile, per-origin client certificates
 
 A gateway can require a client certificate as well as the key. The app can present
-one, chosen by you from Android's credential store, scoped to one **origin**.
+one, chosen by you from Android's credential store, bound to **(profile, origin)**.
 
 - An origin is a host and a port. The choice is stored as
-  `mtls_alias_<host>:<port>` in the `hv` preferences. The host is normalised once:
+  `mtls_profile_alias_<profileId>_<host>:<port>` in the `hv` preferences (legacy
+  `mtls_alias_<host>:<port>` is migrated once to the active profile). A profile with
+  no record sends no certificate: there is no fallback to another profile. The host is normalised once:
   ASCII, lower case, no IPv6 brackets, no trailing root dot, IPv6 in compressed form.
   The same function normalises the peer a socket reports, so an IPv6 or IDN gateway
   cannot silently match itself incorrectly.
@@ -156,7 +158,11 @@ one, chosen by you from Android's credential store, scoped to one **origin**.
   There is no `HostnameVerifier` in the app.
 - Settings shows the certificate's subject and expiry (`CN=gateway-client · expires
   2027-04-01`), not the opaque KeyChain alias. Changing the address does not carry the
-  certificate to the new origin; the row says to choose it again.
+  certificate to the new origin; the row says to choose it again. Profiles on the same
+  origin can select different certificates. Every gateway request sends `Connection: close`,
+  and a profile switch resets the connection/TLS generation, so no keep-alive socket or
+  certificate is reused across a switch. Candidate probes use their own candidate profile's
+  binding; remote STT and model downloads never present the gateway client certificate.
 - The app never exports, serialises, logs or copies the private key. It holds a
   `PrivateKey` handle from `KeyChain.getPrivateKey` for the duration of a handshake.
 - When no certificate is sent, one line names why:
