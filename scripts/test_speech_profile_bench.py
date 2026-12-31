@@ -170,6 +170,27 @@ class ReportHook(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("speech-profile-bench self-test: OK", proc.stdout)
 
+    def test_check_mode_verifies_the_shipped_profile(self):
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "--check"],
+            capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("speech-profile-bench --check: OK", proc.stdout)
+        self.assertEqual([], spb.check_shipped_profile(spb.ROOT))
+
+    def test_check_mode_fails_when_the_track_shrinks_or_fields_drift(self):
+        src = (spb.ROOT / spb.TTS_PROFILE_REL).read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "TtsProfile.kt"
+            p.write_text(src.replace("audioTrackSeconds = 17.0f", "audioTrackSeconds = 4.0f"),
+                         encoding="utf-8")
+            issues = spb.check_shipped_profile(spb.ROOT, p)
+            self.assertTrue(any("audioTrackSeconds=4" in i for i in issues), issues)
+            p.write_text(src.replace("maxChunkChars = 60", "maxChunkChars = 61"),
+                         encoding="utf-8")
+            issues = spb.check_shipped_profile(spb.ROOT, p)
+            self.assertTrue(any("maxChunkChars=61" in i for i in issues), issues)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

@@ -40,6 +40,8 @@ interface VoxTts {
     val name: String
     val isWarm: Boolean            // true when a warm on-device voice is actually loaded
     val warmReason: String         // why warm audio is/in't available ("", "model missing", …)
+    /** #651: the compiled speech profile for this engine; null until its provider lane adds one. */
+    val profile: TtsProfile? get() = null
     fun init(onReady: (Boolean) -> Unit)
     fun speak(text: String, onDone: () -> Unit)
 
@@ -80,6 +82,9 @@ class SystemTts(private val context: Context) : VoxTts {
     @Volatile private var reason: String = ""
     /** The last per-utterance failure the engine itself reported ("" = none). */
     @Volatile private var lastError: String = ""
+    /** Register set at init; speech_rate is re-applied per utterance so a pref change applies. */
+    @Volatile private var baseSpeechRate: Float = 1f
+    @Volatile private var basePitch: Float = 1f
     private var seq = 0
     /** The live utterance's finish, so stop() can report a deliberate cut instead of
      *  waiting for a callback the platform may never send. */
@@ -87,8 +92,11 @@ class SystemTts(private val context: Context) : VoxTts {
     override val name get() = "System"
     override val isWarm get() = false
     override val warmReason get() = reason.ifBlank { lastError }
+    override val profile: TtsProfile get() = TtsProfiles.SYSTEM
     override fun init(onReady: (Boolean) -> Unit) {
         val (rate, pitch) = voiceRegister(currentVoiceRegister(context))
+        baseSpeechRate = rate
+        basePitch = pitch
         try {
             currentFinish = null
             tts?.shutdown()
@@ -105,7 +113,7 @@ class SystemTts(private val context: Context) : VoxTts {
                     onReady(false)
                 } else {
                     tts?.setPitch(pitch)
-                    tts?.setSpeechRate(rate)
+                    tts?.setSpeechRate(rate * currentSpeechRate(context))
                     val wanted = AppLocale.locale(context)
                     var lang = try { tts?.setLanguage(wanted) } catch (_: Throwable) { null }
                     if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED) {
@@ -162,6 +170,12 @@ class SystemTts(private val context: Context) : VoxTts {
             main.post { onDone(TtsOutcome(TtsEnd.FAILED, "engine not initialised")) }
             return
         }
+        // Apply the register and the current speech_rate pref per utterance (not only at init),
+        // matching Supertonic/Piper; no settings writer ships yet, so this stays 1.0 by default.
+        try {
+            t.setPitch(basePitch)
+            t.setSpeechRate(baseSpeechRate * currentSpeechRate(context))
+        } catch (_: Throwable) {}
         val id = "hv" + (++seq)
         val done = AtomicBoolean(false)
         // ~90 ms/char is slower than speech (~60-70), +8 s: a watchdog, not a cue.
@@ -309,6 +323,20 @@ fun buildTts(context: Context, prefer: String): VoxTts {
 /** The current `voice` register token (system/bright/deep). Default "system". */
 fun currentVoiceRegister(context: Context): String =
     context.getSharedPreferences("hv", android.content.Context.MODE_PRIVATE).getString("voice", "system") ?: "system"
+
+/** The `speech_rate` preference key (#388): 0.7–2.0 in 0.1 steps, default 1.0. */
+const val PREF_SPEECH_RATE = "speech_rate"
+
+/** Read the user speech-rate preference, tolerating a string/number stored by earlier builds. */
+fun currentSpeechRate(context: Context): Float {
+    val prefs = context.getSharedPreferences("hv", Context.MODE_PRIVATE)
+    val raw = when (val v = prefs.all[PREF_SPEECH_RATE]) {
+        is Number -> v.toFloat()
+        is String -> v.toFloatOrNull() ?: 1f
+        else -> 1f
+    }
+    return normalizeSpeechRate(raw)
+}
 
 /** Map the `voice` pref to a synthesis register: how faster/higher (bright) or
  *  slower/lower (deep) the selected engine speaks vs the neutral register

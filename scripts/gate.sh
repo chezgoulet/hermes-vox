@@ -121,6 +121,7 @@ python3 scripts/test_tts_fidelity.py 2>&1 | tail -3
 # the 0.11 profile matrix from checked-in measurements/declared bounds; its own test pins
 # worst-case duration, headroom, schedules and the JSON/Markdown report hooks.
 python3 scripts/test_speech_profile_bench.py 2>&1 | tail -3
+python3 scripts/speech_profile_bench.py --check 2>&1 | tail -2
 # DCO: the checker's own self-test pins signed-pass, unsigned-fail and merge-skip.
 python3 scripts/check-dco.py --self-test
 
