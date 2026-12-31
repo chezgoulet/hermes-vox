@@ -951,9 +951,15 @@ class VoiceController(private val context: Context, private val session: HermesS
             val micSession = MicSession(r.audioSessionId)
             VoxLog.d("event=capture-mic action=open session=${micSession.sessionId} source=$sourceName")
             fun stopRecorder(reason: String) {
-                try { r.stop() } catch (_: Throwable) {}
-                micSession.onStop(reason)
-                VoxLog.d("event=capture-mic action=stop reason=$reason ${micSession.summary()}")
+                // The loop-end also runs after a legacy turn-end stop: only a stop that
+                // actually stopped a recording recorder is a stop in the session summary.
+                if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                    VoxLog.d("event=capture-mic action=stop-skip reason=$reason ${micSession.summary()}")
+                    return
+                }
+                val stopped = try { r.stop(); true } catch (_: Throwable) { false }
+                if (stopped) micSession.onStop(reason)
+                VoxLog.d("event=capture-mic action=stop reason=$reason stopped=$stopped ${micSession.summary()}")
             }
             // 0.5.0.1 / H3: route the capture-loop submit through the guard. It re-checks
             // stopped/isShutdown AND catches the RejectedExecutionException from the check-
@@ -1060,6 +1066,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                     seed = null
                     // EndpointRule.utteranceMs: when this segment's SPEECH began (0 = not yet).
                     var speechStartAt = 0L
+                    var provisionalBudgetLogged = false
                     if (seeded != null) {
                         // #12: the barge's words open this segment — in speech, with their
                         // onset pre-roll, so the utterance is transcribed whole as the turn.
@@ -1151,10 +1158,11 @@ class VoiceController(private val context: Context, private val session: HermesS
                         val ackMuted = spoke && Backchannel.vadMuted(android.os.SystemClock.uptimeMillis(), ackLedger)
                         if (spoke && !ackMuted) { inSpeech = true; silentMs = 0; callerVoiceAt = android.os.SystemClock.uptimeMillis() } else if (inSpeech) silentMs += n * 1000 / sr
                         if (inSpeech && speechStartAt == 0L) speechStartAt = android.os.SystemClock.uptimeMillis()
-                        // #229 A′: any real speech after a PROVISIONAL snapshot discards it (and
-                        // any decode already started on its copy) — the segment stays open and
-                        // the final text must cover the full utterance.
-                        if (spoke && !ackMuted && semantic != null && provisional.onResumedSpeech(segId))
+                        // #229 A′: ANY VAD-speech frame after a PROVISIONAL snapshot discards it
+                        // (including inside a backchannel mute window: snapshot validity is about
+                        // audio content, not the silence clock). The segment stays open and the
+                        // final text must cover the full utterance.
+                        if (semantic != null && provisional.onSpeechFrame(spoke, segId))
                             VoxLog.d("event=endpoint-provisional action=discard reason=resumed-speech seg=$segId")
                         if (inSpeech) {
                             if (seg.isEmpty() && preBuf.size > 0) preBuf.drainInto(seg)
@@ -1182,30 +1190,54 @@ class VoiceController(private val context: Context, private val session: HermesS
                                         // A′: snapshot the segment and start its tail decode on a
                                         // copy (never on the live stream). Only the first one per
                                         // segment starts a decode; resumed speech discards it.
-                                        val snap = provisional.onProvisional(
-                                            segId, seg.size, semantic.text(), silentMs.toLong(), semantic.stableMs(at))
-                                        if (snap != null) {
-                                            val copy = seg.subList(0, snap.audioEndSample).toFloatArray()
-                                            VoxLog.d("event=endpoint-provisional action=snapshot seg=$segId " +
-                                                "audioEndSample=${snap.audioEndSample} silenceMs=${snap.silenceMs} " +
-                                                "stableMs=${snap.stableMs} textChars=${snap.text.length}")
-                                            val submitted = execSubmit {
-                                                val t0 = android.os.SystemClock.uptimeMillis()
-                                                val decoded = try {
-                                                    stt?.transcribeWhole(copy, sr)?.trim()
-                                                } catch (e: Throwable) {
-                                                    VoxLog.e("transcribe: ${e.message}"); null
-                                                }
-                                                val took = android.os.SystemClock.uptimeMillis() - t0
-                                                val accepted = provisional.onDecoded(
-                                                    snap.segId, snap.audioEndSample, decoded, took)
-                                                VoxLog.d("event=stt-provisional seg=${snap.segId} " +
-                                                    "accepted=$accepted decodeMs=$took " +
-                                                    "textChars=${decoded?.length ?: 0}")
+                                        if (!ProvisionalEndpoint.withinCopyBudget(seg.size, sr)) {
+                                            // Bound: long segments skip the full-copy decode and
+                                            // use the ordinary live finish, so it cannot starve
+                                            // partials or delay long turns (device RTF pending).
+                                            if (!provisionalBudgetLogged) {
+                                                provisionalBudgetLogged = true
+                                                VoxLog.d("event=endpoint-provisional action=skip seg=$segId " +
+                                                    "reason=copy-budget audioMs=${seg.size * 1000L / sr}")
                                             }
-                                            if (!submitted) {
-                                                provisional.discard(segId)
-                                                VoxLog.w("event=endpoint-provisional action=skip seg=$segId reason=executor-stopped")
+                                        } else {
+                                            val snap = provisional.onProvisional(
+                                                segId, seg.size, semantic.text(), silentMs.toLong(), semantic.stableMs(at))
+                                            if (snap != null) {
+                                                if (!provisional.beginCopyDecode(segId)) {
+                                                    // One full-copy decode in flight at a time:
+                                                    // repeated snapshots after resumed speech must
+                                                    // not queue work that starves the live stream.
+                                                    provisional.discard(segId)
+                                                    VoxLog.w("event=endpoint-provisional action=skip seg=$segId reason=decode-busy")
+                                                } else {
+                                                    val copy = seg.subList(0, snap.audioEndSample).toFloatArray()
+                                                    VoxLog.d("event=endpoint-provisional action=snapshot seg=$segId " +
+                                                        "audioEndSample=${snap.audioEndSample} silenceMs=${snap.silenceMs} " +
+                                                        "stableMs=${snap.stableMs} textChars=${snap.text.length}")
+                                                    val submitted = execSubmit {
+                                                        try {
+                                                            val t0 = android.os.SystemClock.uptimeMillis()
+                                                            val decoded = try {
+                                                                stt?.transcribeWhole(copy, sr)?.trim()
+                                                            } catch (e: Throwable) {
+                                                                VoxLog.e("transcribe: ${e.message}"); null
+                                                            }
+                                                            val took = android.os.SystemClock.uptimeMillis() - t0
+                                                            val accepted = provisional.onDecoded(
+                                                                snap.segId, snap.audioEndSample, decoded, took)
+                                                            VoxLog.d("event=stt-provisional seg=${snap.segId} " +
+                                                                "accepted=$accepted decodeMs=$took " +
+                                                                "textChars=${decoded?.length ?: 0}")
+                                                        } finally {
+                                                            provisional.endCopyDecode()
+                                                        }
+                                                    }
+                                                    if (!submitted) {
+                                                        provisional.discard(segId)
+                                                        provisional.endCopyDecode()
+                                                        VoxLog.w("event=endpoint-provisional action=skip seg=$segId reason=executor-stopped")
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -1333,11 +1365,12 @@ class VoiceController(private val context: Context, private val session: HermesS
                     val partial = latestPartial.get()?.takeIf { it.segId == segId }
                     val reused = speechOk && partial != null &&
                         EarlyStartRule.mayReusePartial(partial.start, partial.end, lastSpeechEnd)
-                    // #229 A′: a snapshot that survived (no resumed speech) is consumed here on
-                    // FINAL/ceiling. If its copy decode finished, use it; otherwise fall through
-                    // to the ordinary full-segment decode.
+                    // #229 A′: a snapshot that survived (no speech after its audio end) is
+                    // consumed here on FINAL/ceiling/max-hard break. If its copy decode finished,
+                    // use it; otherwise fall through to the ordinary full-segment decode.
                     val provisionalText = if (semantic != null)
-                        provisional.resolveFinal(segId, 2_000L)?.takeIf { it.isNotBlank() } else null
+                        provisional.resolveFinalFor(segId, lastSpeechEnd, 2_000L)?.takeIf { it.isNotBlank() }
+                    else null
                     val provisionalMs = if (provisionalText != null) provisional.decodeMs(segId) else -1L
                     var finishAt = 0L
                     // Phase 1: the recogniser's OWN time for this segment — feeds that ran

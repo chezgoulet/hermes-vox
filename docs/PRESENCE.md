@@ -82,20 +82,24 @@ commits at the preset's 2.2 s ceiling.
 The presets are PATIENT, BALANCED and EAGER, differing only in how long the hypothesis must hold
 still (400, 300 and 200 ms); BALANCED ships. The turn stays open on `PROVISIONAL`: it captures an
 internal `segId` → snapshot (segment id, audio-end sample, text, silence and stability clocks) and
-starts a tail decode on a copy of the audio. That snapshot is internal, not a visible provisional
-caller block — there is nothing to clamp at 4,000 characters and nothing provisional is ever
-submitted to the mind. Resumed speech discards the snapshot and any decode already started on its
-copy; only `FINAL` or the ceiling closes the segment and commits to the mind, once, under the
-same `segId`. The thresholds are a first fit to a 22-clip English corpus, replayed on every build —
-a hypothesis, not a field measurement. The French/Unicode bench (`FrenchEndpointBenchTest`, a
-constructed trace fixture with accents, a typographic apostrophe and a resumed-speech pause)
-checks that the closed-class rule and Unicode tokens do not commit early there; it is not a
-recorded French field corpus. Semantic endpointing needs the 100 ms partials, so it does not
-engage without continuous listening; the app logs `event=endpoint-semantic
-skip reason=no-continuous-capture` once and falls back to the fixed pause. The device battery,
-thermal, RTF and 3/10/30 s tail-capture checklist is
-`docs/evidence/228-229-presence-bundle.md`; the bundle stays default-off until that evidence exists
-(D68).
+starts a tail decode on a copy of the audio, bounded to short segments (≤4 s) and at most one
+copy decode in flight. That snapshot is internal, not a visible provisional caller block — there
+is nothing to clamp at 4,000 characters and nothing provisional is ever submitted to the mind.
+Resumed speech — any VAD speech frame, including one inside a backchannel mute window — discards
+the snapshot and refuses any result from a decode already started on its copy, and FINAL also
+refuses a snapshot whose audio end is before the last speech sample. Only `FINAL`, the semantic
+2.2 s ceiling, or the fixed `EndpointRule` max/hard break closes the segment and commits to the
+mind, once, under the same `segId`. The thresholds are a first fit to a 22-clip English corpus,
+replayed on every build — a hypothesis, not a field measurement. The French/Unicode bench
+(`FrenchEndpointBenchTest`, a constructed trace fixture with accents, a typographic apostrophe
+and a resumed-speech pause) checks that the closed-class rule and Unicode tokens do not commit
+early there; it is not a recorded French field corpus. Semantic endpointing needs the 100 ms
+partials, so it does not engage without continuous listening; the app logs `event=endpoint-semantic
+skip reason=no-continuous-capture` once and falls back to the fixed pause. Whether the provisional
+copy decode reduces tail latency (its `used=true` rate, and speech-to-commit on long utterances)
+is not assumed — it is part of the device battery, thermal, RTF and 3/10/30 s tail-capture
+checklist in `docs/evidence/228-229-presence-bundle.md`; the bundle stays default-off until that
+evidence exists (D68).
 
 ### The beat: what the being says while the mind starts
 
@@ -273,8 +277,9 @@ is the release's measure of Presence; it gates nothing by itself.
   without those partials. Without them, the fixed pause ends the turn and no acknowledgement can
   fire; an acknowledgement also needs the turn-taking set.
 - It cannot commit a provisional snapshot to the mind: `PROVISIONAL` only starts an internal
-  tail decode on a copy, and resumed speech discards it. It also cannot make a semantic endpoint
-  without continuous listening; the English/French word list is a heuristic, not a field model.
+  bounded tail decode on a copy, and resumed speech discards it. It also cannot make a semantic
+  endpoint without continuous listening; the English/French word list is a heuristic, not a field
+  model.
 - It cannot classify an interruption without the turn-taking set; without it, anything carried
   into the next segment becomes a turn.
 - It cannot resume after two minutes, across a process death, or more than once: there is one

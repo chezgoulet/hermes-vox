@@ -141,6 +141,7 @@ class ProvisionalEndpoint {
     private val finished = HashSet<Long>()
     private val latches = HashMap<Long, CountDownLatch>()
     private val committed = HashSet<Long>()
+    private var copyDecoding = false
 
     @Synchronized fun snapshot(segId: Long): Snapshot? = snapshots[segId]
 
@@ -177,6 +178,14 @@ class ProvisionalEndpoint {
         return true
     }
 
+    /** Capture-loop wiring for one read: ANY VAD-speech frame invalidates the snapshot,
+     *  including one inside a backchannel mute window. Snapshot validity is about audio
+     *  content, never about the silence clock. */
+    @Synchronized fun onSpeechFrame(spoke: Boolean, segId: Long): Boolean {
+        if (!spoke) return false
+        return onResumedSpeech(segId)
+    }
+
     /** Resumed speech invalidates the snapshot and any tail decode already started for it. */
     @Synchronized fun onResumedSpeech(segId: Long): Boolean {
         val had = snapshots.remove(segId) != null
@@ -197,6 +206,36 @@ class ProvisionalEndpoint {
         finished.remove(segId)
         latches.remove(segId)?.countDown()
     }
+
+    /**
+     * Close the segment on FINAL/ceiling/max-hard break: consume the snapshot only when no
+     * speech arrived after its [Snapshot.audioEndSample] ([lastSpeechEnd] is the segment end
+     * sample of the last VAD speech frame). A stale snapshot is discarded and the caller falls
+     * back to the whole-segment decode, so resumed words can never be dropped.
+     */
+    fun resolveFinalFor(segId: Long, lastSpeechEnd: Int, timeoutMs: Long): String? {
+        val stale = synchronized(this) {
+            val s = snapshots[segId]
+            s != null && lastSpeechEnd > s.audioEndSample
+        }
+        if (stale) {
+            discard(segId)
+            return null
+        }
+        return resolveFinal(segId, timeoutMs)
+    }
+
+    /** Start the one in-flight snapshot copy decode, if none is running. Rejecting a second
+     *  decode prevents repeated PROVISIONAL ticks after resumed speech from queueing full-copy
+     *  decodes that starve the live partials. */
+    @Synchronized fun beginCopyDecode(segId: Long): Boolean {
+        if (copyDecoding || !snapshots.containsKey(segId)) return false
+        copyDecoding = true
+        return true
+    }
+
+    /** The copy worker finished (decoded or failed); the next snapshot may decode. */
+    @Synchronized fun endCopyDecode() { copyDecoding = false }
 
     /**
      * Close the segment on FINAL/ceiling: wait up to [timeoutMs] for an in-flight snapshot
@@ -239,6 +278,16 @@ class ProvisionalEndpoint {
         finished.remove(segId)
         latches.remove(segId)?.countDown()
         t
+    }
+
+    companion object {
+        /** Bound on the provisional copy decode: segments longer than this are not copied at
+         *  all (they use the ordinary live finish path). Until device RTF evidence exists this
+         *  keeps the extra work, and any lock contention it causes, bounded. */
+        const val MAX_COPY_MS = 4_000L
+
+        fun withinCopyBudget(audioEndSample: Int, sampleRate: Int): Boolean =
+            sampleRate > 0 && audioEndSample.toLong() * 1000L <= sampleRate.toLong() * MAX_COPY_MS
     }
 
     /** The one delivery path to the mind: a second commit for the same segment returns null. */

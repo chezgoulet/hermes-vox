@@ -260,4 +260,76 @@ class ContinuousCaptureTest {
         assertTrue(p.onDecoded(9, 48_000, "je voudrais un café", tookMs = 140))
         assertEquals("je voudrais un café", p.resolveFinal(9, 100L))
     }
+
+    @Test fun aMutedResumeInsideTheBackchannelWindowStillDiscardsTheSnapshot() {
+        // Regression: the silence clock mutes during a backchannel acknowledgement, but the
+        // snapshot is about audio content. The capture loop must discard it on ANY spoke.
+        val ledger = Backchannel.Ledger()
+        val fireAt = 9_000L
+        assertTrue(Backchannel.tryFire(
+            Backchannel.Moment(fireAt, 1_000L, 300L, 800L, "and then we went over to the", null, false),
+            Backchannel.Rate.SPARSE, ledger))
+        val resumeAt = fireAt + 100L
+        assertTrue("resumed frame is inside the backchannel mute window", Backchannel.vadMuted(resumeAt, ledger))
+        val p = ProvisionalEndpoint()
+        assertNotNull(p.onProvisional(21, 16_000, "je voudrais", 350, 300))
+        assertTrue(p.onDecoded(21, 16_000, "je voudrais", tookMs = 80))
+        // VoiceController's per-read wiring: spoke=true, with the VAD mute window active.
+        assertTrue(p.onSpeechFrame(spoke = true, segId = 21))
+        assertNull(p.snapshot(21))
+        assertNull(p.decoded(21))
+        // FINAL at the later speech end must not consume the discarded snapshot.
+        assertNull(p.resolveFinalFor(21, lastSpeechEnd = 32_000, timeoutMs = 100L))
+        val commit = p.commit(21, "je voudrais un café, s'il vous plaît")
+        assertNotNull(commit)
+        assertEquals("je voudrais un café, s'il vous plaît", commit!!.text)
+        assertFalse("a late decode of the discarded snapshot is refused", p.onDecoded(21, 16_000, "je voudrais", 200L))
+        assertNull("one commit per segId", p.commit(21, "je voudrais"))
+    }
+
+    @Test fun finalRefusesASnapshotWhenSpeechMovedPastItsAudioEnd() {
+        val p = ProvisionalEndpoint()
+        assertNotNull(p.onProvisional(22, 16_000, "bonjour", 350, 300))
+        assertTrue(p.onDecoded(22, 16_000, "bonjour", tookMs = 80))
+        // Defense in depth even if the discard wiring were missed: speech after audioEnd wins.
+        assertNull(p.resolveFinalFor(22, lastSpeechEnd = 16_032, timeoutMs = 100L))
+        assertNull(p.decoded(22))
+        val commit = p.commit(22, "bonjour, je voudrais un café")
+        assertNotNull(commit)
+        assertEquals("bonjour, je voudrais un café", commit!!.text)
+    }
+
+    @Test fun theCopyDecodeIsBoundedAndSerialized() {
+        assertTrue(ProvisionalEndpoint.withinCopyBudget(64_000, 16_000))   // exactly 4 s
+        assertFalse(ProvisionalEndpoint.withinCopyBudget(64_001, 16_000))  // longer: ordinary path
+        assertFalse(ProvisionalEndpoint.withinCopyBudget(16_000, 0))
+        val p = ProvisionalEndpoint()
+        assertNotNull(p.onProvisional(30, 16_000, "je voudrais", 300, 300))
+        assertTrue(p.beginCopyDecode(30))
+        assertFalse("only one copy decode in flight", p.beginCopyDecode(30))
+        // Resumed speech frees the snapshot for a new one, but the old decode still owns the
+        // single slot until its worker finishes — no queued full-copy decodes.
+        assertTrue(p.onResumedSpeech(30))
+        assertNotNull(p.onProvisional(30, 32_000, "je voudrais un café", 300, 300))
+        assertFalse(p.beginCopyDecode(30))
+        p.endCopyDecode()
+        assertTrue(p.beginCopyDecode(30))
+        assertTrue(p.onDecoded(30, 32_000, "je voudrais un café", tookMs = 100))
+        p.endCopyDecode()
+        assertEquals("je voudrais un café", p.resolveFinalFor(30, 32_000, 100L))
+    }
+
+    @Test fun voiceControllerWiresTheMutedResumeDiscardAndSuccessfulStops() {
+        val vc = java.io.File("src/main/java/com/hermesvox/VoiceController.kt").readText()
+        assertTrue("discard is driven by spoke alone, never gated on !ackMuted",
+            vc.contains("if (semantic != null && provisional.onSpeechFrame(spoke, segId))"))
+        assertTrue("FINAL validates the snapshot against lastSpeechEnd",
+            vc.contains("provisional.resolveFinalFor(segId, lastSpeechEnd, 2_000L)"))
+        assertTrue("copy decode is bounded to short segments",
+            vc.contains("ProvisionalEndpoint.withinCopyBudget(seg.size, sr)"))
+        assertTrue("copy decode is single-flight",
+            vc.contains("if (!provisional.beginCopyDecode(segId))"))
+        assertTrue("MicSession counts only a recorder that was actually recording",
+            vc.contains("if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING)"))
+    }
 }
