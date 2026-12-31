@@ -24,12 +24,15 @@ import androidx.core.content.ContextCompat
  * choice is informed without opening Settings. The active one carries the same **IN USE** chip
  * the model switcher uses, and the rows are the same row grammar (title, one line, a chip).
  *
- * **It is a picker, not a connection editor.** Profiles are configured on the host; Vox picks
- * among them. There is no add row and no connection edit row; the one write it gains is the
+ * **It is a picker with one narrow repair.** Profiles are configured on the host; Vox picks
+ * among them. There is no add row and no general connection editor. The two writes are the
  * local display label — a long-press opens **Rename profile**, because the name is the user's
- * label while the address carries the identity. A host that served none says so ([NO_PROFILES])
- * instead of offering to create one, and **Refresh from host** is the one action: it asks the
- * agent again and repaints this sheet where the person is looking.
+ * label while the address carries the identity — and the refused-key repair: a saved profile
+ * whose key the host refused (401/403) is marked `key refused`, a tap opens a masked key field
+ * and a targeted re-probe (never a switch), and saving seals through [SecureStore.seal] with
+ * the degraded fallback reported. A host that served none says so ([NO_PROFILES]) instead of
+ * offering to create one, and **Refresh from host** is the one action: it asks the agent again
+ * and repaints this sheet where the person is looking.
  *
  * Switching is the caller's job ([ProfileDialogs] → `MainActivity.switchProfile`): a switch
  * ends a live call before the new session is built, and this sheet closes on the tap.
@@ -42,7 +45,7 @@ class ProfileSheet(
     private val note: () -> String?,
     private val onSwitch: (Profiles.Profile) -> Unit,
     private val onRefresh: () -> Unit,
-    /** Long-press a row: rename the local label. The only write this sheet has. */
+    /** Long-press a row: rename the local label (the other write is the refused-key repair). */
     private val onRename: (Profiles.Profile) -> Unit,
     /** Tap a refused row: enter a key / re-probe it. Never switches to it. */
     private val onRefused: (Profiles.Profile) -> Unit = {},

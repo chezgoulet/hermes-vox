@@ -9,8 +9,8 @@ package com.hermesvox
  * preferences:
  *
  *  * process death clears it (a new process has to prove the refusal again);
- *  * a refresh replaces the whole snapshot (so a fixed key or a changed host is not
- *    shadowed by a stale refusal);
+ *  * a Named answer's completed probes replace the whole snapshot; a refresh with no
+ *    answer keeps the last proven snapshot (silence is not evidence);
  *  * a host switch invalidates it ([forHost]);
  *  * a sheet reopen on the same host keeps it (the switcher reads its cache, it does not
  *    silently forget what the last probe proved);
@@ -23,10 +23,10 @@ package com.hermesvox
 object ProfileRefusals {
 
     /** What caused the probe that produced a refusal. */
-    enum class Origin(val token: String) {
-        REFRESH("refresh"),
-        CONNECT("connect"),
-        REPROBE("reprobe"),
+    enum class Origin {
+        REFRESH,
+        CONNECT,
+        REPROBE,
     }
 
     /** One refused saved profile: the row's identity and the probe's answer. */
@@ -52,13 +52,6 @@ object ProfileRefusals {
             val e = entries[key(p.url)] ?: return false
             return e.url == HostProfiles.address(p.url) && e.keyEnc == p.keyEnc
         }
-
-        fun entryFor(p: Profiles.Profile): Entry? {
-            val e = entries[key(p.url)] ?: return null
-            return e.takeIf { it.url == HostProfiles.address(p.url) && it.keyEnc == p.keyEnc }
-        }
-
-        val refusedNames: List<String> get() = entries.values.map { it.name }
     }
 
     /** The host a snapshot belongs to: scheme, host and port, never the profile path. */
@@ -66,8 +59,6 @@ object ProfileRefusals {
 
     /** The snapshot key for a profile address: normalised and case-insensitive. */
     fun key(url: String): String = HostProfiles.address(url).lowercase()
-
-    fun empty(host: String = ""): Snapshot = Snapshot(host)
 
     /**
      * Keep [snapshot] only while [base] is still the same host; a host switch invalidates it.
@@ -77,9 +68,6 @@ object ProfileRefusals {
         val host = hostOf(base)
         return if (snapshot.host == host) snapshot else Snapshot(host)
     }
-
-    /** A new refresh starts with no refusal: only the probes of this refresh may set one. */
-    fun invalidate(base: String): Snapshot = Snapshot(hostOf(base))
 
     /**
      * Fold one completed probe pass into a fresh snapshot for [host]. Only a saved profile
@@ -96,6 +84,8 @@ object ProfileRefusals {
     ): Snapshot {
         val entries = linkedMapOf<String, Entry>()
         for (p in local) {
+            // Another gateway's same-named profile is not this host's refusal.
+            if (host.isNotBlank() && hostOf(p.url) != host) continue
             val outcome = outcomeFor(p, probed, probes) ?: continue
             if (outcome.reachable || !outcome.keyRefused) continue
             entries[key(p.url)] = Entry(
@@ -145,12 +135,15 @@ object ProfileRefusals {
         probed: Map<String, ProfilesAsk.Probed>,
         probes: List<ProfilesAsk.Probe>,
     ): ProfilesAsk.Probed? {
-        probed[p.name]?.let { return it }
-        probed.entries.firstOrNull { it.key.equals(p.name, ignoreCase = true) }?.let { return it.value }
-        val addr = HostProfiles.address(p.url).lowercase()
-        val probe = probes.firstOrNull { HostProfiles.address(it.url).lowercase() == addr }
-            ?: return null
-        return probed[probe.name]
-            ?: probed.entries.firstOrNull { it.key.equals(probe.name, ignoreCase = true) }?.value
+        fun byName(name: String): ProfilesAsk.Probed? =
+            probed[name]
+                ?: probed.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+        if (probes.isNotEmpty()) {
+            val addr = HostProfiles.address(p.url).lowercase()
+            val probe = probes.firstOrNull { HostProfiles.address(it.url).lowercase() == addr }
+                ?: return null
+            return byName(probe.name)
+        }
+        return byName(p.name)
     }
 }

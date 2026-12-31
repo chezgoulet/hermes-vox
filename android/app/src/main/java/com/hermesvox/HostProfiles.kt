@@ -258,7 +258,11 @@ object HostProfiles {
             val name = s.name.trim()
             if (name.isEmpty() || name.length > Profiles.NAME_MAX) continue   // cannot be saved
             val proving = proved(name)
-            val i = out.indexOfFirst { it.name.equals(name, ignoreCase = true) }
+            // A same-named profile on another host is not this host's profile and must
+            // neither receive this host's proved key nor block the address match below.
+            val i = out.indexOfFirst {
+                it.name.equals(name, ignoreCase = true) && sameOrigin(it.url, base)
+            }
             if (i >= 0) {
                 val e = out[i]
                 val rekeyed = if (proving.isNotBlank() && proving != e.keyEnc) e.copy(keyEnc = proving) else e

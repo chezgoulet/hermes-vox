@@ -65,8 +65,9 @@ class ProfileDialogs(
 
     /**
      * Saved profiles whose own key the last probe was refused (401/403). In-memory only:
-     * process death clears it, a refresh replaces it, a host switch invalidates it, a sheet
-     * reopen on the same host keeps it, and a changed key invalidates that row by identity.
+     * process death clears it, a Named answer's completed probes replace it, a host switch
+     * invalidates it, a sheet reopen on the same host keeps it, a failed refresh keeps it,
+     * and a changed key invalidates that row by identity.
      */
     @Volatile private var refusals: ProfileRefusals.Snapshot = ProfileRefusals.Snapshot()
 
@@ -298,10 +299,12 @@ class ProfileDialogs(
      * Re-probe one refused row. This deliberately bypasses [ProfilesAsk.decide]: it is not
      * an ask turn, so the 60 s refresh guard and the 15 min cache do not apply, and it must
      * not stamp `askedAt` (the ask cache's clock). A 200 clears the row's refusal; a
-     * 401/403 keeps it; any other failure clears the key-refusal claim because it is no
-     * longer proof of a refused key. Runs off the UI thread.
+     * 401/403 from the profile's own route keeps it; any other failure clears the
+     * key-refusal claim because it is no longer proof of a refused key. Runs off the UI
+     * thread, and its completion is ignored if the host changed or the row was removed or
+     * re-keyed while the probe was in flight.
      */
-    fun reprobe(p: Profiles.Profile) {
+    private fun reprobe(p: Profiles.Profile) {
         val activeEnc = prefs.getString(Profiles.K_KEY, "").orEmpty()
         val own = p.keyEnc
         val primary = own.ifBlank { activeEnc }
@@ -318,6 +321,16 @@ class ProfileDialogs(
         thread {
             val verdict = probeOneProfile(probe, local)
             activity.runOnUiThread {
+                val currentBase = prefs.getString(Profiles.K_URL, "").orEmpty().trim()
+                if (host.isBlank() || currentBase.isBlank() ||
+                    ProfileRefusals.hostOf(currentBase) != host) return@runOnUiThread
+                val saved = Profiles.find(list(), p.name)
+                val stillSaved = saved != null &&
+                    HostProfiles.address(saved.url).equals(
+                        HostProfiles.address(p.url), ignoreCase = true,
+                    ) &&
+                    saved.keyEnc == p.keyEnc
+                if (!stillSaved) return@runOnUiThread
                 refusals = ProfileRefusals.withProbe(
                     refusals, host, p, verdict, ProfileRefusals.Origin.REPROBE,
                 )
@@ -382,14 +395,13 @@ class ProfileDialogs(
         if (key.isBlank()) {
             // Nothing to authenticate with: the host was never asked, so it cannot be said
             // to have listed anything. Say the honest line and do not stamp the cache.
-            refusals = ProfileRefusals.invalidate(base)
             settle(ProfilesAsk.Result.Failed(ProfilesAsk.Failure.NO_BLOCK, -1), base, stored, "", 0L,
                 emptyMap(), -1, kind, answeredBy = "none", stamp = false)
             return
         }
         asking = true
-        // A new refresh replaces the last refusal snapshot; only this pass's probes may set one.
-        refusals = ProfileRefusals.invalidate(base)
+        // A Named answer's completed probes replace the refusal snapshot in settle(); a
+        // refresh with no answer keeps the last proven snapshot, mirroring `gone`.
         val local = seeded()
         val scope = SessionScope.normalize(prefs.getString(SessionScope.PREF, "").orEmpty())
         val model = prefs.getString(Profiles.K_MODEL, "").orEmpty()
@@ -481,10 +493,10 @@ class ProfileDialogs(
                 }
             }
             is ProfilesAsk.Result.Failed -> {
-                // Silence is not evidence that a profile is gone: the last proven view
-                // (`gone`) is kept, and only the line changes.
+                // Silence is not evidence that a profile is gone or its key unrefused: the
+                // last proven view (`gone` and the refusal snapshot) is kept; only the line
+                // changes. A Named answer's probes replace the snapshot above.
                 partial = null
-                refusals = ProfileRefusals.invalidate(base)
             }
         }
         answer = result
@@ -656,13 +668,19 @@ class ProfileDialogs(
                 // A probe is already the whole URL, `/v1/models` included. Appending there
                 // is how the picker came to ask `/v1/models/v1/models` and call a working
                 // profile unreachable.
-                val futures = batch.map { p ->
-                    pool.submit {
+                val jobs = batch.map { p ->
+                    val f = pool.submit {
                         out[p.name] = probeOneProfile(p, local)
                     }
+                    // The budget covers every key attempt and its possible root fallback:
+                    // a slow own→active chain must not time out after a completed refusal.
+                    val rootKeyPresent = ProfilesAsk.rootKeyEnc(
+                        local, HostProfiles.rootBase(p.url),
+                    ).isNotBlank()
+                    f to ProfilesAsk.probeBudgetMs(p, rootKeyPresent)
                 }
-                for (f in futures) {
-                    try { f.get(ProfilesAsk.PROBE_TIMEOUT_MS * 2L + 2_000L, TimeUnit.MILLISECONDS) }
+                for ((f, budget) in jobs) {
+                    try { f.get(budget, TimeUnit.MILLISECONDS) }
                     catch (_: Throwable) { /* the name stays absent = unavailable */ }
                 }
             }
@@ -683,40 +701,11 @@ class ProfileDialogs(
         local: List<Profiles.Profile>,
     ): ProfilesAsk.Probed {
         val t0 = System.currentTimeMillis()
-        val attempts = buildList {
-            if (p.keyEnc.isNotBlank()) add(p.keyEnc)
-            if (p.fallbackKeyEnc.isNotBlank() && p.fallbackKeyEnc != p.keyEnc) add(p.fallbackKeyEnc)
-        }.ifEmpty { listOf("") }
-        var last = ProfilesAsk.Probed(p.name, ProfilesAsk.hostOf(p.url), -1, "timeout")
-        var refusedVerdict: ProfilesAsk.Probed? = null
-        for (enc in attempts) {
-            val plain = GatewayKey.resolve(enc) { SecureStore.decrypt(it) }
-            val (code, body) = probeOnce(p.url, plain)
-            // Only a route that does not exist is re-asked at the root: the root answers
-            // 200 for any working gateway, so using it for every failure would turn a
-            // refused profile into a working one. The root fallback is the host root URL,
-            // not modelsUrl(p.url) (which is p.url itself), and carries the root profile's
-            // saved key, not the active connection key.
-            val rootUrl = p.rootUrl
-            val rootEnc = ProfilesAsk.rootKeyEnc(local, HostProfiles.rootBase(p.url))
-            val rootStatus = if (ProfilesAsk.rootProbeNeeded(code, body) && rootUrl != p.url &&
-                rootEnc.isNotBlank()) {
-                val rootPlain = GatewayKey.resolve(rootEnc) { SecureStore.decrypt(it) }
-                probeOnce(rootUrl, rootPlain).first
-            } else null
-            val verdict = ProfilesAsk.probeVerdict(
-                p.name, ProfilesAsk.hostOf(p.url), code, body, rootStatus, keyEnc = enc,
-            )
-            last = verdict
-            if (verdict.reachable) break
-            if (verdict.keyRefused && verdict.reason == "status") {
-                if (refusedVerdict == null) refusedVerdict = verdict
-                continue
-            }
-            break
-        }
-        val final = if (!last.reachable && !last.keyRefused && refusedVerdict != null)
-            refusedVerdict else last
+        val final = ProfilesAsk.runProbe(
+            p, local,
+            resolve = { enc -> GatewayKey.resolve(enc) { SecureStore.decrypt(it) } },
+            probeOnce = { url, key -> probeOnce(url, key) },
+        )
         VoxLog.d(ProfilesAsk.probeLine(final, System.currentTimeMillis() - t0))
         return final
     }

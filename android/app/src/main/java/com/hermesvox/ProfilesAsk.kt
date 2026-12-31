@@ -65,8 +65,11 @@ object ProfilesAsk {
     /** The ask's whole network budget. */
     const val TIMEOUT_MS = 45_000
 
-    /** One probe. A slow profile is unavailable, not a reason to hang the refresh. */
+    /** One probe leg. A slow profile is unavailable, not a reason to hang the refresh. */
     const val PROBE_TIMEOUT_MS = 10_000
+
+    /** Transport slack added on top of the per-leg timeout budget for one probe. */
+    const val PROBE_TIMEOUT_SLACK_MS = 2_000L
 
     /** At most eight probes in flight (SPEC §A: "at most 8 at a time"). */
     const val PROBE_CONCURRENCY = 8
@@ -492,8 +495,10 @@ object ProfilesAsk {
     ): List<Probe> = served.map { s ->
         val url = HostProfiles.modelsUrl(HostProfiles.urlFor(base, s.name, s.isDefault))
         val addr = HostProfiles.address(url).lowercase()
-        val saved = local.firstOrNull { p -> p.name.equals(s.name, ignoreCase = true) }
-            ?: local.firstOrNull { p -> HostProfiles.address(p.url).lowercase() == addr }
+        // The saved key belongs to the saved connection, which is its address — never a
+        // same-named profile on another gateway. A name match alone could send that host's
+        // credential here.
+        val saved = local.firstOrNull { p -> HostProfiles.address(p.url).lowercase() == addr }
         val own = saved?.keyEnc.orEmpty()
         val primary = own.ifBlank { activeKeyEnc }
         val fallback = if (own.isNotBlank() && own != activeKeyEnc) activeKeyEnc else ""
@@ -531,6 +536,29 @@ object ProfilesAsk {
     fun batches(probes: List<Probe>, size: Int = PROBE_CONCURRENCY): List<List<Probe>> =
         probes.chunked(size.coerceAtLeast(1))
 
+    /** The stored keys a single probe may try, in own→active order. */
+    private fun attemptsFor(p: Probe): List<String> = buildList {
+        if (p.keyEnc.isNotBlank()) add(p.keyEnc)
+        if (p.fallbackKeyEnc.isNotBlank() && p.fallbackKeyEnc != p.keyEnc) add(p.fallbackKeyEnc)
+    }.ifEmpty { listOf("") }
+
+    /**
+     * How many HTTP legs one probe can run at most: every key attempt asks the profile
+     * route, and may then ask the root once when a root profile key is available.
+     */
+    fun probeLegs(p: Probe, rootKeyPresent: Boolean): Int {
+        val perAttempt = if (rootKeyPresent && p.rootUrl.isNotBlank() && p.rootUrl != p.url) 2 else 1
+        return attemptsFor(p).size * perAttempt
+    }
+
+    /**
+     * The per-probe wait budget for the whole chain — not a fixed two-leg number. An
+     * own→active trial with a root fallback can run four legs; timing it out early would
+     * drop a completed key refusal and report the profile as merely unreachable.
+     */
+    fun probeBudgetMs(p: Probe, rootKeyPresent: Boolean): Long =
+        probeLegs(p, rootKeyPresent) * PROBE_TIMEOUT_MS.toLong() + PROBE_TIMEOUT_SLACK_MS
+
     /** A probe's verdict: a 200 is the only proof a profile is usable. */
     fun probeSucceeded(status: Int): Boolean = status == 200
 
@@ -551,8 +579,16 @@ object ProfilesAsk {
     ) {
         val reachable: Boolean get() = status == 200
 
-        /** 401/403 is the host refusing the credential, not the profile being unreachable. */
-        val keyRefused: Boolean get() = status == 401 || status == 403
+        /**
+         * 401/403 from **this profile's own route**: the host refused this profile's saved
+         * credential. A root-fallback 401/403 is the root profile's credential, not this one.
+         */
+        val keyRefused: Boolean get() =
+            (status == 401 || status == 403) && reason != "root-status"
+
+        /** 401/403 from the root fallback: the root credential was refused, not this profile's. */
+        val rootRefused: Boolean get() =
+            reason == "root-status" && (status == 401 || status == 403)
 
         /** Alias used by the picker's refused-row state and the refused accounting. */
         val refused: Boolean get() = keyRefused
@@ -601,6 +637,57 @@ object ProfilesAsk {
         rootStatus != null -> Probed(name, host, rootStatus, "root-status", keyEnc)
         profileStatus < 0 -> Probed(name, host, profileStatus, "timeout", keyEnc)
         else -> Probed(name, host, profileStatus, "status", keyEnc)
+    }
+
+    /**
+     * Run one probe's whole own→active trial chain against [probeOnce], resolving stored
+     * key forms through [resolve]. Pure so the trial order, root credential, and preserved
+     * refusal can be pinned off-device.
+     *
+     * The root fallback always carries the root profile's saved key ([rootKeyEnc]), never
+     * the active named profile's. A root 401/403 refuses the root credential; it neither
+     * marks this profile's saved key refused nor stops the own→active trial.
+     */
+    fun runProbe(
+        p: Probe,
+        local: List<Profiles.Profile>,
+        resolve: (String) -> String,
+        probeOnce: (String, String) -> Pair<Int, String>,
+    ): Probed {
+        val attempts = attemptsFor(p)
+        val host = hostOf(p.url)
+        var last = Probed(p.name, host, -1, "timeout")
+        var refusedVerdict: Probed? = null
+        val rootUrl = p.rootUrl
+        val rootEnc = rootKeyEnc(local, HostProfiles.rootBase(p.url))
+        for (enc in attempts) {
+            val plain = resolve(enc)
+            val (code, body) = probeOnce(p.url, plain)
+            // Only a route that does not exist is re-asked at the root: the root answers
+            // 200 for any working gateway, so using it for every failure would turn a
+            // refused profile into a working one. The root fallback is the host root URL,
+            // not modelsUrl(p.url) (which is p.url itself), and carries the root profile's
+            // saved key, not the active connection key.
+            val rootStatus = if (rootProbeNeeded(code, body) && rootUrl != p.url &&
+                rootEnc.isNotBlank()) {
+                val rootPlain = resolve(rootEnc)
+                probeOnce(rootUrl, rootPlain).first
+            } else null
+            val verdict = probeVerdict(
+                p.name, host, code, body, rootStatus, keyEnc = enc,
+            )
+            last = verdict
+            if (verdict.reachable) break
+            if (verdict.keyRefused || verdict.rootRefused) {
+                if (verdict.keyRefused && verdict.reason == "status" && refusedVerdict == null) {
+                    refusedVerdict = verdict
+                }
+                continue
+            }
+            break
+        }
+        return if (!last.reachable && !last.keyRefused && !last.rootRefused && refusedVerdict != null)
+            refusedVerdict else last
     }
 
     /** The one line a probe writes: no key, no route, no body — the host and the verdict. */

@@ -64,14 +64,26 @@ class ProfilePickerTest {
         // A host switch invalidates; a same-host sheet reopen keeps the proof.
         assertTrue(ProfileRefusals.forHost(snapshot, "https://other.example/p/home").entries.isEmpty())
         assertEquals(snapshot, ProfileRefusals.forHost(snapshot, "https://gw.example/p/work"))
-        // A refresh replaces the snapshot with an empty one before its probes set anything.
-        assertTrue(ProfileRefusals.invalidate(home.url).entries.isEmpty())
+        // A Named answer's completed probes replace the snapshot: an empty probe pass clears it.
+        val replaced = ProfileRefusals.fromProbes(
+            ProfileRefusals.hostOf(home.url), listOf(home), emptyMap(),
+            ProfileRefusals.Origin.REFRESH,
+        )
+        assertTrue(replaced.entries.isEmpty())
         // A connect-ask origin is recorded, not lost.
         val connect = ProfileRefusals.fromProbes(
             ProfileRefusals.hostOf(home.url), listOf(home), refused,
             ProfileRefusals.Origin.CONNECT,
         )
-        assertEquals(ProfileRefusals.Origin.CONNECT, connect.entryFor(home)!!.origin)
+        assertEquals(ProfileRefusals.Origin.CONNECT, connect.entries.values.single().origin)
+        // A same-named profile on another host is never marked refused by this host's probe.
+        val other = Profiles.Profile("home", "https://other.example/p/home", "enc:other")
+        val scoped = ProfileRefusals.fromProbes(
+            ProfileRefusals.hostOf(home.url), listOf(home, other), refused,
+            ProfileRefusals.Origin.REFRESH,
+        )
+        assertTrue(scoped.isRefused(home))
+        assertFalse(scoped.isRefused(other))
         // A targeted re-probe: 401 keeps the refusal, 200 clears it.
         val still = ProfileRefusals.withProbe(snapshot, snapshot.host, home,
             ProfilesAsk.Probed("home", "gw.example", 401, "status", "enc:home"),
@@ -106,6 +118,20 @@ class ProfilePickerTest {
         assertFalse(reprobe.contains("ProfilesAsk.decide"))
         assertFalse(reprobe.contains("askedAt ="))
         assertTrue(reprobe.contains("probeOneProfile("))
+        assertTrue("re-probe checks the current host", reprobe.contains("ProfileRefusals.hostOf(currentBase) != host"))
+        assertTrue("re-probe checks the row is still saved", reprobe.contains("val stillSaved = saved != null"))
+    }
+
+    /** A failed refresh keeps the last proven refusal snapshot; only a Named answer replaces it. */
+    @Test fun a_failed_refresh_does_not_erase_a_proven_refusal() {
+        val failed = dialogs.substringAfter("is ProfilesAsk.Result.Failed -> {")
+            .substringBefore("answer = result")
+        assertFalse("a Failed settle must not invalidate refusals",
+            failed.contains("ProfileRefusals"))
+        val refresh = dialogs.substringAfter("fun refreshFromHost(")
+            .substringBefore("/** Run a refresh that was deferred")
+        assertFalse("a refresh start must not invalidate refusals",
+            refresh.contains("ProfileRefusals.invalidate"))
     }
 
     /** The one row grammar is unchanged: title, one line, an IN USE chip, and a tap that switches. */

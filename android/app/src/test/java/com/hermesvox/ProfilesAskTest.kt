@@ -633,20 +633,148 @@ class ProfilesAskTest {
         assertEquals(401, root401.status)
         assertEquals("root-status", root401.reason)
         assertFalse(root401.reachable)
-        assertTrue(root401.keyRefused)
+        // That 401 is the root profile's credential being refused, not the named profile's
+        // saved key: it must not mark this row `key refused`.
+        assertFalse(root401.keyRefused)
+        assertTrue(root401.rootRefused)
+        assertFalse(root401.refused)
         // The profile's own 401/403 beats any root 200 a caller might hand in.
         val own401 = ProfilesAsk.probeVerdict("work", "gw.example", 401, "", rootStatus = 200)
         assertEquals(401, own401.status)
         assertEquals("status", own401.reason)
         assertFalse(own401.reachable)
+        assertTrue(own401.keyRefused)
+        assertFalse(own401.rootRefused)
         val own403 = ProfilesAsk.probeVerdict("work", "gw.example", 403, "", rootStatus = 200)
         assertEquals(403, own403.status)
         assertEquals("status", own403.reason)
+        assertTrue(own403.keyRefused)
         // A 404 with the host's missing-profile marker still wins over the root.
         val missing = ProfilesAsk.probeVerdict("work", "gw.example", 404,
             "Unknown or unconfigured profile", rootStatus = 200)
         assertEquals("unknown-profile", missing.reason)
         assertFalse(missing.reachable)
+    }
+
+    @Test fun probesUseSavedKeysByAddressNeverByNameAcrossHosts() {
+        val other = Profiles.Profile("work", "https://other.example/p/work", "enc:other")
+        val renamed = Profiles.Profile("Work Label", "$base/p/work", "enc:work")
+        val ps = ProfilesAsk.probes(
+            base,
+            listOf(HostProfiles.Served("work"), HostProfiles.Served("lab")),
+            listOf(other, renamed),
+            activeKeyEnc = "enc:active",
+        )
+        // The saved profile on this address still supplies its own key, whatever its label.
+        assertEquals("enc:work", ps[0].keyEnc)
+        assertEquals("enc:active", ps[0].fallbackKeyEnc)
+        // The same-named profile on another host does not supply a key to this host.
+        assertEquals("enc:active", ps[1].keyEnc)
+        assertEquals("", ps[1].fallbackKeyEnc)
+        val onlyOther = ProfilesAsk.probes(
+            base, listOf(HostProfiles.Served("work")), listOf(other), "enc:active",
+        ).single()
+        assertEquals("enc:active", onlyOther.keyEnc)
+        assertFalse(onlyOther.keyEnc == "enc:other")
+    }
+
+    @Test fun aProbeBudgetCoversEveryAttemptAndRootFallbackLeg() {
+        val two = ProfilesAsk.Probe(
+            "work", "$base/p/work/v1/models", false,
+            keyEnc = "enc:own", fallbackKeyEnc = "enc:active",
+        )
+        assertEquals(4, ProfilesAsk.probeLegs(two, rootKeyPresent = true))
+        assertEquals(
+            4L * ProfilesAsk.PROBE_TIMEOUT_MS + ProfilesAsk.PROBE_TIMEOUT_SLACK_MS,
+            ProfilesAsk.probeBudgetMs(two, rootKeyPresent = true),
+        )
+        // The old fixed 22 s (two-leg) budget would drop a completed 401-then-fallback
+        // refusal on a slow gateway and report the profile as merely unreachable.
+        assertTrue(
+            ProfilesAsk.probeBudgetMs(two, rootKeyPresent = true) >
+                ProfilesAsk.PROBE_TIMEOUT_MS * 2L + 2_000L,
+        )
+        assertEquals(2, ProfilesAsk.probeLegs(two, rootKeyPresent = false))
+        val one = ProfilesAsk.Probe("work", "$base/p/work/v1/models", false, keyEnc = "enc:own")
+        assertEquals(2, ProfilesAsk.probeLegs(one, rootKeyPresent = true))
+        // A probe at the host root never adds a root-fallback leg onto itself.
+        val root = ProfilesAsk.Probe("default", "$base/v1/models", true, keyEnc = "enc:own")
+        assertEquals(1, ProfilesAsk.probeLegs(root, rootKeyPresent = true))
+    }
+
+    @Test fun anOwnKeyRefusalSurvivesASlowFallbackAttempt() {
+        val probe = ProfilesAsk.Probe(
+            "work", "$base/p/work/v1/models", false,
+            keyEnc = "enc:own", fallbackKeyEnc = "enc:active",
+        )
+        val keys = mutableListOf<String>()
+        val verdict = ProfilesAsk.runProbe(
+            probe, emptyList(), { it.removePrefix("enc:") },
+            { _, key ->
+                keys += key
+                if (key == "own") 401 to "" else -1 to ""
+            },
+        )
+        assertEquals(listOf("own", "active"), keys)
+        assertTrue(verdict.keyRefused)
+        assertEquals(401, verdict.status)
+        assertEquals("status", verdict.reason)
+        assertEquals("enc:own", verdict.keyEnc)
+    }
+
+    @Test fun theRootFallbackUsesTheRootProfilesKeyAndARootRefusalDoesNotStopTheTrial() {
+        val local = listOf(
+            Profiles.Profile("root", base, "enc:root"),
+            Profiles.Profile("work", "$base/p/work", "enc:own"),
+        )
+        val probe = ProfilesAsk.Probe(
+            "work", "$base/p/work/v1/models", false,
+            keyEnc = "enc:own", fallbackKeyEnc = "enc:active",
+        )
+        val calls = mutableListOf<Pair<String, String>>()
+        val verdict = ProfilesAsk.runProbe(
+            probe, local, { it.removePrefix("enc:") },
+            { url, key ->
+                calls += url to key
+                when {
+                    url == probe.url && key == "own" -> 404 to "{\"detail\":\"Not Found\"}"
+                    url == probe.rootUrl && key == "root" -> 401 to ""
+                    url == probe.url && key == "active" -> 200 to ""
+                    else -> 500 to ""
+                }
+            },
+        )
+        assertEquals(listOf(
+            probe.url to "own",
+            probe.rootUrl to "root",
+            probe.url to "active",
+        ), calls)
+        assertTrue(verdict.reachable)
+        assertEquals("profile-route", verdict.reason)
+        assertEquals("enc:active", verdict.keyEnc)
+        assertFalse(calls.any { it.first == probe.rootUrl && it.second == "active" })
+    }
+
+    @Test fun aRootRefusalAloneIsNotRecordedAsThisProfilesRefusedKey() {
+        val local = listOf(
+            Profiles.Profile("root", base, "enc:root"),
+            Profiles.Profile("work", "$base/p/work", "enc:own"),
+        )
+        val probe = ProfilesAsk.Probe("work", "$base/p/work/v1/models", false, keyEnc = "enc:own")
+        val verdict = ProfilesAsk.runProbe(
+            probe, local, { it.removePrefix("enc:") },
+            { url, _ -> if (url == probe.url) 404 to "{\"detail\":\"Not Found\"}" else 401 to "" },
+        )
+        assertEquals("root-status", verdict.reason)
+        assertEquals(401, verdict.status)
+        assertFalse(verdict.keyRefused)
+        assertTrue(verdict.rootRefused)
+        val snapshot = ProfileRefusals.fromProbes(
+            ProfileRefusals.hostOf(base), local, mapOf("work" to verdict),
+            ProfileRefusals.Origin.REFRESH, listOf(probe),
+        )
+        assertFalse(snapshot.isRefused(local.last()))
+        assertTrue(snapshot.entries.isEmpty())
     }
 
     @Test fun aStaleSavedKeyIsRepairedByTheActiveKeyThatProvesTheProfile() {
