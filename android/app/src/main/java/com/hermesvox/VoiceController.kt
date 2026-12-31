@@ -1005,8 +1005,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                     VoxLog.w("event=capture-continuous skip reason=no-live-stream")
                 if (semanticOn && semantic == null)
                     VoxLog.w("event=endpoint-semantic skip reason=no-continuous-capture")
-                VoxLog.d("event=capture-continuous on=$continuous partialMs=${ContinuousCapture.cadenceMs(continuous)} " +
-                    "semantic=${semantic?.eagerness?.key ?: "off"} session=${micSession.sessionId}")
+                VoxLog.d("event=capture-continuous on=$continuous partialMs=${ContinuousCapture.cadenceMs(continuous)} semantic=${semantic?.eagerness?.key ?: "off"} session=${micSession.sessionId}")
                 // #245 — acknowledgements while the caller talks. A Presence setting, and only
                 // on continuous capture: a pause inside an utterance is not observable at 900 ms.
                 val turnTaking = AlphaGate.allows(context, AlphaGate.FeatureSet.PRESENCE)
@@ -1196,8 +1195,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                                             // partials or delay long turns (device RTF pending).
                                             if (!provisionalBudgetLogged) {
                                                 provisionalBudgetLogged = true
-                                                VoxLog.d("event=endpoint-provisional action=skip seg=$segId " +
-                                                    "reason=copy-budget audioMs=${seg.size * 1000L / sr}")
+                                                VoxLog.d("event=endpoint-provisional action=skip seg=$segId reason=copy-budget audioMs=${seg.size * 1000L / sr}")
                                             }
                                         } else {
                                             val snap = provisional.onProvisional(
@@ -1211,23 +1209,19 @@ class VoiceController(private val context: Context, private val session: HermesS
                                                     VoxLog.w("event=endpoint-provisional action=skip seg=$segId reason=decode-busy")
                                                 } else {
                                                     val copy = seg.subList(0, snap.audioEndSample).toFloatArray()
-                                                    VoxLog.d("event=endpoint-provisional action=snapshot seg=$segId " +
-                                                        "audioEndSample=${snap.audioEndSample} silenceMs=${snap.silenceMs} " +
-                                                        "stableMs=${snap.stableMs} textChars=${snap.text.length}")
+                                                    VoxLog.d("event=endpoint-provisional action=snapshot seg=$segId audioEndSample=${snap.audioEndSample} silenceMs=${snap.silenceMs} stableMs=${snap.stableMs} textChars=${snap.text.length}")
                                                     val submitted = execSubmit {
                                                         try {
                                                             val t0 = android.os.SystemClock.uptimeMillis()
                                                             val decoded = try {
                                                                 stt?.transcribeWhole(copy, sr)?.trim()
                                                             } catch (e: Throwable) {
-                                                                VoxLog.e("transcribe: ${e.message}"); null
+                                                                VoxLog.e("transcribe:" + " " + e.message); null
                                                             }
                                                             val took = android.os.SystemClock.uptimeMillis() - t0
                                                             val accepted = provisional.onDecoded(
                                                                 snap.segId, snap.audioEndSample, decoded, took)
-                                                            VoxLog.d("event=stt-provisional seg=${snap.segId} " +
-                                                                "accepted=$accepted decodeMs=$took " +
-                                                                "textChars=${decoded?.length ?: 0}")
+                                                            VoxLog.d("event=stt-provisional seg=${snap.segId} accepted=$accepted decodeMs=$took textChars=${decoded?.length ?: 0}")
                                                         } finally {
                                                             provisional.endCopyDecode()
                                                         }
@@ -1497,8 +1491,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                         if (!continuous) stopRecorder("turn-end")
                         continue
                     }
-                    VoxLog.d("event=endpoint-commit seg=$segId chars=${cleaned.length} " +
-                        "source=${if (provisionalText != null) "provisional" else if (reused) "partial" else "whole"}")
+                    VoxLog.d("event=endpoint-commit seg=$segId chars=${cleaned.length} source=${if (provisionalText != null) "provisional" else if (reused) "partial" else "whole"}")
                     // HARD SPEAK-GATE: block until the reply AND its speech finish.
                     turnDone = java.util.concurrent.CountDownLatch(1)
                     val latch = turnDone

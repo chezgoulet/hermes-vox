@@ -104,8 +104,10 @@ class MicSession(val sessionId: Int) {
         lastStopReason = reason
     }
 
-    fun summary(): String =
-        "session=$sessionId starts=$starts stops=$stops lastStart=$lastStartReason lastStop=$lastStopReason"
+    fun summary(): String = listOf(
+        "session=$sessionId", "starts=$starts", "stops=$stops",
+        "lastStart=$lastStartReason", "lastStop=$lastStopReason",
+    ).joinToString(" ")
 }
 
 /**
