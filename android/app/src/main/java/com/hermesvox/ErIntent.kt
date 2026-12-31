@@ -89,7 +89,7 @@ object ErIntent {
             "je veux demander", "un instant", "annule",
         ),
         "es" to listOf(
-            "para", "detente", "detente", "olvídalo", "olvidalo", "olvida eso",
+            "para", "detente", "olvídalo", "olvidalo", "olvida eso",
             "en realidad", "espera", "no espera", "cambia", "mejor", "qué?",
             "que?", "perdona", "déjame preguntar", "dejame preguntar",
             "quiero preguntar", "un momento", "cancela",

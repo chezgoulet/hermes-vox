@@ -1305,6 +1305,7 @@ class SettingsActivity : AppCompatActivity() {
      *  library to lose them into.
      */
     private fun memoryBudgetDialog() {
+        val locale = AppLocale.current(this, prefs)
         val kv = MemoryBudget.kvTokens(prefs.getInt(MemoryBudget.PREF_KV_TOKENS, MemoryBudget.KV_DEFAULT))
         val unloadOn = prefs.getBoolean(MemoryBudget.PREF_UNLOAD, false)
         var delayMin = MemoryBudget.unloadDelayMinutes(
@@ -1332,7 +1333,7 @@ class SettingsActivity : AppCompatActivity() {
         MemoryBudget.KV_CHOICES.forEach { tokens ->
             val rb = android.widget.RadioButton(this).apply {
                 id = android.view.View.generateViewId()
-                text = MemoryBudget.kvLabel(tokens)
+                text = MemoryBudget.kvLabel(tokens, locale)
                 isChecked = tokens == kv
                 setPadding(0, pad / 4, 0, 0)
             }
@@ -1342,14 +1343,14 @@ class SettingsActivity : AppCompatActivity() {
         box.addView(group)
 
         val unloadSw = SwitchCompat(this).apply {
-            text = MemoryBudget.unloadLabel(unloadChecked)
+            text = MemoryBudget.unloadLabel(unloadChecked, locale)
             isChecked = unloadChecked
             setPadding(0, pad / 2, 0, 0)
         }
         box.addView(unloadSw)
 
         val delayRow = TextView(this).apply {
-            text = MemoryBudget.delayLabel(delayMin)
+            text = MemoryBudget.delayLabel(delayMin, locale)
             textSize = 15f
             setPadding(0, pad, 0, 0)
         }
@@ -1360,38 +1361,38 @@ class SettingsActivity : AppCompatActivity() {
         // All three are off/absent by default: a phone with no pref behaves as 0.9.1.
         var hearsOn = MemoryBudget.hears(prefs.getBoolean(MemoryBudget.PREF_HEARS, true))
         val hearsSw = SwitchCompat(this).apply {
-            text = MemoryBudget.hearsLabel(hearsOn)
+            text = MemoryBudget.hearsLabel(hearsOn, locale)
             isChecked = hearsOn
             setPadding(0, pad / 2, 0, 0)
         }
         box.addView(hearsSw)
-        hearsSw.setOnCheckedChangeListener { _, on -> hearsOn = on; hearsSw.text = MemoryBudget.hearsLabel(on) }
+        hearsSw.setOnCheckedChangeListener { _, on -> hearsOn = on; hearsSw.text = MemoryBudget.hearsLabel(on, locale) }
 
         var lazyOn = !MemoryBudget.lazyLoad(prefs.getBoolean(MemoryBudget.PREF_LAZY_LOAD, false))
         val lazySw = SwitchCompat(this).apply {
-            text = MemoryBudget.lazyLabel(lazyOn)
+            text = MemoryBudget.lazyLabel(lazyOn, locale)
             isChecked = lazyOn
             setPadding(0, pad / 2, 0, 0)
         }
         box.addView(lazySw)
-        lazySw.setOnCheckedChangeListener { _, on -> lazyOn = on; lazySw.text = MemoryBudget.lazyLabel(on) }
+        lazySw.setOnCheckedChangeListener { _, on -> lazyOn = on; lazySw.text = MemoryBudget.lazyLabel(on, locale) }
 
         var openMin = MemoryBudget.idleOpenMinutes(
             prefs.getInt(MemoryBudget.PREF_IDLE_OPEN_MIN, 0))
         val openRow = TextView(this).apply {
-            text = MemoryBudget.idleOpenLabel(openMin)
+            text = MemoryBudget.idleOpenLabel(openMin, locale)
             textSize = 15f
             setPadding(0, pad, 0, 0)
         }
         box.addView(openRow)
         openRow.setOnClickListener {
             val choices = intArrayOf(0, 2, 5, 10, 30)
-            val labels = choices.map { MemoryBudget.idleOpenLabel(it) }.toTypedArray()
+            val labels = choices.map { MemoryBudget.idleOpenLabel(it, locale) }.toTypedArray()
             AlertDialog.Builder(this@SettingsActivity)
                 .setTitle(R.string.hv_s_release_open_title)
                 .setSingleChoiceItems(labels, choices.indexOf(openMin).coerceAtLeast(0)) { dd, which ->
                     openMin = choices[which]
-                    openRow.text = MemoryBudget.idleOpenLabel(openMin)
+                    openRow.text = MemoryBudget.idleOpenLabel(openMin, locale)
                     dd.dismiss()
                 }
                 .setNegativeButton(android.R.string.cancel, null)
@@ -1402,16 +1403,16 @@ class SettingsActivity : AppCompatActivity() {
         // turns the other off, so the arm that is measured is the arm that is shown.
         unloadSw.setOnCheckedChangeListener { _, on ->
             unloadChecked = on
-            unloadSw.text = MemoryBudget.unloadLabel(on)
-            if (on && delayMin != 0) { delayMin = 0; delayRow.text = MemoryBudget.delayLabel(0) }
+            unloadSw.text = MemoryBudget.unloadLabel(on, locale)
+            if (on && delayMin != 0) { delayMin = 0; delayRow.text = MemoryBudget.delayLabel(0, locale) }
         }
         delayRow.setOnClickListener {
-            val labels = MemoryBudget.DELAY_CHOICES.map { MemoryBudget.delayLabel(it) }.toTypedArray()
+            val labels = MemoryBudget.DELAY_CHOICES.map { MemoryBudget.delayLabel(it, locale) }.toTypedArray()
             AlertDialog.Builder(this@SettingsActivity)
                 .setTitle(R.string.hv_s_idle_release_title)
                 .setSingleChoiceItems(labels, MemoryBudget.DELAY_CHOICES.indexOf(delayMin).coerceAtLeast(0)) { dd, which ->
                     delayMin = MemoryBudget.DELAY_CHOICES[which]
-                    delayRow.text = MemoryBudget.delayLabel(delayMin)
+                    delayRow.text = MemoryBudget.delayLabel(delayMin, locale)
                     if (delayMin > 0 && unloadChecked) {
                         unloadChecked = false
                         unloadSw.isChecked = false
@@ -1439,8 +1440,8 @@ class SettingsActivity : AppCompatActivity() {
                     "idleMin=$delayMin hears=$hearsOn loadAtLaunch=$lazyOn idleOpenMin=$openMin")
                 Toast.makeText(this,
                     getString(R.string.hv_s_kv_toast, choice,
-                        MemoryBudget.delayLabel(delayMin, AppLocale.current(this, prefs)),
-                        MemoryBudget.idleOpenLabel(openMin, AppLocale.current(this, prefs))),
+                        MemoryBudget.delayLabel(delayMin, locale),
+                        MemoryBudget.idleOpenLabel(openMin, locale)),
                     Toast.LENGTH_LONG).show()
             }
             .setNegativeButton(android.R.string.cancel, null)
@@ -1485,14 +1486,16 @@ class SettingsActivity : AppCompatActivity() {
     /** The language row's picker: only reachable while the recogniser is multilingual
      *  (the row itself is hidden otherwise — [refreshSttLanguageRow]). */
     private fun pickSttLanguage() {
-        val labels = SttLanguage.CHOICES.map { it.label }.toTypedArray()
-        val codes = SttLanguage.CHOICES.map { it.code }
+        val locale = AppLocale.current(this, prefs)
+        val choices = SttLanguage.choices(locale)
+        val labels = choices.map { it.label }.toTypedArray()
+        val codes = choices.map { it.code }
         val cur = prefs.getString(ModelCatalog.KEY_STT_LANGUAGE, SttLanguage.AUTO).orEmpty().trim().lowercase()
         AlertDialog.Builder(this)
             .setTitle(R.string.hv_s_spoken_language_title)
             .setSingleChoiceItems(labels, codes.indexOf(cur).coerceAtLeast(0)) { d, which ->
                 prefs.edit().putString(ModelCatalog.KEY_STT_LANGUAGE, codes[which]).apply()
-                findViewById<TextView>(R.id.set_stt_language_val).text = SttLanguage.label(codes[which])
+                findViewById<TextView>(R.id.set_stt_language_val).text = SttLanguage.label(codes[which], locale)
                 d.dismiss()
                 Toast.makeText(this, "Applies on the next voice-model load", Toast.LENGTH_SHORT).show()
             }
@@ -1511,7 +1514,8 @@ class SettingsActivity : AppCompatActivity() {
         )
         row.visibility = if (visible) android.view.View.VISIBLE else android.view.View.GONE
         findViewById<TextView>(R.id.set_stt_language_val)?.text =
-            SttLanguage.label(prefs.getString(ModelCatalog.KEY_STT_LANGUAGE, SttLanguage.AUTO))
+            SttLanguage.label(prefs.getString(ModelCatalog.KEY_STT_LANGUAGE, SttLanguage.AUTO),
+                AppLocale.current(this, prefs))
     }
 
     /** The stored language cannot be decoded by the selected recogniser. Offer the
@@ -1521,16 +1525,17 @@ class SettingsActivity : AppCompatActivity() {
         val shipped = prefs.getString(ModelCatalog.KEY_STT_MODEL, ModelCatalog.DEFAULT_STT_MODEL)
         val stream = prefs.getString(ModelCatalog.KEY_STT_STREAM_MODEL, "")
         val code = prefs.getString(ModelCatalog.KEY_STT_LANGUAGE, SttLanguage.AUTO).orEmpty()
-        if (!SttLanguage.englishOnlyMismatch(shipped, stream, code, AppLocale.current(this, prefs))) return
+        val locale = AppLocale.current(this, prefs)
+        if (!SttLanguage.englishOnlyMismatch(shipped, stream, code, locale)) return
         val model = SttLanguage.chosenModel(shipped, stream)
         val sibling = ModelCatalog.blessed.firstOrNull { it.id == SttLanguage.multilingualSibling(model) }
             ?: return
-        val size = ModelRowState.sizeLabel(sibling.sizeMB)
+        val size = ModelRowState.sizeLabel(sibling.sizeMB, locale)
         val current = sttModelLabel(model)
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.hv_s_stt_mismatch_title, current))
             .setMessage(getString(R.string.hv_s_stt_mismatch_msg,
-                SttLanguage.label(code, AppLocale.current(this, prefs)), current, sibling.name, size))
+                SttLanguage.label(code, locale), current, sibling.name, size))
             .setPositiveButton(getString(R.string.hv_s_use_model, sibling.name, size)) { _, _ ->
                 prefs.edit()
                     .putString(ModelCatalog.KEY_STT_MODEL, sibling.id)
@@ -1571,7 +1576,7 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.set_stt_val).text = sttBackendLabel(prefs.getString(ModelCatalog.KEY_STT_BACKEND, ModelCatalog.BACKEND_ONDEVICE) ?: ModelCatalog.BACKEND_ONDEVICE)
         findViewById<TextView>(R.id.set_stt_model_val).text = currentSttModelLabel()
         refreshSttLanguageRow()
-        findViewById<TextView>(R.id.set_stt_threads_val).text = VoxThreads.label(prefs.getInt(VoxThreads.PREF, VoxThreads.AUTO))
+        findViewById<TextView>(R.id.set_stt_threads_val).text = VoxThreads.label(prefs.getInt(VoxThreads.PREF, VoxThreads.AUTO), AppLocale.current(this, prefs))
         findViewById<TextView>(R.id.set_tts_val).text = label("tts", ModelCatalog.defaultTts(this))
         syncSpeakerRow()   // title + value follow the selected engine
         findViewById<TextView>(R.id.set_voice_val).text = deliveryLabel()

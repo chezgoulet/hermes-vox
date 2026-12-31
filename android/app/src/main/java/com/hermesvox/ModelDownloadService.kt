@@ -26,7 +26,7 @@ class ModelDownloadService : Service() {
     override fun onCreate() {
         super.onCreate()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val ch = NotificationChannel(CHANNEL, "Model downloads", NotificationManager.IMPORTANCE_LOW)
+            val ch = NotificationChannel(CHANNEL, getString(R.string.hv_dl_channel_name), NotificationManager.IMPORTANCE_LOW)
             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
         }
     }
@@ -63,6 +63,7 @@ class ModelDownloadService : Service() {
 
     private fun build(): Notification {
         val r = ModelDownloads.running()
+        val locale = AppLocale.current(this)
         val b = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(true)
@@ -70,7 +71,7 @@ class ModelDownloadService : Service() {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(PendingIntent.getActivity(this, 0,
                 Intent(this, ModelsActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
-        if (r == null) return b.setContentTitle("Hermes Vox").setContentText("Preparing downloads…").build()
+        if (r == null) return b.setContentTitle("Hermes Vox").setContentText(getString(R.string.hv_dl_preparing)).build()
         val (spec, st) = r
         // #120: the notification says WHAT the phone is doing (fetching / verifying /
         // unpacking), not just a percentage. The action is only useful while bytes can
@@ -79,7 +80,7 @@ class ModelDownloadService : Service() {
         val pausable = st is ModelDownloads.State.Running &&
             (st.phase == ModelDownloader.Phase.DOWNLOAD || st.phase == ModelDownloader.Phase.WAITING_NETWORK)
         if (pausable) {
-            b.addAction(0, "Pause", PendingIntent.getService(this, 1,
+            b.addAction(0, getString(R.string.hv_dl_pause), PendingIntent.getService(this, 1,
                 Intent(this, ModelDownloadService::class.java).setAction(ACTION_PAUSE), PendingIntent.FLAG_IMMUTABLE))
         }
         when (st) {
@@ -87,18 +88,18 @@ class ModelDownloadService : Service() {
                 ModelDownloader.Phase.DOWNLOAD -> {
                     val pct = if (st.total > 0) (st.done * 100 / st.total).toInt() else 0
                     b.setProgress(100, pct, st.total <= 0)
-                        .setContentText(ModelProgress.fetching(st.done, st.total))
+                        .setContentText(ModelProgress.fetching(st.done, st.total, locale))
                 }
                 ModelDownloader.Phase.WAITING_NETWORK -> b.setProgress(0, 0, true)
-                    .setContentText(ModelProgress.waiting(st.done))
+                    .setContentText(ModelProgress.waiting(st.done, locale))
                 ModelDownloader.Phase.VERIFY -> b.setProgress(0, 0, true)
-                    .setContentText(ModelProgress.verifying())
+                    .setContentText(ModelProgress.verifying(locale))
                 ModelDownloader.Phase.UNPACK -> b.setProgress(0, 0, true)
-                    .setContentText(ModelProgress.unpacking())
+                    .setContentText(ModelProgress.unpacking(locale))
             }
             is ModelDownloads.State.Paused -> b.setProgress(0, 0, true)
-                .setContentText(ModelProgress.paused(st.done, st.reason))
-            else -> b.setProgress(0, 0, true).setContentText("Starting…")
+                .setContentText(ModelProgress.paused(st.done, st.reason, locale))
+            else -> b.setProgress(0, 0, true).setContentText(getString(R.string.hv_dl_starting))
         }
         return b.build()
     }

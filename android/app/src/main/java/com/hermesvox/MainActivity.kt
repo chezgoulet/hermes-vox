@@ -2441,6 +2441,9 @@ open class MainActivity : AppCompatActivity() {
             val icon = CommandGlyph.current(this@MainActivity)
             setImageDrawable(CommandGlyph.drawable(this@MainActivity, icon))
             contentDescription = CommandGlyph.contentDescription(icon)
+            // Rebind the pinned label from resources so TalkBack announces the app
+            // language (fr/es); English hv_commands is the same "Commands".
+            contentDescription = getString(R.string.hv_commands)
         }
     }
 

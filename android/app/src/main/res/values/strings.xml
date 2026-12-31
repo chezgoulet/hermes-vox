@@ -652,4 +652,8 @@
     <string name="hv_shelf_being_blurb">Runs the optional on-device Presence layer — the being, its asides and its voice.</string>
     <string name="hv_shelf_other_title">Other — %1$s</string>
     <string name="hv_shelf_other_blurb">Not part of the voice pipeline; kept here so nothing is hidden.</string>
+    <string name="hv_dl_channel_name">Model downloads</string>
+    <string name="hv_dl_preparing">Preparing downloads…</string>
+    <string name="hv_dl_pause">Pause</string>
+    <string name="hv_dl_starting">Starting…</string>
 </resources>

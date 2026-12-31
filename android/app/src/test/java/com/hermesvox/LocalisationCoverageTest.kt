@@ -206,6 +206,86 @@ class LocalisationCoverageTest {
         assertEquals(WaitPrompt.Answer.KEEP, WaitPrompt.resolve("sigue esperando", "es"))
         assertEquals(WaitPrompt.Answer.STOP, WaitPrompt.resolve("arrête", "fr"))
         assertEquals(WaitPrompt.Answer.STOP, WaitPrompt.resolve("para", "es"))
+        assertEquals(Overlap.Kind.BACKCHANNEL, Overlap.classify("prends ton temps", "fr"))
+        assertEquals(Overlap.Kind.BACKCHANNEL, Overlap.classify("tomate tu tiempo", "es"))
+    }
+
+    @Test fun live_call_sites_wire_the_resolved_locale_into_helpers() {
+        val voice = File("src/main/java/com/hermesvox/VoiceController.kt").readText()
+        assertTrue("on-device approval voice must pass the resolved locale",
+            voice.contains("ApprovalVoice.resolve(said, request.choices, AppLocale.current(context))"))
+        assertTrue("platform approval voice must pass the resolved locale",
+            voice.contains("ApprovalVoice.resolve(text, request.choices, AppLocale.current(context))"))
+        assertTrue("barge carry classification must pass the resolved locale",
+            voice.contains("Overlap.classify(cleaned, AppLocale.current(context))"))
+        assertTrue("wait voice must pass the resolved locale",
+            voice.contains("WaitPrompt.resolve(text, AppLocale.current(context))"))
+
+        val overlap = File("src/main/java/com/hermesvox/Overlap.kt").readText()
+        assertTrue("Overlap.classify needs a locale parameter",
+            overlap.contains("fun classify(heard: String?, locale: String = AppLocale.FALLBACK)"))
+        assertTrue("Overlap must thread the locale into ErIntent",
+            overlap.contains("ErIntent.classify(t, locale)"))
+
+        val settings = File("src/main/java/com/hermesvox/SettingsActivity.kt").readText()
+        for (snippet in listOf(
+            "MemoryBudget.kvLabel(tokens, locale)",
+            "MemoryBudget.unloadLabel(unloadChecked, locale)",
+            "MemoryBudget.unloadLabel(on, locale)",
+            "MemoryBudget.delayLabel(delayMin, locale)",
+            "MemoryBudget.delayLabel(0, locale)",
+            "MemoryBudget.delayLabel(it, locale)",
+            "MemoryBudget.hearsLabel(hearsOn, locale)",
+            "MemoryBudget.hearsLabel(on, locale)",
+            "MemoryBudget.lazyLabel(lazyOn, locale)",
+            "MemoryBudget.lazyLabel(on, locale)",
+            "MemoryBudget.idleOpenLabel(openMin, locale)",
+            "MemoryBudget.idleOpenLabel(it, locale)",
+            "SttLanguage.choices(locale)",
+            "SttLanguage.label(codes[which], locale)",
+            "SttLanguage.label(prefs.getString(ModelCatalog.KEY_STT_LANGUAGE, SttLanguage.AUTO),",
+            "SttLanguage.label(code, locale)",
+            "ModelRowState.sizeLabel(sibling.sizeMB, locale)",
+            "VoxThreads.label(prefs.getInt(VoxThreads.PREF, VoxThreads.AUTO), AppLocale.current(this, prefs))",
+        )) {
+            assertTrue("SettingsActivity missing localised call: $snippet", settings.contains(snippet))
+        }
+        for (snippet in listOf(
+            "SttLanguage.CHOICES.map",
+            "MemoryBudget.kvLabel(tokens)",
+            "MemoryBudget.unloadLabel(unloadChecked)",
+            "MemoryBudget.delayLabel(delayMin)",
+            "MemoryBudget.hearsLabel(hearsOn)",
+            "MemoryBudget.lazyLabel(lazyOn)",
+            "MemoryBudget.idleOpenLabel(openMin)",
+            "ModelRowState.sizeLabel(sibling.sizeMB)",
+            "VoxThreads.label(prefs.getInt(VoxThreads.PREF, VoxThreads.AUTO))",
+            "SttLanguage.label(codes[which])",
+        )) {
+            assertFalse("SettingsActivity still has an unwired call: $snippet", settings.contains(snippet))
+        }
+
+        val downloads = File("src/main/java/com/hermesvox/ModelDownloadService.kt").readText()
+        assertTrue("download notification must resolve the app locale",
+            downloads.contains("val locale = AppLocale.current(this)"))
+        for (snippet in listOf(
+            "ModelProgress.fetching(st.done, st.total, locale)",
+            "ModelProgress.waiting(st.done, locale)",
+            "ModelProgress.verifying(locale)",
+            "ModelProgress.unpacking(locale)",
+            "ModelProgress.paused(st.done, st.reason, locale)",
+            "getString(R.string.hv_dl_pause)",
+            "getString(R.string.hv_dl_starting)",
+            "getString(R.string.hv_dl_preparing)",
+        )) {
+            assertTrue("ModelDownloadService missing localised text: $snippet", downloads.contains(snippet))
+        }
+        assertFalse("download notification still hardcodes Pause", downloads.contains("\"Pause\""))
+        assertFalse("download notification still hardcodes Starting", downloads.contains("\"Starting…\""))
+
+        val main = File("src/main/java/com/hermesvox/MainActivity.kt").readText()
+        assertTrue("Commands content description must be rebound from resources",
+            main.contains("contentDescription = getString(R.string.hv_commands)"))
     }
 
     @Test fun approval_and_wait_copy_is_localised_for_both_locales() {

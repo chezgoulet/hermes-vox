@@ -652,4 +652,8 @@
     <string name="hv_shelf_being_blurb">Ejecuta la capa opcional de presencia en el dispositivo: el ser, sus comentarios y su voz.</string>
     <string name="hv_shelf_other_title">Otro — %1$s</string>
     <string name="hv_shelf_other_blurb">No forma parte del proceso de voz; se conserva aquí para no ocultar nada.</string>
+    <string name="hv_dl_channel_name">Descargas de modelos</string>
+    <string name="hv_dl_preparing">Preparando descargas…</string>
+    <string name="hv_dl_pause">Pausa</string>
+    <string name="hv_dl_starting">Iniciando…</string>
 </resources>

@@ -159,7 +159,7 @@ internal object ApprovalVoice {
         ),
         "es" to setOf(
             "no", "nada", "no gracias", "deniega", "denegar", "rechaza", "rechazar",
-            "cancela", "cancelar", "para", "detente", "detente", "nunca", "bloquea",
+            "cancela", "cancelar", "para", "detente", "nunca", "bloquea",
             "bloquear", "ahora no", "no lo hagas", "no apruebes", "no aprobar",
         ),
     )

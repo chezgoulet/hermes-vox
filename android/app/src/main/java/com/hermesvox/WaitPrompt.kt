@@ -97,12 +97,12 @@ object WaitPrompt {
         "en" to KEEP,
         "fr" to setOf(
             "continue", "continuer", "poursuis", "poursuivre",
-            "attends", "attendre encore", "attends encore", "je t'attends",
+            "attendre encore", "je t'attends",
             "garde l'appel", "encore un peu", "vas-y", "oui", "oui continue",
             "oui attends", "reste ouvert", "rester ouvert", "je continue d'attendre",
         ),
         "es" to setOf(
-            "sigue", "seguir", "continúa", "continua", "espera", "esperar",
+            "sigue", "seguir", "continúa", "continua", "esperar",
             "sigo esperando", "un poco más", "un poco mas", "sí", "si",
             "sí continúa", "si continua", "sí espera", "si espera",
             "sigue esperando",

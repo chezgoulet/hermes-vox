@@ -652,4 +652,8 @@
     <string name="hv_shelf_being_blurb">Exécute la couche de présence facultative sur l\'appareil — l\'être, ses remarques et sa voix.</string>
     <string name="hv_shelf_other_title">Autre — %1$s</string>
     <string name="hv_shelf_other_blurb">Hors du pipeline vocal ; conservé ici pour que rien ne soit masqué.</string>
+    <string name="hv_dl_channel_name">Téléchargements de modèles</string>
+    <string name="hv_dl_preparing">Préparation des téléchargements…</string>
+    <string name="hv_dl_pause">Pause</string>
+    <string name="hv_dl_starting">Démarrage…</string>
 </resources>

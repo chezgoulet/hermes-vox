@@ -1359,7 +1359,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                     // continues the cut reply, a word or two stops and listens (no turn), a
                     // sentence is a new turn. Without it every carry is a turn, as before.
                     if (seeded != null && AlphaGate.allows(context, AlphaGate.FeatureSet.PRESENCE)) {
-                        val kind = Overlap.classify(cleaned)
+                        val kind = Overlap.classify(cleaned, AppLocale.current(context))
                         val nowAt = android.os.SystemClock.uptimeMillis()
                         val proceed = when (kind) {
                             Overlap.Kind.NEW_TURN -> true
@@ -2259,7 +2259,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                 }
                 val request = approvalGate.current()
                 if (request != null && !said.isNullOrBlank()) {
-                    val choice = ApprovalVoice.resolve(said, request.choices)
+                    val choice = ApprovalVoice.resolve(said, request.choices, AppLocale.current(context))
                     VoxLog.d("event=approval-voice ms=${android.os.SystemClock.uptimeMillis() - readAt} " +
                         "request=${request.key()} choice=${choice ?: "none"} " +
                         "text=${if (logTranscripts()) said.take(80) else "<hidden>"}")
