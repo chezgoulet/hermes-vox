@@ -119,7 +119,7 @@ has passed.
    `./gradlew --no-daemon -q clean assembleDebug testDebugUnitTest`.
 6. **The verification harnesses.** The gate requires the result files for
    `StreamParityTest`, `MtlsConfigTest`, `MtlsKeyManagerTest`, `MtlsHandshakeTest`,
-   `MtlsEntityTest` and `LiveGatewayTest`, and requires each to report a non-zero
+   `MtlsEntityTest`, `ServerTrustTest` and `LiveGatewayTest`, and requires each to report a non-zero
    test count with nothing skipped, failed or errored. A harness that silently stops
    running fails the gate instead of passing it.
 

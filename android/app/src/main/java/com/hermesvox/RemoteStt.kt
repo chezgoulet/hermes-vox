@@ -159,6 +159,16 @@ class RemoteStt(private val context: Context) : VoxStt {
         return SecureStore.decrypt(raw) ?: ""
     }
 
+    /** The server certificate approved for this server's origin applies here as it does to the
+     *  gateway. The gateway's client certificate does not: this is another service. */
+    private fun connection(url: String): HttpURLConnection {
+        val c = URL(url).openConnection() as HttpURLConnection
+        if (c is javax.net.ssl.HttpsURLConnection) {
+            com.hermesvox.core.ServerTrust.applyIfConfigured(c, url, prefs)
+        }
+        return c
+    }
+
     /** Async availability probe: GET {base}/v1/models then /api/v1/models, 3s
      *  timeouts; available = one returns HTTP 200. Never throws. */
     override fun init(onReady: (Boolean) -> Unit) {
@@ -170,7 +180,7 @@ class RemoteStt(private val context: Context) : VoxStt {
                 for (p in sttProbeUrls(base)) {
                     var code = -1
                     try {
-                        val c = URL(p).openConnection() as HttpURLConnection
+                        val c = connection(p)
                         try {
                             c.requestMethod = "GET"
                             c.connectTimeout = 3000
@@ -205,7 +215,7 @@ class RemoteStt(private val context: Context) : VoxStt {
         val body = multipartBody(model, wav, boundary)
         val t0 = android.os.SystemClock.uptimeMillis()
         return try {
-            val c = URL(endpoint).openConnection() as HttpURLConnection
+            val c = connection(endpoint)
             try {
                 c.requestMethod = "POST"
                 c.connectTimeout = 3000

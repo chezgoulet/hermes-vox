@@ -30,6 +30,7 @@ class SettingsActivity : AppCompatActivity() {
     private val prefs by lazy { getSharedPreferences("hv", Context.MODE_PRIVATE) }
     // WS1: which nested sub-view is currently shown (null = the Settings home list).
     private var currentSection: String? = null
+    private val certificatePicker = CertificateFilePicker(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (prefs.getString("theme", "system") == "dark") AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
@@ -452,6 +453,8 @@ class SettingsActivity : AppCompatActivity() {
             // nothing and describe a value unrelated to the profile being edited.
             (view as android.view.ViewGroup)
                 .addView(layoutInflater.inflate(R.layout.mtls_certificate, view, false))
+            // The server certificate is per origin too, and is added here for the same reason.
+            view.addView(layoutInflater.inflate(R.layout.server_certificate, view, false))
             val eurl = view.findViewById<EditText>(R.id.d_url)
             val emodel = view.findViewById<EditText>(R.id.d_model)
             val ekey = view.findViewById<EditText>(R.id.d_key)
@@ -475,6 +478,9 @@ class SettingsActivity : AppCompatActivity() {
             ekey.setText(SecureStore.decrypt(prefs.getString("key", "").orEmpty()).orEmpty())
             escope.setText(prefs.getString(SessionScope.PREF, "").orEmpty())
 
+            val serverTrustRow = ServerTrustRow(this, view.findViewById(R.id.server_cert_block), eurl, prefs, certificatePicker, deferWrites = true) {
+                refreshEntityVal()
+            }
             val initialOrigin = com.hermesvox.core.MtlsConfig.originOf(initialUrl)
             // The origin the certificate on screen was chosen FOR — not the origin the
             // address field happens to spell. An alias may only ever be set by an explicit
@@ -590,7 +596,8 @@ class SettingsActivity : AppCompatActivity() {
 
             val dlg = AlertDialog.Builder(this)
                 .setTitle(R.string.hv_entity_title)
-                .setView(view)
+                // Two certificate rows make this taller than a small screen with the keyboard up.
+                .setView(android.widget.ScrollView(this).apply { addView(view) })
                 .setPositiveButton(R.string.hv_save, null)
                 .setNegativeButton(R.string.hv_cancel, null)
                 .create()
@@ -638,6 +645,15 @@ class SettingsActivity : AppCompatActivity() {
                                 Toast.LENGTH_LONG).show()
                         }
                     }
+                    // #629: a server-certificate approval obeys the same rule, but stricter:
+                    // editing the address clears the old origin's approval too, and clears
+                    // the new origin's unless the user approved it again in this edit. The
+                    // row's Trust/Clear are deferred until Save, so commit them first; Cancel
+                    // leaves both the dialog and the stored approvals untouched.
+                    val approvedTrust = serverTrustRow.approvedOrigin()
+                    serverTrustRow.commit()
+                    com.hermesvox.core.ServerTrust.clearOnAddressEdit(
+                        prefs, initialOrigin, approvedTrust, finalOrigin)
                     // The display is not a setting: Save writes the connection, never
                     // the host-derived name back into the request route (`model`).
                     // L6: never a silent plaintext fallback — the save says so (SecureStore.seal).
@@ -1143,9 +1159,18 @@ class SettingsActivity : AppCompatActivity() {
                 " · no certificate (${reason.token})"
             else -> ""
         }
+        // #629: this origin is verified by a certificate the owner approved, not the system store.
+        val server = when {
+            origin == null || com.hermesvox.core.ServerTrust.stored(prefs, origin) == null -> ""
+            else -> {
+                val reason = com.hermesvox.core.ServerTrust.failureFor(origin)?.token
+                " · " + if (reason == null) getString(R.string.hv_server_cert_row_summary, "")
+                else getString(R.string.hv_server_cert_row_summary_reason, "", reason)
+            }
+        }
         // L6: while the stored key is plaintext (the Keystore refused it), the row says so.
         val plain = if (SecureStore.isDegraded(prefs.getString("key", null))) " · ${SecureStore.DEGRADED_TAG}" else ""
-        findViewById<TextView>(R.id.set_entity_val).text = "$u · ${storedEntityName()} · $who$mtls$plain"
+        findViewById<TextView>(R.id.set_entity_val).text = "$u · ${storedEntityName()} · $who$mtls$server$plain"
     }
 
     /** The host's adopted name, or the old `model` value until a verify gives one. */
@@ -1750,7 +1775,8 @@ class SettingsActivity : AppCompatActivity() {
     private fun bindSttRemote() {
         // Populate once BEFORE the watchers attach, so loading never writes back.
         loadSttRemoteFields()
-        bindRemoteTextField(R.id.stt_remote_url, KEY_STT_REMOTE_URL) { it.trim() }
+        val trustRow = ServerTrustRow(this, findViewById(R.id.server_cert_block), findViewById(R.id.stt_remote_url), prefs, certificatePicker)
+        bindRemoteUrlField(R.id.stt_remote_url, trustRow)
         bindRemoteTextField(R.id.stt_remote_model, KEY_STT_REMOTE_MODEL) { it.trim() }
         bindRemoteTextField(R.id.stt_remote_key, KEY_STT_REMOTE_KEY) { sealSttKey(it) }
         findViewById<LinearLayout>(R.id.row_test_stt_conn).setOnClickListener { testRemoteStt() }
@@ -1774,6 +1800,27 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<EditText>(R.id.stt_remote_url).setText(prefs.getString(KEY_STT_REMOTE_URL, ""))
         findViewById<EditText>(R.id.stt_remote_model).setText(prefs.getString(KEY_STT_REMOTE_MODEL, DEFAULT_REMOTE_MODEL))
         findViewById<EditText>(R.id.stt_remote_key).setText(SecureStore.decrypt(prefs.getString(KEY_STT_REMOTE_KEY, null) ?: "").orEmpty())
+    }
+
+    /** The remote STT address is live-saved, so an edit that changes its origin clears the
+     *  server-certificate approval for the old and replacement origins immediately (#629). */
+    private fun bindRemoteUrlField(editId: Int, trustRow: ServerTrustRow) {
+        findViewById<EditText>(editId).addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(s: android.text.Editable?) {
+                val oldUrl = prefs.getString(KEY_STT_REMOTE_URL, "").orEmpty()
+                val newUrl = s?.toString().orEmpty().trim()
+                val oldOrigin = com.hermesvox.core.MtlsConfig.originOf(oldUrl)
+                val newOrigin = com.hermesvox.core.MtlsConfig.originOf(newUrl)
+                if (oldOrigin != newOrigin) {
+                    com.hermesvox.core.ServerTrust.clearOnAddressEdit(
+                        prefs, oldOrigin, trustRow.approvedOrigin(), newOrigin)
+                    trustRow.refresh()
+                }
+                prefs.edit().putString(KEY_STT_REMOTE_URL, newUrl).apply()
+            }
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        })
     }
 
     /** Live-save a remote field on every user edit (same UX as the mic SeekBars);

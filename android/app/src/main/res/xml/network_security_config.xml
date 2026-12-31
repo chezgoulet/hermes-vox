@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- Baseline: no plaintext HTTP anywhere, and only the platform's own CAs are trusted. -->
+    <!--
+        Baseline: no plaintext HTTP anywhere, and only the platform's own CAs are trusted.
+        A private CA or a pinned certificate is approved in the app, per origin, in
+        core/ServerTrust.kt (docs/SERVER-CERTIFICATE.md).
+    -->
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />

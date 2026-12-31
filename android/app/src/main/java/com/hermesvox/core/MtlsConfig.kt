@@ -17,7 +17,8 @@ import javax.net.ssl.SSLSocketFactory
  * Per-origin mTLS client certificate configuration and SSLSocketFactory management.
  *
  * Scopes client certificates strictly by HTTPS origin (host + port).
- * Integrates directly with [HttpsURLConnection] while keeping system trust managers intact.
+ * Integrates directly with [HttpsURLConnection]. The server is verified by the platform's trust
+ * manager, or by [ServerTrust] on an origin the owner approved a server certificate for.
  */
 object MtlsConfig {
     const val PREF_PREFIX = "mtls_alias_"
@@ -323,29 +324,33 @@ object MtlsConfig {
 
     /**
      * Builds or returns a cached [SSLSocketFactory] containing an [MtlsKeyManager]
-     * for [origin] with [alias].
+     * for [origin] with [alias]. [serverTrust] is [ServerTrust]'s stored value for the origin,
+     * null when the owner approved no server certificate for it.
      */
     fun getSocketFactory(
         origin: Origin,
         alias: String,
         customProvider: MtlsKeyProvider? = null,
+        serverTrust: String? = null,
     ): SSLSocketFactory? {
         val provider = customProvider ?: activeProvider ?: return null
-        val cacheKey = "${origin.key}:$alias"
+        val cacheKey = "${origin.key}:$alias\n${serverTrust.orEmpty()}"
         return socketFactoryCache.computeIfAbsent(cacheKey) {
             val km = MtlsKeyManager(origin.host, origin.port, alias, provider)
             val ctx = SSLContext.getInstance("TLS")
-            // Passing null for TrustManager preserves platform standard trust verification
-            ctx.init(arrayOf<KeyManager>(km), null, null)
+            // A null TrustManager is the platform's own verification: the case for every origin
+            // the owner has not approved a server certificate for.
+            val trust = serverTrust?.let { arrayOf(ServerTrust.trustManager(origin, it)) }
+            ctx.init(arrayOf<KeyManager>(km), trust, null)
             ctx.socketFactory
         }
     }
 
     /**
-     * Applies the configured client certificate SSLSocketFactory to [conn] if [url] has a
-     * configured alias in preferences.
+     * Applies the owner's TLS choices for [url]'s origin to [conn]: the server certificate they
+     * approved ([ServerTrust]) and the client certificate they chose.
      *
-     * Returns null when a certificate was attached, otherwise the [Reason] it was not —
+     * Returns null when a client certificate was attached, otherwise the [Reason] it was not —
      * recorded and logged once by [unavailable] on the way out, so a caller that only
      * wants the connection (every request path) can keep ignoring the result.
      */
@@ -367,12 +372,15 @@ object MtlsConfig {
             unavailable(Reason.NO_CONTEXT, origin.key)
             return Reason.NO_CONTEXT
         }
+        // The approved server certificate first, and on its own: every way out below that attaches
+        // no client certificate must still verify the server by it.
+        ServerTrust.applyIfConfigured(conn, url, prefs)
         val alias = getAlias(prefs, origin)
         if (alias == null) {
             unavailable(Reason.NO_ALIAS, origin.key)
             return Reason.NO_ALIAS
         }
-        val factory = getSocketFactory(origin, alias)
+        val factory = getSocketFactory(origin, alias, serverTrust = ServerTrust.storedForConnection(prefs, origin))
         if (factory == null) {
             unavailable(Reason.NO_PROVIDER, origin.key)
             return Reason.NO_PROVIDER
@@ -424,7 +432,7 @@ object MtlsConfig {
         cert.subjectX500Principal.name
 
     /** UTC, so the date is the certificate's, not the phone's timezone guess. */
-    private fun dateOf(date: java.util.Date): String =
+    internal fun dateOf(date: java.util.Date): String =
         java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US)
             .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
             .format(date)

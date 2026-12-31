@@ -30,4 +30,12 @@ jvm-truststore.p12      — the JVM's stand-in for Android's system trust store:
                           Pointing that store at this file is what lets MtlsEntityTest prove
                           the real path end to end without changing it.
 
+server-trust-edge.p12   — edge-validity fixtures for ServerTrustTest (#629):
+                            future-ca       self-signed CA valid 2090-2110 (not yet valid)
+                            future           server leaf issued by future-ca, same dates
+                            expired-ca       self-signed CA valid 1999-2000 (expired)
+                            expired-by-ca    current leaf issued by expired-ca, so only the
+                                             anchor's date is wrong
+                          RSA 2048/SHA-256, password test-only.
+
 Generated with Python cryptography 50 (RSA 2048/SHA-256 X.509 + PKCS12) and JDK 21 keytool.

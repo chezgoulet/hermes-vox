@@ -267,7 +267,9 @@ internal object Streams {
                 }
                 ""
             } catch (e: Exception) {
-                e.message ?: e.javaClass.name
+                // A refused server certificate is named, not reduced to a generic
+                // "connection lost" on the live turn's status surface.
+                ServerTrust.explain(e) ?: e.message ?: e.javaClass.name
             }
             synchronized(st.lock) {
                 st.done = true
@@ -418,6 +420,7 @@ internal object Streams {
             } catch (e: IOException) {
                 if (st.cancelled) return
                 if (e is SocketTimeoutException) throw HermesException(STALLED)
+                ServerTrust.explain(e)?.let { throw HermesException(it, e) }
                 throw e
             }
             if (code != 200) {
@@ -801,6 +804,7 @@ internal object Streams {
             } catch (e: IOException) {
                 if (st.cancelled) return
                 if (e is SocketTimeoutException) throw HermesException(STALLED)
+                ServerTrust.explain(e)?.let { throw HermesException(it, e) }
                 throw e
             }
             if (code != 200) {

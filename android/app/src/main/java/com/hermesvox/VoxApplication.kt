@@ -35,6 +35,8 @@ class VoxApplication : Application() {
         // background probe makes before any activity exists — and an uninitialised
         // MtlsConfig means "send no certificate", silently. Install it here, once.
         com.hermesvox.core.MtlsConfig.init(this, prefs)
+        com.hermesvox.core.ServerTrust.init(this)
+        com.hermesvox.core.ServerTrust.logSink = { VoxLog.w(it) }
         // #402: the Alpha gate first — it tells an upgrade from a fresh install by the Presence
         // key that PresenceGate.migrate is about to write.
         AlphaGate.migrate(prefs, presenceModelInstalled = ModelCatalog.isInstalled(this, "gemma-e2b"))

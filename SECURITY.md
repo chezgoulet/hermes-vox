@@ -108,9 +108,33 @@ Two consequences:
 - A gateway on a bare LAN address over plain HTTP does not work. Android blocks the
   request, and the app's error names the way out: serve it over HTTPS, or use
   `tailscale serve`.
-- A self-signed certificate on a LAN address is not trusted, because the user CA
-  store is scoped to `ts.net`. Use a certificate the system store trusts, or the
+- A self-signed or private-CA certificate on a LAN address is not trusted by itself,
+  because the user CA store is scoped to `ts.net`. Approve it for that address (below),
+  use a certificate the system store trusts, or use the
   `https://<machine>.<tailnet>.ts.net` address with the tailnet CA.
+
+## An approved server certificate
+
+You can approve a CA or a single server certificate for one origin, by its SHA-256
+fingerprint ([docs/SERVER-CERTIFICATE.md](docs/SERVER-CERTIFICATE.md)). For that origin:
+
+- The approved certificate is the **only** trust anchor. The system store and CAs
+  installed in Android are not consulted, so a rogue device CA cannot mint a
+  certificate for it.
+- The host name and the dates are still verified, including the validity of an
+  approved anchor. The chain is checked by the platform's own validator, given that one
+  anchor.
+- Editing the gateway address clears the old origin's approval as well as the new
+  origin's old approval unless you approve it again in the same edit; there is no
+  retained-until-Clear approval for an address you have left.
+- It fails closed. Another certificate, a redirect to another host or a damaged stored
+  value refuses the connection before the key is sent, with one named reason
+  (`event=server-trust state=refused reason=<token>`).
+- Probes and live connections select the same per-origin TLS choices, including a
+  client certificate. Every other origin keeps the rules above.
+
+**Fetch** reads the certificate over a network that is not verified yet. Comparing the
+fingerprint is what makes that approval mean something.
 
 ## Per-origin client certificates
 
@@ -125,10 +149,12 @@ one, chosen by you from Android's credential store, scoped to one **origin**.
 - The certificate is offered only when the socket's peer is that origin — same host
   and same port. A redirect to another host gets no certificate, and the refusal is
   recorded as `origin-mismatch`.
-- Server verification is untouched. The `SSLContext` is initialised with a **null**
-  TrustManager, which on Android is the platform trust manager: the system store and
-  the `ts.net` rule apply exactly as they do without a client certificate. There is no
-  custom `X509TrustManager` and no `HostnameVerifier` in the app.
+- Server verification is untouched. Choosing a client certificate passes a
+  **null TrustManager**, which on Android is the platform trust manager: the system
+  store and the `ts.net` rule apply exactly as they do without a client certificate.
+  The one exception is an origin whose server certificate you approved yourself, which
+  is verified by that certificate only ([SERVER-CERTIFICATE.md](SERVER-CERTIFICATE.md)).
+  There is no `HostnameVerifier` in the app.
 - Settings shows the certificate's subject and expiry (`CN=gateway-client · expires
   2027-04-01`), not the opaque KeyChain alias. Changing the address does not carry the
   certificate to the new origin; the row says to choose it again.
@@ -141,9 +167,9 @@ one, chosen by you from Android's credential store, scoped to one **origin**.
   `picker-cancelled`. A bare `401` from the gateway is therefore distinguishable from
   "the app never sent anything".
 
-What it does not do: it does not make the gateway require a certificate, and it does
-not pin the gateway's own certificate. The server is verified by the platform store,
-like any other TLS server.
+What it does not do: it does not make the gateway require a certificate, and without
+an approved server certificate it does not pin the gateway's own certificate. The
+server is then verified by the platform store, like any other TLS server.
 
 ## Approvals: silence is never a yes
 
@@ -273,8 +299,9 @@ other, moving between them is a fresh install.
 
 - It cannot protect you from a malicious or compromised gateway. That is the
   architecture: the gateway is the mind, and the app is its voice.
-- It cannot pin the gateway's certificate. Verification is the platform's, so a
-  trusted CA that issues a wrong certificate is believed.
+- It does not pin the gateway's certificate unless you approve one. Otherwise
+  verification is the platform's, so a trusted CA that issues a wrong certificate is
+  believed.
 - It cannot make a gateway require a client certificate, and mTLS (mutual TLS, where
   the gateway also asks the phone for a certificate) helps only when the gateway
   verifies the one it receives.
