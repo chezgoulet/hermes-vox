@@ -127,7 +127,7 @@ class ProfileSheet(
     private fun profileRow(r: ProfileSheet.Row): View {
         val p = r.profile
         val status = when {
-            r.refused -> "key refused"
+            r.refused -> act.getString(R.string.hv_profile_key_refused)
             r.unavailable -> "unavailable"
             else -> ""
         }
@@ -141,7 +141,7 @@ class ProfileSheet(
             description = listOf(
                 p.name, detail, if (r.active) "in use" else null,
                 when {
-                    r.refused -> "key refused, tap to enter a key"
+                    r.refused -> act.getString(R.string.hv_profile_key_refused_a11y)
                     r.active -> "the profile you are talking to"
                     else -> "switch to this profile"
                 },

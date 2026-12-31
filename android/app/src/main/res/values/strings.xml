@@ -656,4 +656,16 @@
     <string name="hv_dl_preparing">Preparing downloads…</string>
     <string name="hv_dl_pause">Pause</string>
     <string name="hv_dl_starting">Starting…</string>
+    <string name="hv_profile_key_refused">key refused</string>
+    <string name="hv_profile_key_refused_a11y">key refused, tap to enter a key</string>
+    <string name="hv_profile_key_hint">API key for %1$s</string>
+    <string name="hv_profile_key_refused_title">Key refused for %1$s</string>
+    <string name="hv_profile_key_refused_message">The host refused this profile\'s saved key. Enter the key for %1$s to try it again.</string>
+    <string name="hv_profile_save_try">Save &amp; try</string>
+    <string name="hv_profile_try_saved_key">Try saved key</string>
+    <string name="hv_profile_enter_key">Enter a key</string>
+    <string name="hv_profile_added_one">1 profile added</string>
+    <string name="hv_profile_added_other">%1$d profiles added</string>
+    <string name="hv_profile_not_reachable">%1$s not reachable</string>
+    <string name="hv_profile_refused_key">%1$s refused the key</string>
 </resources>

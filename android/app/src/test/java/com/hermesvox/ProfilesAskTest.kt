@@ -26,6 +26,14 @@ class ProfilesAskTest {
     private val base = "https://gw.example"
     private val now = 1_793_650_000_000L
 
+    /** The UI's resource-backed wording, supplied here so the pure layer stays Context-free. */
+    private val copyText = object : ProfilesAsk.LineText {
+        override fun added(count: Int) =
+            if (count == 1) "1 profile added" else "$count profiles added"
+        override fun notReachable(names: String) = "$names not reachable"
+        override fun refusedKey(names: String) = "$names refused the key"
+    }
+
     /** A chat-completions answer whose assistant text is [text]. */
     /** A reply written on Windows is the same reply; the fence regex must not reject CRLF. */
     @Test fun aWindowsLineEndedReplyIsStillABlock() {
@@ -133,7 +141,7 @@ class ProfilesAskTest {
         ))
         assertEquals(Failure.UNUSABLE, (none as Result.Failed).failure)
         assertEquals(4, none.dropped)
-        assertEquals("the host named 4 profiles, none in a usable form", ProfilesAsk.line(none))
+        assertEquals("the host named 4 profiles, none in a usable form", ProfilesAsk.line(none, text = copyText))
     }
 
     @Test fun theCharsetBoundariesAreTheSpecs() {
@@ -151,6 +159,7 @@ class ProfilesAskTest {
             emptyList(), base, "enc:aaa",
             Result.Named(listOf(HostProfiles.Served(longest)), "", ProfilesAsk.Source.CONVERSATION),
             "", mapOf(longest to true),
+            text = copyText,
         )
         assertEquals(listOf(longest), applied.merge.added)
     }
@@ -180,7 +189,7 @@ class ProfilesAskTest {
         assertEquals(0, p.seen)
         val r = ProfilesAsk.fromChat(200, chat("```vox-profiles\n```")) as Result.Failed
         assertEquals(Failure.EMPTY_BLOCK, r.failure)
-        assertEquals(ProfilesAsk.FALLBACK_EMPTY_BLOCK, ProfilesAsk.line(r))
+        assertEquals(ProfilesAsk.FALLBACK_EMPTY_BLOCK, ProfilesAsk.line(r, text = copyText))
     }
 
     /** A one-profile host may answer with only its default line. */
@@ -202,7 +211,7 @@ class ProfilesAskTest {
         assertTrue(b.served.single().isDefault)
 
         val r = ProfilesAsk.fromChat(200, chat("```vox-profiles\ndefault=default\n```")) as Result.Named
-        assertEquals("1 profile from this host", ProfilesAsk.line(r))
+        assertEquals("1 profile from this host", ProfilesAsk.line(r, text = copyText))
     }
 
     /** When no `profile=`/`default=` line exists, a bare line that matches the rule is a name. */
@@ -263,9 +272,9 @@ class ProfilesAskTest {
         assertEquals(2, (p as Parsed.Echoed).dropped)
         val r = ProfilesAsk.fromChat(200, chat("```vox-profiles\nprofile=a/b\nprofile=.hidden\n```")) as Result.Failed
         assertEquals(Failure.UNUSABLE, r.failure)
-        assertEquals("the host named 2 profiles, none in a usable form", ProfilesAsk.line(r))
+        assertEquals("the host named 2 profiles, none in a usable form", ProfilesAsk.line(r, text = copyText))
         assertEquals("the host named 1 profile, none in a usable form",
-            ProfilesAsk.line(Result.Failed(Failure.UNUSABLE, 200, dropped = 1)))
+            ProfilesAsk.line(Result.Failed(Failure.UNUSABLE, 200, dropped = 1), text = copyText))
     }
 
     /** The log can distinguish an empty block from a block of rejected names. */
@@ -306,11 +315,11 @@ class ProfilesAskTest {
             val r = ProfilesAsk.fromChat(code, body) as Result.Failed
             assertEquals("$code", Failure.NO_BLOCK, r.failure)
             assertEquals(code, r.code)
-            assertEquals(ProfilesAsk.FALLBACK_NO_BLOCK, ProfilesAsk.line(r))
+            assertEquals(ProfilesAsk.FALLBACK_NO_BLOCK, ProfilesAsk.line(r, text = copyText))
         }
         val timedOut = ProfilesAsk.fromChat(-1, "", timedOut = true) as Result.Failed
         assertEquals(Failure.TIMEOUT, timedOut.failure)
-        assertEquals(ProfilesAsk.FALLBACK_TIMEOUT, ProfilesAsk.line(timedOut))
+        assertEquals(ProfilesAsk.FALLBACK_TIMEOUT, ProfilesAsk.line(timedOut, text = copyText))
         // A transport failure that is not the 45 s budget is still silence, not "slow".
         val noAnswer = ProfilesAsk.fromChat(-1, "") as Result.Failed
         assertEquals(Failure.NO_BLOCK, noAnswer.failure)
@@ -359,7 +368,7 @@ class ProfilesAskTest {
         assertEquals(listOf("home", "work"), r.served.map { it.name })
         assertEquals("home", r.default)
         assertEquals(ProfilesAsk.Source.CONVERSATION, r.source)
-        assertEquals("2 profiles from this host", ProfilesAsk.line(r))
+        assertEquals("2 profiles from this host", ProfilesAsk.line(r, text = copyText))
     }
 
     // ---- the fast path: opportunistic, and never the only way ----
@@ -457,6 +466,7 @@ class ProfilesAskTest {
         val applied = ProfilesAsk.settle(
             emptyList(), base, "enc:aaa", result, "",
             mapOf("home" to true, "work" to true, "lab" to false),
+            text = copyText,
         )
         assertEquals(listOf("home", "work"), applied.usable.map { it.name })
         assertEquals(listOf("lab"), applied.unreachable)
@@ -467,14 +477,14 @@ class ProfilesAskTest {
         // owner looking; "lab not reachable" sends him to the profile.
         assertEquals("2 profiles added · lab not reachable", applied.line)
         assertEquals("2 profiles added · lab not reachable",
-            ProfilesAsk.line(result, added = 2, unreachable = 1, unreachableNames = listOf("lab")))
+            ProfilesAsk.line(result, added = 2, unreachable = 1, unreachableNames = listOf("lab"), text = copyText))
         // With only a count to hand, the count is what it says — never an invented name.
         assertEquals("2 profiles added · 1 not reachable",
-            ProfilesAsk.line(result, added = 2, unreachable = 1))
+            ProfilesAsk.line(result, added = 2, unreachable = 1, text = copyText))
 
         // Every name failed: nothing added, and still one honest line, never an empty list.
         val none = ProfilesAsk.settle(emptyList(), base, "enc:aaa", result, "", 
-            mapOf("home" to false, "work" to false, "lab" to false))
+            mapOf("home" to false, "work" to false, "lab" to false), text = copyText)
         assertEquals(emptyList<String>(), none.merge.added)
         assertEquals("0 profiles added · home, work and lab not reachable", none.line)
 
@@ -488,31 +498,32 @@ class ProfilesAskTest {
                 "work" to ProfilesAsk.Probed("work", "gw.example", 401, "status"),
                 "lab" to ProfilesAsk.Probed("lab", "gw.example", -1, "timeout"),
             ),
+            text = copyText,
         )
         assertEquals(listOf("home"), mixed.usable.map { it.name })
         assertEquals(listOf("work"), mixed.refused)
         assertEquals(listOf("lab"), mixed.unreachable)
         assertEquals("1 profile added · lab not reachable · work refused the key", mixed.line)
         assertEquals("0 profiles added · lab refused the key",
-            ProfilesAsk.line(result, 0, 0, emptyList(), 1, listOf("lab")))
+            ProfilesAsk.line(result, 0, 0, emptyList(), 1, listOf("lab"), text = copyText))
         assertEquals("0 profiles added · 1 refused the key",
-            ProfilesAsk.line(result, 0, 0, emptyList(), 1))
+            ProfilesAsk.line(result, 0, 0, emptyList(), 1, text = copyText))
         assertEquals(refused.keyRefused, true)
     }
 
     @Test fun aLongUnreachableListStaysOneReadableLine() {
         val names = listOf("home", "work", "lab", "attic", "cellar")
         assertEquals("1 profile added · lab not reachable",
-            ProfilesAsk.line(served(listOf("lab")), 1, 1, listOf("lab")))
+            ProfilesAsk.line(served(listOf("lab")), 1, 1, listOf("lab"), text = copyText))
         assertEquals("0 profiles added · lab and attic not reachable",
-            ProfilesAsk.line(served(listOf("lab", "attic")), 0, 2, listOf("lab", "attic")))
+            ProfilesAsk.line(served(listOf("lab", "attic")), 0, 2, listOf("lab", "attic"), text = copyText))
         assertEquals("0 profiles added · home, work, lab and 2 more not reachable",
-            ProfilesAsk.line(served(names), 0, 5, names))
+            ProfilesAsk.line(served(names), 0, 5, names, text = copyText))
         // Mixed truncation: each group keeps its own three-name cap and "and N more".
         assertEquals("0 profiles added · attic, cellar, den and 1 more not reachable · " +
                 "home, work, lab and 2 more refused the key",
             ProfilesAsk.line(served(names), 0, 4, listOf("attic", "cellar", "den", "eve"),
-                5, names))
+                5, names, text = copyText))
     }
 
     private fun served(names: List<String>) = Result.Named(
@@ -786,6 +797,7 @@ class ProfilesAskTest {
             listOf(saved), base, "enc:active", result, "",
             probed = mapOf("work" to ProfilesAsk.Probed(
                 "work", "gw.example", 200, "profile-route", keyEnc = "enc:active")),
+            text = copyText,
         )
         assertEquals(listOf("work"), applied.usable.map { it.name })
         assertTrue(applied.merge.changed)
@@ -797,6 +809,7 @@ class ProfilesAskTest {
         val plain = ProfilesAsk.settle(
             listOf(saved), base, "enc:active", result, "",
             mapOf("work" to true),
+            text = copyText,
         )
         assertEquals("enc:stale", Profiles.find(plain.merge.list, "work")!!.keyEnc)
     }
@@ -805,7 +818,7 @@ class ProfilesAskTest {
         val gone = Profiles.Profile("work", "$base/p/work", "enc:bbb", scope = "phone", provider = "openrouter")
         val result = Result.Named(listOf(HostProfiles.Served("work")), "", ProfilesAsk.Source.CONVERSATION)
         val applied = ProfilesAsk.settle(listOf(gone), base, "enc:aaa", result, "",
-            mapOf("work" to false))
+            mapOf("work" to false), text = copyText)
         val kept = Profiles.find(applied.merge.list, "work")!!
         assertEquals(listOf("work"), applied.merge.unavailable)
         assertEquals("$base/p/work", kept.url)     // never repointed
@@ -818,7 +831,7 @@ class ProfilesAskTest {
         val served = listOf(HostProfiles.Served("default", true), HostProfiles.Served("work"))
         val applied = ProfilesAsk.settle(emptyList(), base, "enc:aaa",
             Result.Named(served, "home", ProfilesAsk.Source.CONVERSATION), "",
-            mapOf("home" to false, "work" to true))
+            mapOf("home" to false, "work" to true), text = copyText)
         assertEquals(listOf("work"), applied.usable.map { it.name })
         assertEquals("$base/p/work", Profiles.find(applied.merge.list, "work")!!.url)
         assertNull(Profiles.find(applied.merge.list, "home"))
@@ -1035,6 +1048,7 @@ class ProfilesAskTest {
             emptyList(), base, "enc:aaa",
             Result.Named(listOf(HostProfiles.Served("work")), "", ProfilesAsk.Source.CONVERSATION),
             "", mapOf("work" to true),
+            text = copyText,
         )
         val hostProfile = Profiles.find(applied.merge.list, "work")!!
         for (live in listOf(true, false)) {
@@ -1047,6 +1061,7 @@ class ProfilesAskTest {
             listOf(hostProfile), base, "enc:aaa",
             Result.Named(listOf(HostProfiles.Served("work")), "", ProfilesAsk.Source.CONVERSATION),
             "", mapOf("work" to true),
+            text = copyText,
         )
         assertFalse(refresh.merge.changed)
         assertEquals(hostProfile, refresh.merge.list.single())

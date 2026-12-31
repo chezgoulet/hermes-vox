@@ -51,6 +51,17 @@ class ProfileDialogs(
 ) {
     fun list(): List<Profiles.Profile> = Profiles.decode(prefs.getString(Profiles.PREF_LIST, "").orEmpty())
     fun activeName(): String = prefs.getString(Profiles.PREF_ACTIVE, "").orEmpty()
+
+    /** The profile line's words, kept in string resources so they follow the app locale. */
+    private val lineText = object : ProfilesAsk.LineText {
+        override fun added(count: Int): String =
+            if (count == 1) activity.getString(R.string.hv_profile_added_one)
+            else activity.getString(R.string.hv_profile_added_other, count)
+        override fun notReachable(names: String): String =
+            activity.getString(R.string.hv_profile_not_reachable, names)
+        override fun refusedKey(names: String): String =
+            activity.getString(R.string.hv_profile_refused_key, names)
+    }
     private fun save(list: List<Profiles.Profile>) =
         prefs.edit().putString(Profiles.PREF_LIST, Profiles.encode(list)).apply()
 
@@ -241,7 +252,7 @@ class ProfileDialogs(
             // Masked field (the programmatic equivalent of android:inputType="textPassword").
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             setSingleLine()
-            hint = "API key for ${p.name}"
+            hint = activity.getString(R.string.hv_profile_key_hint, p.name)
             setSelectAllOnFocus(true)
         }
         val pad = (16 * activity.resources.displayMetrics.density).toInt()
@@ -250,15 +261,12 @@ class ProfileDialogs(
             addView(field)
         }
         val dlg = AlertDialog.Builder(activity)
-            .setTitle("Key refused for ${p.name}")
-            .setMessage(
-                "The host refused this profile's saved key. Enter the key for ${p.name} " +
-                    "to try it again."
-            )
+            .setTitle(activity.getString(R.string.hv_profile_key_refused_title, p.name))
+            .setMessage(activity.getString(R.string.hv_profile_key_refused_message, p.name))
             .setView(wrap)
-            .setPositiveButton("Save & try", null)
-            .setNegativeButton("Cancel", null)
-            .setNeutralButton("Try saved key", null)
+            .setPositiveButton(activity.getString(R.string.hv_profile_save_try), null)
+            .setNegativeButton(R.string.hv_cancel, null)
+            .setNeutralButton(activity.getString(R.string.hv_profile_try_saved_key), null)
             .create()
         dlg.setOnShowListener {
             dlg.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
@@ -268,7 +276,7 @@ class ProfileDialogs(
             dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 val raw = field.text.toString().trim()
                 if (raw.isEmpty()) {
-                    field.error = "Enter a key"
+                    field.error = activity.getString(R.string.hv_profile_enter_key)
                     return@setOnClickListener
                 }
                 // L6: normally ciphertext; if the Keystore refuses, seal says so and the
@@ -360,7 +368,7 @@ class ProfileDialogs(
     private fun message(): String? {
         partial?.let { return it }
         val a = answer ?: return null
-        if (a is ProfilesAsk.Result.Failed) return ProfilesAsk.line(a)
+        if (a is ProfilesAsk.Result.Failed) return ProfilesAsk.line(a, text = lineText)
         return if (askedAt > 0L) ProfilesAsk.freshness(askedAt, System.currentTimeMillis()) else null
     }
 
@@ -474,7 +482,9 @@ class ProfileDialogs(
         var unavailable = 0
         when (result) {
             is ProfilesAsk.Result.Named -> {
-                val applied = ProfilesAsk.settle(local, base, stored, result, model, probed = probed)
+                val applied = ProfilesAsk.settle(
+                    local, base, stored, result, model, probed = probed, text = lineText,
+                )
                 added = applied.added
                 unreachable = applied.unreachable.size
                 refused = applied.refused.size

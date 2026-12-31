@@ -731,6 +731,7 @@ object ProfilesAsk {
         model: String = "",
         reachable: Map<String, *> = emptyMap<String, Any>(),
         probed: Map<String, Probed> = emptyMap(),
+        text: LineText,
     ): Applied {
         fun outcomeFor(name: String): Probed {
             probed[name]?.let { return it }
@@ -766,7 +767,7 @@ object ProfilesAsk {
         )
         return Applied(
             merged, usable, unreachable, merged.added.size,
-            line(result, merged.added.size, unreachable.size, unreachable, refused.size, refused),
+            line(result, merged.added.size, unreachable.size, unreachable, refused.size, refused, text),
             refused = refused,
         )
     }
@@ -781,6 +782,13 @@ object ProfilesAsk {
      * truncated by [named] to three names plus `and N more`. Empty names fall back to the
      * count rather than inventing a name.
      */
+    /** The wording [line] needs for a partial refresh; the UI supplies it from resources. */
+    interface LineText {
+        fun added(count: Int): String
+        fun notReachable(names: String): String
+        fun refusedKey(names: String): String
+    }
+
     fun line(
         result: Result,
         added: Int = 0,
@@ -788,6 +796,7 @@ object ProfilesAsk {
         unreachableNames: List<String> = emptyList(),
         refused: Int = 0,
         refusedNames: List<String> = emptyList(),
+        text: LineText,
     ): String = when (result) {
         is Result.Failed -> when (result.failure) {
             Failure.NO_BLOCK -> FALLBACK_NO_BLOCK
@@ -798,9 +807,9 @@ object ProfilesAsk {
         }
         is Result.Named ->
             if (unreachable > 0 || refused > 0) {
-                val parts = mutableListOf("${count(added, "profile")} added")
-                if (unreachable > 0) parts += "${named(unreachableNames, unreachable)} not reachable"
-                if (refused > 0) parts += "${named(refusedNames, refused)} refused the key"
+                val parts = mutableListOf(text.added(added))
+                if (unreachable > 0) parts += text.notReachable(named(unreachableNames, unreachable))
+                if (refused > 0) parts += text.refusedKey(named(refusedNames, refused))
                 parts.joinToString(" · ")
             } else HostProfiles.line(HostProfiles.Answer.Advertised(result.served, result.default))
     }
