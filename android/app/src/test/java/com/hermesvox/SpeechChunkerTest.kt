@@ -77,11 +77,14 @@ class SpeechChunkerTest {
         acc.append("On continue.")
         assertEquals(acc.indexOf('.') + 1, live.nextChunkEnd(acc))
 
-        // A word-final dot that reaches the target is accepted at once: no mid-reply stall.
+        // A word-final dot at the live buffer end waits for the next delta even at target,
+        // then settles once whitespace proves the token is complete: no mid-reply stall.
         val atTarget = SpeechChunker(profile)
         val targetEndingDot = "Bonjour à tous les amis."
         assertEquals(profile.firstChunkTarget, targetEndingDot.length)
-        assertEquals(targetEndingDot.length, atTarget.nextChunkEnd(targetEndingDot))
+        assertEquals(-1, atTarget.nextChunkEnd(targetEndingDot))
+        val settled = StringBuilder(targetEndingDot).append(" ")
+        assertEquals(targetEndingDot.length, atTarget.nextChunkEnd(settled))
 
         // An abbreviation at a buffer end is still not a sentence end.
         val abbrev = SpeechChunker(profile)
@@ -164,6 +167,62 @@ class SpeechChunkerTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun boundary_aligned_decimal_and_domain_dots_are_independent_of_delta_packing() {
+        val firstTarget = "The CPU load rose to 71.5 percent today"
+        assertEquals(profile.firstChunkTarget, firstTarget.indexOf('.') + 1)
+        val firstDomain = "Send this log to pierre.cosson@example.com today"
+        assertEquals(profile.firstChunkTarget, firstDomain.indexOf('.') + 1)
+
+        // Emit a 12-char first sentence: 12 * 3x growth => a 36-char next target.
+        val grownPrefix = "Salut monde. "
+        val grownTarget = Math.round("Salut monde.".length * profile.growth)
+        assertNotEquals(profile.firstChunkTarget, grownTarget)
+        val grownDecimal = grownPrefix + "The CPU load on the prod host is 71.5 percent today"
+        val grownDecimalRest = grownDecimal.removePrefix(grownPrefix)
+        assertEquals(grownTarget, grownDecimalRest.indexOf('.') + 1)
+        val grownDomain = grownPrefix + "Send this log to jean.dupont@hermes.example.com today"
+        val grownDomainRest = grownDomain.removePrefix(grownPrefix)
+        val domainBoundaryDot = grownDomainRest.indexOf('.', grownDomainRest.indexOf('.') + 1)
+        assertEquals(grownTarget, domainBoundaryDot + 1)
+
+        val cases = listOf(
+            firstTarget to "71.5",
+            firstDomain to "pierre.cosson@example.com",
+            grownDecimal to "71.5",
+            grownDomain to "jean.dupont@hermes.example.com",
+        )
+        val rnd = Random(0x6511)
+        for ((text, token) in cases) {
+            val whole = SpeechChunker(profile).chunkAll(text)
+            assertTrue("token split in <$text>: $whole", whole.any { it.contains(token) })
+            assertFalse("decimal/domain split at dot: $whole",
+                whole.any { it.trimEnd().endsWith("71.") || it.trimEnd().endsWith("pierre.") })
+            assertEquals("char-by-char <$text>", whole, streamIn(text) { _, _ -> 1 })
+            for (maxPart in listOf(2, 4, 8)) {
+                repeat(200) {
+                    val out = streamIn(text) { i, len -> minOf(len - i, 1 + rnd.nextInt(maxPart)) }
+                    assertEquals("text=<$text> maxPart=$maxPart", whole, out)
+                }
+            }
+        }
+    }
+
+    private fun streamIn(text: String, nextSize: (Int, Int) -> Int): List<String> {
+        val acc = StringBuilder()
+        val out = ArrayList<String>()
+        val chunker = SpeechChunker(profile)
+        var i = 0
+        while (i < text.length) {
+            val end = minOf(text.length, i + nextSize(i, text.length))
+            acc.append(text, i, end)
+            chunker.drain(acc) { out += it }
+            i = end
+        }
+        out += chunker.flush(acc)
+        return out
     }
 
     @Test

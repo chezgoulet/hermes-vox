@@ -14,10 +14,11 @@ package com.hermesvox
  *     window; growth is bounded by `previous actual length × growth` and the profile max.
  *  3. A clause seam is a fallback only when the target window is reached without a sentence
  *     ending (keeps latency bounded without chopping a live sentence on every comma).
- *  4. No token is split, no punctuation-only chunk is emitted, and a buffer-end full stop is
- *     held only while the buffer is shorter than the target. Once the target is reached an
- *     unambiguous word-final dot is accepted (and otherwise the word-boundary cut happens),
- *     so the stream cannot stall mid-reply on a trailing period.
+ *  4. No token is split, no punctuation-only chunk is emitted, and a dot at the live buffer
+ *     end always waits for the next delta (or flush) because the token could still continue
+ *     without whitespace (`71.` + `5`, `pierre.` + `cosson`). Once whitespace settles it at
+ *     the target an unambiguous word-final dot is accepted, so streaming and whole-text agree
+ *     without stalling mid-reply.
  *  5. [reset] is called at stream begin/flush/stop/engine adoption; the schedule restarts at
  *     short first-chunk sizing after every boundary.
  */
@@ -81,7 +82,16 @@ class SpeechChunker(initialProfile: TtsProfile = TtsProfiles.SUPERTONIC) {
         if (clause >= 0) return clause + 1
 
         if (final && s.length <= limit) return s.length
+        // An unsettled live buffer-end dot waits for the next delta (or flush) rather than
+        // triggering a word-boundary cut before the token it terminates.
+        if (!final && hasUnsettledBufferEndDot(s, target)) return -1
         return capCut(s, limit, final)
+    }
+
+    private fun hasUnsettledBufferEndDot(s: CharSequence, target: Int): Boolean {
+        var last = s.length - 1
+        while (last >= 0 && s[last].isWhitespace()) last--
+        return last >= 0 && s[last] == '.' && dotKind(s, last, false, target) == Dot.NEEDS_MORE
     }
 
     /** Hand every complete chunk in [acc] to [emit], consuming it from [acc]. */
@@ -219,22 +229,33 @@ class SpeechChunker(initialProfile: TtsProfile = TtsProfiles.SUPERTONIC) {
 
     private fun dotKind(s: CharSequence, i: Int, final: Boolean, target: Int): Dot {
         val j = i + 1
-        // Buffer-end (or whitespace-tail) dot: an explicit decision. Below target wait for the
-        // next delta; at target/final settle it if the token is a normal word, not an
-        // abbreviation or a single initial.
-        if (j >= s.length || s.substring(j).all { it.isWhitespace() }) {
-            if (!final && s.length < target) return Dot.NEEDS_MORE
+        // A dot with nothing after it yet could still continue without whitespace in the next
+        // delta (a decimal like `71.` + `5`, or a domain/email like `pierre.` + `cosson`).
+        // Wait for the next delta (or flush) regardless of the target; never split the token.
+        if (j >= s.length) {
+            if (!final) return Dot.NEEDS_MORE
+            val token = tokenBeforeDot(s, i)
+            if (token.any { it.isDigit() }) return Dot.NOT_SENTENCE
             return if (isAbbreviationToken(s, i)) Dot.NOT_SENTENCE else Dot.SENTENCE
         }
         if (!s[j].isWhitespace()) return Dot.NOT_SENTENCE
         var k = j
         while (k < s.length && s[k].isWhitespace()) k++
         if (k >= s.length) {
+            // A whitespace delta has arrived after the dot: the token is complete, so the
+            // target rule applies; below target (live) keep waiting for a settled boundary.
             if (!final && s.length < target) return Dot.NEEDS_MORE
             return if (isAbbreviationToken(s, i)) Dot.NOT_SENTENCE else Dot.SENTENCE
         }
         if (!s[k].isLetter()) return Dot.NOT_SENTENCE
         return if (isAbbreviationToken(s, i)) Dot.NOT_SENTENCE else Dot.SENTENCE
+    }
+
+    /** The whitespace-delimited token immediately before [dot], including internal punctuation. */
+    private fun tokenBeforeDot(s: CharSequence, dot: Int): String {
+        var w = dot - 1
+        while (w >= 0 && !s[w].isWhitespace()) w--
+        return s.substring(w + 1, dot)
     }
 
     private fun isAbbreviationToken(s: CharSequence, dot: Int): Boolean {

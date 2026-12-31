@@ -223,8 +223,9 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
      *  system=1.0 (shipped default) -> output identical when untouched. */
     private val voiceSpeed: Float by lazy { voiceRegister(currentVoiceRegister(context)).first }
 
-    /** #388 user speech_rate, on the 0.7–2.0 / 0.1 grid (default 1.0). */
-    private val userSpeechRate: Float by lazy { currentSpeechRate(context) }
+    /** #388 user speech_rate, on the 0.7–2.0 / 0.1 grid (default 1.0). Read per synthesis so
+     *  a pref change applies without rebuilding the engine. */
+    private val userSpeechRate: Float get() = currentSpeechRate(context)
 
     /** The TTS thread count (VoxThreads): the Settings override, else a modest 2.
      *  This shortens the synthesis gap between streamed sentences. Baked in at

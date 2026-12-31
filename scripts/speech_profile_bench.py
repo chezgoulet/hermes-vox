@@ -546,7 +546,7 @@ def render_markdown(report: dict) -> str:
     return "\n".join(lines)
 
 
-def parse_supertronic_profile(source: str) -> dict[str, float]:
+def parse_supertonic_profile(source: str) -> dict[str, float]:
     """Extract the compiled SUPER... numeric fields from TtsProfile.kt."""
     marker = "val SUPERTONIC = TtsProfile("
     if marker not in source:
@@ -567,7 +567,7 @@ def check_shipped_profile(root: Path = ROOT, profile_path: Path | None = None) -
     if not path.is_file():
         return [f"missing compiled profile: {path}"]
     try:
-        fields = parse_supertronic_profile(path.read_text(encoding="utf-8"))
+        fields = parse_supertonic_profile(path.read_text(encoding="utf-8"))
     except ValueError as e:
         return [str(e)]
     for key, want in SHIPPED_SUPERTONIC_FIELDS.items():
