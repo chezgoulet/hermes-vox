@@ -641,4 +641,15 @@
     <string name="hv_hint_row_logtranscripts">Écrit ce que vous dites dans le journal ; désactivé par défaut</string>
     <string name="hv_hint_row_debuglog">Un journal plus détaillé, pour signaler un bug</string>
     <string name="hv_hint_row_debug">Voir, copier ou partager le journal</string>
+    <string name="hv_s_presence_warm_title">Garder la présence active pendant la charge</string>
+    <string name="hv_s_speech_summary">Interruption %1$s · %2$s</string>
+    <string name="hv_s_tts_summary">%1$s · signaux %2$s</string>
+    <string name="hv_shelf_hearing_title">Écoute</string>
+    <string name="hv_shelf_hearing_blurb">Transforme votre parole en texte et détecte quand vous commencez ou arrêtez de parler.</string>
+    <string name="hv_shelf_voice_title">Voix</string>
+    <string name="hv_shelf_voice_blurb">Lit les réponses de Hermes à voix haute, entièrement sur l\'appareil.</string>
+    <string name="hv_shelf_being_title">Être</string>
+    <string name="hv_shelf_being_blurb">Exécute la couche de présence facultative sur l\'appareil — l\'être, ses remarques et sa voix.</string>
+    <string name="hv_shelf_other_title">Autre — %1$s</string>
+    <string name="hv_shelf_other_blurb">Hors du pipeline vocal ; conservé ici pour que rien ne soit masqué.</string>
 </resources>

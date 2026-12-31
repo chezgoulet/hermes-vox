@@ -1,7 +1,7 @@
 {
   "baseline": "0.11 French and Spanish coverage (#528 LOC3-LOC5)",
-  "kotlin_sentence_literals": 1818,
-  "kotlin_ui_literal_sites": 27,
+  "kotlin_sentence_literals": 1813,
+  "kotlin_ui_literal_sites": 26,
   "layout_android_text_literals": 52,
   "layout_user_visible_literals": 53,
   "recorded": "2026-12-30"

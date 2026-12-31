@@ -149,18 +149,18 @@ implementation for all three languages.
 
 | Surface | Resource / code | Coverage |
 |---|---|---|
-| Main, onboarding, models, entity dialog, mTLS, model cards | `res/values*/strings.xml` (`hv_ui_*`, `hv_models_*`, `hv_onboard_*`) | all layout copy extracted to resources; `fr` and `es` complete with key/placeholder parity |
-| Settings | `res/values*/strings.xml` (`hv_ui_*`, `hv_s_*`, `hv_hint_*`) | section rows, hints, pickers, dialogs, toasts, jargon help, restore/default prompts |
+| Main, onboarding, models, entity dialog, mTLS, model cards | `res/values*/strings.xml` (`hv_ui_*`, `hv_models_*`, `hv_onboard_*`, `hv_shelf_*`) | all layout copy extracted to resources; model-shelf group titles and blurbs bound from resources keyed by `ModelShelf.Group.key`; `fr` and `es` complete with key/placeholder parity |
+| Settings | `res/values*/strings.xml` (`hv_ui_*`, `hv_s_*`, `hv_hint_*`) | section rows, live-value subtitles, warm-charging title/subtitle, hints, pickers, dialogs, toasts, jargon help, restore/default prompts |
 | Approval card and wait prompt | `MainActivity` + `core/Approval.kt` + `WaitPrompt.kt` + `hv_approval_*`/`hv_wait_*` resources | card titles, questions, buttons, state lines, a11y labels and spoken/voice answers |
-| Speech intent lists (C7, per-locale Kotlin) | `ErIntent`, `SemanticEndpoint`, `Backchannel`, `core/Approval` (`ApprovalVoice`/`ApprovalChoices`/`ApprovalCopy`), `WaitPrompt`, `TurnRepair`, `TurnWait`, `ErFillers` | French and Spanish backchannel/barge/approval/wait vocabularies, dangling-word lists and spoken lines |
+| Speech intent lists (C7, per-locale Kotlin) | `ErIntent`, `SemanticEndpoint`, `Backchannel`, `core/Approval` (`ApprovalVoice`/`ApprovalChoices`/`ApprovalCopy`), `WaitPrompt`, `TurnRepair`, `TurnWait`, `ErFillers` | French and Spanish backchannel/barge/approval/wait vocabularies, dangling-word lists and spoken lines; `SemanticEndpoint.decide`/`probability` and `EndpointWatch` receive the resolved locale on the live turn-end path |
 | Recognition and voice capability (C4/C5) | `AppLocale`, `SttLanguage`, `VoiceCapability`, `VoiceController`, `WarmTts`, `SettingsActivity` | recogniser/tag, STT auto sentinel labels, voice capability warning and language labels follow the resolved app locale; no new `Locale.US` |
-| Numbers, sizes and rates | `AppText`, `ModelRowState`, `ModelProgress`, `MemoryBudget`, `SettingsActivity` | decimal separator (`1,0` in fr/es), MB/Mo, backchannel rate labels and look-control values formatted per locale |
+| Numbers, sizes and rates | `AppText`, `ModelRowState`, `ModelProgress`, `MemoryBudget`, `SettingsActivity` | decimal separator (`1,0` in fr/es), MB/Mo, backchannel rate labels, warm-charging memory labels and look-control values formatted per locale |
 | Store text | `fastlane/metadata/android/{fr-FR,es-ES}/` | title, short and full descriptions translated; independent-app disclaimer kept |
 | Tests | `LocalisationCoverageTest`, updated `LocalisationTest` suite | key/placeholder parity, layout resource completeness, no English fallbacks on covered keys, speech intents, approval/wait copy, formatting and store metadata |
 
 Ratchet: extraction lowered the recorded baseline to
-`kotlin_sentence_literals=1818`, `layout_android_text_literals=52`,
-`kotlin_ui_literal_sites=27`, `layout_user_visible_literals=53` in
+`kotlin_sentence_literals=1813`, `layout_android_text_literals=52`,
+`kotlin_ui_literal_sites=26`, `layout_user_visible_literals=53` in
 `scripts/localisation-baseline.json`.
 
 **Intentionally deferred.** Full L4 linguistic approval for French and Spanish remains a

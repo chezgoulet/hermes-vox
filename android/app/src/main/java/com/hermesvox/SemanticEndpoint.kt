@@ -107,18 +107,21 @@ object SemanticEndpoint {
     }
 
     /** The probability the caller has finished, from the pause, the words and how long the
-     *  words have held still [stableMs] (0..1). */
-    fun probability(silenceMs: Long, partial: String, stableMs: Long, e: Eagerness): Float {
-        val settled = finished(partial) && stableMs >= minOf(silenceMs, e.stableMs)
+     *  words have held still [stableMs] (0..1). The words are judged in [locale] so the
+     *  production turn-end path uses the per-locale dangling-word list. */
+    fun probability(silenceMs: Long, partial: String, stableMs: Long, e: Eagerness,
+                    locale: String = AppLocale.FALLBACK): Float {
+        val settled = finished(partial, locale) && stableMs >= minOf(silenceMs, e.stableMs)
         val need = if (settled) e.finishedMs else e.unfinishedMs
         return (silenceMs.toFloat() / need).coerceIn(0f, 1f)
     }
 
     /** The verdict after [silenceMs] of silence following speech, on the words so far, which
      *  have not changed for [stableMs]. */
-    fun decide(silenceMs: Long, partial: String, stableMs: Long, e: Eagerness): Verdict {
+    fun decide(silenceMs: Long, partial: String, stableMs: Long, e: Eagerness,
+               locale: String = AppLocale.FALLBACK): Verdict {
         if (silenceMs >= e.ceilingMs) return Verdict.FINAL
-        val p = probability(silenceMs, partial, stableMs, e)
+        val p = probability(silenceMs, partial, stableMs, e, locale)
         return when {
             p >= 1f -> Verdict.FINAL
             p >= 0.5f -> Verdict.PROVISIONAL

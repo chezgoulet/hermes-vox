@@ -96,7 +96,7 @@ object WaitPrompt {
     private val KEEP_BY_LOCALE: Map<String, Set<String>> = mapOf(
         "en" to KEEP,
         "fr" to setOf(
-            "continue", "continuer", "continue s'il te plaît", "poursuis", "poursuivre",
+            "continue", "continuer", "poursuis", "poursuivre",
             "attends", "attendre encore", "attends encore", "je t'attends",
             "garde l'appel", "encore un peu", "vas-y", "oui", "oui continue",
             "oui attends", "reste ouvert", "rester ouvert", "je continue d'attendre",
@@ -105,7 +105,7 @@ object WaitPrompt {
             "sigue", "seguir", "continúa", "continua", "espera", "esperar",
             "sigo esperando", "un poco más", "un poco mas", "sí", "si",
             "sí continúa", "si continua", "sí espera", "si espera",
-            "sigue esperando", "espera un poco más", "espera un poco mas",
+            "sigue esperando",
         ),
     )
 

@@ -98,7 +98,10 @@ class PartialCadence(
  * committed); PROVISIONAL is the latency hint the frame protocol reserves and this loop does not
  * yet use. Called from the capture thread and from the partial worker, hence synchronized.
  */
-class EndpointWatch(val eagerness: SemanticEndpoint.Eagerness = SemanticEndpoint.Eagerness.BALANCED) {
+class EndpointWatch(
+    val eagerness: SemanticEndpoint.Eagerness = SemanticEndpoint.Eagerness.BALANCED,
+    val locale: String = AppLocale.FALLBACK,
+) {
 
     private var partial = ""
     private var changedAt = 0L
@@ -119,7 +122,7 @@ class EndpointWatch(val eagerness: SemanticEndpoint.Eagerness = SemanticEndpoint
         if (!heard || changedAt <= 0L) 0L else (nowMs - changedAt).coerceAtLeast(0L)
 
     @Synchronized fun verdict(silenceMs: Long, nowMs: Long): SemanticEndpoint.Verdict =
-        SemanticEndpoint.decide(silenceMs, partial, stableMs(nowMs), eagerness)
+        SemanticEndpoint.decide(silenceMs, partial, stableMs(nowMs), eagerness, locale)
 
     @Synchronized fun text(): String = partial
 

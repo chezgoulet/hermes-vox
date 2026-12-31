@@ -85,9 +85,15 @@ object MemoryBudget {
     }
 
     /** The row's subtitle: what it does and what it costs, in both states. */
-    fun warmChargingLabel(on: Boolean): String =
-        if (on) "On · holds $WARM_COST_LABEL of memory while charging, so a call starts warm"
-        else "Off · a call loads presence when it starts (about 5–13 s); on holds $WARM_COST_LABEL while charging"
+    fun warmChargingLabel(on: Boolean, locale: String = AppLocale.FALLBACK): String =
+        if (on) AppText.pick(locale,
+            "On · holds $WARM_COST_LABEL of memory while charging, so a call starts warm",
+            "Activé · conserve $WARM_COST_LABEL de mémoire pendant la charge, pour qu'un appel démarre à chaud",
+            "Activado · conserva $WARM_COST_LABEL de memoria mientras carga, para que una llamada empiece en caliente")
+        else AppText.pick(locale,
+            "Off · a call loads presence when it starts (about 5–13 s); on holds $WARM_COST_LABEL while charging",
+            "Désactivé · un appel charge la présence à son démarrage (environ 5–13 s) ; activé conserve $WARM_COST_LABEL pendant la charge",
+            "Desactivado · una llamada carga la presencia al empezar (unos 5–13 s); activado conserva $WARM_COST_LABEL mientras carga")
 
     /**
      * Shipped idle-release delay: **one minute after hangup** (D27). Long enough that a redial

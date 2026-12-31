@@ -980,7 +980,8 @@ class VoiceController(private val context: Context, private val session: HermesS
                 val semanticOn = listeningAlpha && micBool(SemanticEndpoint.KEY, SemanticEndpoint.DEFAULT_ON)
                 val semantic = if (ContinuousCapture.semanticReady(semanticOn, continuous))
                     EndpointWatch(SemanticEndpoint.Eagerness.of(
-                        prefString(SemanticEndpoint.KEY_EAGERNESS, SemanticEndpoint.Eagerness.BALANCED.key)))
+                        prefString(SemanticEndpoint.KEY_EAGERNESS, SemanticEndpoint.Eagerness.BALANCED.key)),
+                        AppLocale.current(context))
                 else null
                 if (continuousOn && liveStt == null)
                     VoxLog.w("event=capture-continuous skip reason=no-live-stream")

@@ -113,6 +113,7 @@ class SettingsActivity : AppCompatActivity() {
         set(R.id.title_grp_visuals, R.string.hv_settings_appearance)
         set(R.id.title_grp_assistant, R.string.hv_settings_assistant)
         set(R.id.title_presence_enabled, R.string.hv_settings_presence)
+        set(R.id.title_presence_warm_charging, R.string.hv_s_presence_warm_title)
         set(R.id.title_command_icon, R.string.hv_settings_command_icon)
         findViewById<TextView>(R.id.hdr_being)?.text = getString(R.string.hv_settings_being)
         set(R.id.title_visual_energy, R.string.hv_look_energy_title)
@@ -954,10 +955,11 @@ class SettingsActivity : AppCompatActivity() {
         sw.setOnCheckedChangeListener(null)
         sw.isChecked = MemoryBudget.warmWhileCharging(
             if (prefs.contains(MemoryBudget.PREF_WARM_CHARGING)) prefs.getBoolean(MemoryBudget.PREF_WARM_CHARGING, false) else null)
-        sub?.text = MemoryBudget.warmChargingLabel(sw.isChecked)
+        val locale = AppLocale.current(this, prefs)
+        sub?.text = MemoryBudget.warmChargingLabel(sw.isChecked, locale)
         sw.setOnCheckedChangeListener { _, on ->
             prefs.edit().putBoolean(MemoryBudget.PREF_WARM_CHARGING, on).apply()
-            sub?.text = MemoryBudget.warmChargingLabel(on)
+            sub?.text = MemoryBudget.warmChargingLabel(on, locale)
             VoxLog.d("event=presence-warm-charging setting=$on")
         }
     }
@@ -978,9 +980,9 @@ class SettingsActivity : AppCompatActivity() {
         tv.text = when (presenceState()) {
             PresenceGate.State.ON ->
                 if (prefs.getBoolean("er_presence", true))
-                    "On · " + PresenceCadence.resolve(
-                        prefs.getString(PresenceCadence.PREF, null), null).key
-                else "On · quiet"
+                    getString(R.string.hv_s_on_mid, densityLabel(PresenceCadence.resolve(
+                        prefs.getString(PresenceCadence.PREF, null), null)))
+                else getString(R.string.hv_s_presence_on_quiet)
             PresenceGate.State.OFF ->
                 getString(R.string.hv_s_presence_off)
             PresenceGate.State.NO_MODEL -> {
@@ -1657,11 +1659,12 @@ class SettingsActivity : AppCompatActivity() {
             findViewById<TextView>(R.id.set_entity_grpval)?.text =
                 connectionLine(prefs.getString("url", "").orEmpty())
             // "Mic & Barge-in" owns the input side only; Presence has its own row.
-            findViewById<TextView>(R.id.set_speech_grpval)?.text =
-                "Barge-in ${onOff(prefs.getBoolean("duplex", true))} · " +
-                    sttBackendLabel(prefs.getString(ModelCatalog.KEY_STT_BACKEND, ModelCatalog.BACKEND_ONDEVICE) ?: ModelCatalog.BACKEND_ONDEVICE)
-            findViewById<TextView>(R.id.set_tts_grpval)?.text = label("tts", ModelCatalog.defaultTts(this)) +
-                " · cues ${onOff(prefs.getBoolean(CuePolicy.PREF_ENABLED, CuePolicy.DEFAULT_ENABLED))}"
+            findViewById<TextView>(R.id.set_speech_grpval)?.text = getString(R.string.hv_s_speech_summary,
+                onOff(prefs.getBoolean("duplex", true)),
+                sttBackendLabel(prefs.getString(ModelCatalog.KEY_STT_BACKEND, ModelCatalog.BACKEND_ONDEVICE) ?: ModelCatalog.BACKEND_ONDEVICE))
+            findViewById<TextView>(R.id.set_tts_grpval)?.text = getString(R.string.hv_s_tts_summary,
+                label("tts", ModelCatalog.defaultTts(this)),
+                onOff(prefs.getBoolean(CuePolicy.PREF_ENABLED, CuePolicy.DEFAULT_ENABLED)))
             // #224/#222: Presence says whether it is on, and if it cannot be, why.
             refreshPresenceRow()
             refreshVoxRows()   // rule (a): the VOX.md rows follow the Presence switch
@@ -1671,8 +1674,8 @@ class SettingsActivity : AppCompatActivity() {
                 else when (presenceState()) {
                 PresenceGate.State.ON ->
                     if (prefs.getBoolean("er_presence", true))
-                        getString(R.string.hv_s_on_mid, PresenceCadence.resolve(
-                            prefs.getString(PresenceCadence.PREF, null), null).key)
+                        getString(R.string.hv_s_on_mid, densityLabel(PresenceCadence.resolve(
+                            prefs.getString(PresenceCadence.PREF, null), null)))
                     else getString(R.string.hv_s_profile_on_quiet)
                 PresenceGate.State.OFF -> getString(R.string.hv_s_off)
                 PresenceGate.State.NO_MODEL -> getString(R.string.hv_s_profile_no_model)

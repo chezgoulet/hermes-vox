@@ -105,14 +105,31 @@ class ModelsActivity : AppCompatActivity() {
             else getString(R.string.hv_models_install_many, need - installed)
     }
 
+    /** Shelf headings and blurbs are UI copy: read them from the resolved-locale resources,
+     *  keyed by [ModelShelf.Group.key], and keep [ModelShelf]'s English strings as the pure
+     *  JVM fallback for its own callers/tests. */
+    private fun shelfTitle(group: ModelShelf.Group): String = when (group.key) {
+        ModelShelf.HEARING -> getString(R.string.hv_shelf_hearing_title)
+        ModelShelf.VOICE -> getString(R.string.hv_shelf_voice_title)
+        ModelShelf.BEING -> getString(R.string.hv_shelf_being_title)
+        else -> getString(R.string.hv_shelf_other_title, group.key)
+    }
+
+    private fun shelfBlurb(group: ModelShelf.Group): String = when (group.key) {
+        ModelShelf.HEARING -> getString(R.string.hv_shelf_hearing_blurb)
+        ModelShelf.VOICE -> getString(R.string.hv_shelf_voice_blurb)
+        ModelShelf.BEING -> getString(R.string.hv_shelf_being_blurb)
+        else -> getString(R.string.hv_shelf_other_blurb)
+    }
+
     /** #219: shelve by job (Hearing, Voice, Being, other) instead of one flat list. */
     private fun buildCards() {
         list.removeAllViews()
         cards.clear()
         for (group in ModelShelf.groups(ModelCatalog.blessed)) {
             val header = layoutInflater.inflate(R.layout.model_group_header, list, false)
-            header.findViewById<TextView>(R.id.mg_title).text = group.title
-            header.findViewById<TextView>(R.id.mg_blurb).text = group.blurb
+            header.findViewById<TextView>(R.id.mg_title).text = shelfTitle(group)
+            header.findViewById<TextView>(R.id.mg_blurb).text = shelfBlurb(group)
             list.addView(header)
             for (spec in group.specs) {
                 val v = layoutInflater.inflate(R.layout.model_item, list, false)

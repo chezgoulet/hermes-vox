@@ -1466,6 +1466,7 @@
                         android:layout_weight="1"
                         android:orientation="vertical">
                         <TextView
+                            android:id="@+id/title_presence_warm_charging"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Keep presence warm while charging"

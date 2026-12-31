@@ -641,4 +641,15 @@
     <string name="hv_hint_row_logtranscripts">Writes what you said into the log; off by default</string>
     <string name="hv_hint_row_debuglog">A more detailed log file, for reporting a bug</string>
     <string name="hv_hint_row_debug">View, copy or share the log</string>
+    <string name="hv_s_presence_warm_title">Keep presence warm while charging</string>
+    <string name="hv_s_speech_summary">Barge-in %1$s · %2$s</string>
+    <string name="hv_s_tts_summary">%1$s · cues %2$s</string>
+    <string name="hv_shelf_hearing_title">Hearing</string>
+    <string name="hv_shelf_hearing_blurb">Turns your speech into text, and hears when you start and stop talking.</string>
+    <string name="hv_shelf_voice_title">Voice</string>
+    <string name="hv_shelf_voice_blurb">Speaks Hermes\' replies aloud, fully on-device.</string>
+    <string name="hv_shelf_being_title">Being</string>
+    <string name="hv_shelf_being_blurb">Runs the optional on-device Presence layer — the being, its asides and its voice.</string>
+    <string name="hv_shelf_other_title">Other — %1$s</string>
+    <string name="hv_shelf_other_blurb">Not part of the voice pipeline; kept here so nothing is hidden.</string>
 </resources>

@@ -641,4 +641,15 @@
     <string name="hv_hint_row_logtranscripts">Escribe lo que dices en el registro; desactivado por defecto</string>
     <string name="hv_hint_row_debuglog">Un registro más detallado, para reportar un fallo</string>
     <string name="hv_hint_row_debug">Ver, copiar o compartir el registro</string>
+    <string name="hv_s_presence_warm_title">Mantener la presencia activa mientras carga</string>
+    <string name="hv_s_speech_summary">Interrupción %1$s · %2$s</string>
+    <string name="hv_s_tts_summary">%1$s · señales %2$s</string>
+    <string name="hv_shelf_hearing_title">Escucha</string>
+    <string name="hv_shelf_hearing_blurb">Convierte tu voz en texto y detecta cuándo empiezas o dejas de hablar.</string>
+    <string name="hv_shelf_voice_title">Voz</string>
+    <string name="hv_shelf_voice_blurb">Lee en voz alta las respuestas de Hermes, completamente en el dispositivo.</string>
+    <string name="hv_shelf_being_title">Ser</string>
+    <string name="hv_shelf_being_blurb">Ejecuta la capa opcional de presencia en el dispositivo: el ser, sus comentarios y su voz.</string>
+    <string name="hv_shelf_other_title">Otro — %1$s</string>
+    <string name="hv_shelf_other_blurb">No forma parte del proceso de voz; se conserva aquí para no ocultar nada.</string>
 </resources>

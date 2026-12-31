@@ -97,7 +97,12 @@ class LocalisationCoverageTest {
             "hv_approval_denied", "hv_approval_sending", "hv_s_soul_narration_on",
             "hv_models_subtitle", "hv_onboard_skip_title", "hv_voice_language_warning",
             "hv_s_restore_title", "hv_look_speed_title", "hv_hint_row_theme",
-            "hv_hint_row_tts", "hv_hint_row_entity",
+            "hv_hint_row_tts", "hv_hint_row_entity", "hv_s_presence_warm_title",
+            "hv_s_speech_summary", "hv_s_tts_summary",
+            "hv_shelf_hearing_title", "hv_shelf_hearing_blurb",
+            "hv_shelf_voice_title", "hv_shelf_voice_blurb",
+            "hv_shelf_being_title", "hv_shelf_being_blurb",
+            "hv_shelf_other_title", "hv_shelf_other_blurb",
         )
         for (key in samples) {
             assertTrue("$key missing", key in en)
@@ -164,6 +169,31 @@ class LocalisationCoverageTest {
         assertFalse(SemanticEndpoint.finished("and then the"))
     }
 
+    @Test fun semantic_endpoint_decision_path_receives_the_locale() {
+        val e = SemanticEndpoint.Eagerness.BALANCED
+        // The production path: decide/probability and the EndpointWatch wiring, not only
+        // finished(). A French/Spanish turn that trails off on a dangling word must not be
+        // committed at the finished-sentence threshold (400 ms + stability 300 ms).
+        assertTrue(SemanticEndpoint.probability(400, "je viens et", 400, e, "fr") < 1f)
+        assertTrue(SemanticEndpoint.probability(400, "vamos y", 400, e, "es") < 1f)
+        assertNotEquals(SemanticEndpoint.Verdict.FINAL,
+            SemanticEndpoint.decide(400, "je viens et", 400, e, "fr"))
+        assertNotEquals(SemanticEndpoint.Verdict.FINAL,
+            SemanticEndpoint.decide(400, "vamos y", 400, e, "es"))
+        // English still commits a finished sentence on the production path.
+        assertEquals(SemanticEndpoint.Verdict.FINAL,
+            SemanticEndpoint.decide(600, "what time is it", 600, e, "en"))
+
+        val french = EndpointWatch(e, "fr")
+        french.onSpeech(1_000L)
+        french.onPartial("je viens et", 1_100L)
+        assertNotEquals(SemanticEndpoint.Verdict.FINAL, french.verdict(400L, 1_450L))
+        val spanish = EndpointWatch(e, "es")
+        spanish.onSpeech(1_000L)
+        spanish.onPartial("vamos y", 1_100L)
+        assertNotEquals(SemanticEndpoint.Verdict.FINAL, spanish.verdict(400L, 1_450L))
+    }
+
     @Test fun approval_and_wait_voice_answers_are_understood_per_locale() {
         val choices = listOf("once", "session", "always", "deny")
         assertEquals("once", ApprovalVoice.resolve("approuve", choices, "fr"))
@@ -225,6 +255,41 @@ class LocalisationCoverageTest {
         assertNotEquals(Backchannel.Rate.SPARSE.label, Backchannel.Rate.SPARSE.localizedLabel("es"))
         assertNotEquals(SttLanguage.label("en"), SttLanguage.label("en", "fr"))
         assertNotEquals(MemoryBudget.delayLabel(2), MemoryBudget.delayLabel(2, "es"))
+        for (on in listOf(true, false)) {
+            assertNotEquals("fr warm label on=$on",
+                MemoryBudget.warmChargingLabel(on), MemoryBudget.warmChargingLabel(on, "fr"))
+            assertNotEquals("es warm label on=$on",
+                MemoryBudget.warmChargingLabel(on), MemoryBudget.warmChargingLabel(on, "es"))
+        }
+    }
+
+    @Test fun covered_shelf_settings_and_warm_row_bindings_use_localised_resources() {
+        val models = File("src/main/java/com/hermesvox/ModelsActivity.kt").readText()
+        for (key in listOf("hv_shelf_hearing_title", "hv_shelf_voice_title",
+            "hv_shelf_being_title", "hv_shelf_hearing_blurb", "hv_shelf_voice_blurb",
+            "hv_shelf_being_blurb")) {
+            assertTrue("ModelsActivity must bind $key", models.contains("R.string.$key"))
+        }
+        val settings = File("src/main/java/com/hermesvox/SettingsActivity.kt").readText()
+        assertTrue(settings.contains("R.id.title_presence_warm_charging"))
+        assertTrue(settings.contains("R.string.hv_s_presence_warm_title"))
+        assertTrue(settings.contains("R.string.hv_s_speech_summary"))
+        assertTrue(settings.contains("R.string.hv_s_tts_summary"))
+        val layout = File(res, "layout/activity_settings.xml").readText()
+        assertTrue(layout.contains("android:id=\"@+id/title_presence_warm_charging\""))
+    }
+
+    @Test fun locale_intent_vocabularies_fit_the_three_word_match_cap() {
+        for (locale in listOf("fr", "es")) {
+            val lists = listOf(
+                ApprovalVoice.denyWords(locale), ApprovalVoice.approveWords(locale),
+                ApprovalVoice.negationWords(locale), ApprovalVoice.questionWords(locale),
+            )
+            for (phrase in lists.flatten()) {
+                assertTrue("$locale '$phrase' exceeds MAX_WORDS",
+                    phrase.split(' ').size <= ApprovalVoice.MAX_WORDS)
+            }
+        }
     }
 
     @Test fun no_new_hard_coded_locale_us_outside_formatting_boundaries() {
@@ -233,9 +298,8 @@ class LocalisationCoverageTest {
             .filter { it.readText().contains("Locale.US") }
             .map { it.name }.toList()
         // These are protocol/log/formatter boundaries, not UI language decisions.
-        val allowed = setOf("ModelProgress.kt", "ModelRowState.kt", "HardwareCheck.kt",
-            "VoxLog.kt", "CrashLog.kt", "ShareSurface.kt", "FileOffer.kt", "ModelRowState.kt",
-            "Tailnet.kt", "FileServer.kt", "MtlsConfig.kt")
+        val allowed = setOf("CrashLog.kt", "FileOffer.kt", "FileServer.kt", "MtlsConfig.kt",
+            "ShareSurface.kt", "Tailnet.kt", "VoxLog.kt")
         val unexpected = offenders.filter { it !in allowed }
         assertTrue("unexpected Locale.US: $unexpected", unexpected.isEmpty())
     }

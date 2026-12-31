@@ -154,7 +154,7 @@ internal object ApprovalVoice {
         "fr" to setOf(
             "non", "nan", "non merci", "refuse", "refuser", "refuse-le", "annule",
             "annuler", "arrête", "arrete", "jamais", "bloque", "bloquer",
-            "pas maintenant", "ne fais pas", "ne le fais pas", "n'approuve pas",
+            "pas maintenant", "ne fais pas", "n'approuve pas",
             "ne pas approuver", "non merci beaucoup",
         ),
         "es" to setOf(
@@ -168,7 +168,7 @@ internal object ApprovalVoice {
         "en" to APPROVE,
         "fr" to setOf(
             "approuve", "approuver", "approuve-le", "approuve une fois", "oui",
-            "oui approuve", "oui s'il te plaît", "oui fais-le", "vas-y", "fais-le",
+            "oui approuve", "oui fais-le", "vas-y", "fais-le",
             "procède", "procede", "confirme", "confirmé", "confirme-le",
             "d'accord", "je confirme",
         ),
