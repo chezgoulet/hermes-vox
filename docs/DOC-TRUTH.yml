@@ -422,3 +422,17 @@
   doc: docs/LOCALISATION.md
   file: android/app/src/main/java/com/hermesvox/MainActivity.kt
   match: 'approvalCard\.visibility = View\.VISIBLE'
+
+# ---- #388: one persisted speech-rate axis ----
+
+- id: speech-rate-axis
+  says: "one persisted per-profile axis"
+  doc: docs/DECISIONS.md
+  file: android/app/src/main/java/com/hermesvox/SpeechRate.kt
+  match: 'const val PREF = "speech_rate"'
+
+- id: speech-rate-profile-key
+  says: "is a `ProfileScope` VOICE key"
+  doc: docs/DECISIONS.md
+  file: android/app/src/main/java/com/hermesvox/ProfileScope.kt
+  match: 'Scoped\(SpeechRate\.PREF, Kind\.NUMBER, Group\.VOICE\)'

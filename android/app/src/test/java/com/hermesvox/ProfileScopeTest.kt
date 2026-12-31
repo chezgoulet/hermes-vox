@@ -59,6 +59,7 @@ class ProfileScopeTest {
             assertEquals("home's own voice", "bright", p.own["voice"])
             assertEquals("Supertonic", "supertonic", p.own["tts"])
             assertEquals("registration is per engine", "4", p.own["tts_speaker_supertonic"])
+            assertEquals("the legacy register backfills speech_rate", "1.1", p.own[SpeechRate.PREF])
             assertEquals("the look is inherited too", "ember", p.own[VisualStyle.KEY_CATEGORY])
             assertEquals("a float keeps its value", "1.2", p.own[VisualStyle.KEY_ENERGY])
             assertEquals("a flag keeps its value", "true", p.own[VisualStyle.KEY_CYCLE_ALL])
@@ -77,6 +78,7 @@ class ProfileScopeTest {
         val migrated = ProfileScope.migrate(listOf(mine), reader())
         assertEquals("deep", migrated[0].own["voice"])
         assertEquals("frost", migrated[0].own[VisualStyle.KEY_CATEGORY])
+        assertEquals("the rate follows the profile's own deep register", "0.9", migrated[0].own[SpeechRate.PREF])
         // And a profile that owns *something* is left entirely alone: inheriting again would
         // undo an edit, which is the failure this rule exists to prevent.
         assertNull(migrated[0].own["tts"])
@@ -175,6 +177,70 @@ class ProfileScopeTest {
 
     // ---- the switcher's line --------------------------------------------------------------
 
+    // ---- speech_rate backfill (#388) ------------------------------------------------------
+
+    @Test fun speechRateBackfillsFromEachProfilesOwnVoiceBeforeDeviceWideAdoption() {
+        // The phone says bright / 1.5; each profile's own voice must still decide its rate.
+        val device = live + mapOf("voice" to "bright", SpeechRate.PREF to "1.5")
+        val reader: (ProfileScope.Scoped) -> String? = { k -> device[k.key] }
+        val list = listOf(
+            legacy("home").copy(own = mapOf("voice" to "deep")),
+            legacy("work").copy(own = mapOf("voice" to "bright")),
+            legacy("plain").copy(own = mapOf("voice" to "system")),
+            legacy("mine").copy(own = mapOf("voice" to "deep", SpeechRate.PREF to "1.4")),
+            // A profile that already owns something but no voice takes the device-wide path.
+            legacy("look").copy(own = mapOf(VisualStyle.KEY_CATEGORY to "frost")),
+        )
+        val out = ProfileScope.backfillSpeechRate(list, reader)
+        assertEquals("0.9", out[0].own[SpeechRate.PREF])
+        assertEquals("1.1", out[1].own[SpeechRate.PREF])
+        assertEquals("1.0", out[2].own[SpeechRate.PREF])
+        assertEquals("an explicit rate is kept", "1.4", out[3].own[SpeechRate.PREF])
+        assertEquals("no own voice falls back to the device-wide axis", "1.5", out[4].own[SpeechRate.PREF])
+
+        // Adopting an old profile with its own deep voice does not inherit the phone's 1.5.
+        val adopted = ProfileScope.adopt(legacy("old").copy(own = mapOf("voice" to "deep")), reader)
+        assertEquals("0.9", adopted.own[SpeechRate.PREF])
+    }
+
+    @Test fun speechRateBackfillRunsOnAnAlreadyMigratedInstall() {
+        // PREF_SCOPED already ran: these profiles own voice/look but predate speech_rate.
+        val device = live - SpeechRate.PREF
+        val reader: (ProfileScope.Scoped) -> String? = { k -> device[k.key] }
+        val home = legacy("home").copy(own = mapOf("voice" to "bright", "tts" to "supertonic"))
+        val work = legacy("work").copy(own = mapOf("voice" to "deep", "tts" to "piper"))
+        val out = ProfileScope.backfillSpeechRate(listOf(home, work), reader)
+        assertEquals("1.1", out[0].own[SpeechRate.PREF])
+        assertEquals("0.9", out[1].own[SpeechRate.PREF])
+        // An active profile's live pref gets that profile's rate; busy lives are never the source.
+        assertEquals("0.9", ProfileScope.backfillActiveSpeechRate(out, "work", reader))
+        assertEquals("the active value is written once, then never overwritten",
+            null, ProfileScope.backfillActiveSpeechRate(out, "work", { k ->
+                if (k.key == SpeechRate.PREF) "0.9" else device[k.key]
+            }))
+    }
+
+    @Test fun speechRateBackfillOnlyFillsTheLivePrefWhenItIsUnset() {
+        val reader: (ProfileScope.Scoped) -> String? = { k -> live[k.key] }
+        val work = legacy("work").copy(own = mapOf("voice" to "deep", SpeechRate.PREF to "0.9"))
+        // Old install: no live speech_rate yet -> derived from the active profile, not its voice.
+        assertEquals("0.9", ProfileScope.backfillActiveSpeechRate(listOf(work), "work", reader))
+        // A live value already written (a Settings edit, say) is left alone.
+        val withLive = live + (SpeechRate.PREF to "1.3")
+        assertEquals(null, ProfileScope.backfillActiveSpeechRate(listOf(work), "work", { k -> withLive[k.key] }))
+        // No saved profile, no live rate: the live register is the legacy source.
+        assertEquals("1.1", ProfileScope.backfillActiveSpeechRate(emptyList(), "", reader))
+    }
+
+    @Test fun aNewProfileAdoptsTheAxisFromTheDeviceWidePref() {
+        val withLive = live + (SpeechRate.PREF to "1.6")
+        val adopted = ProfileScope.adopt(legacy("work"), { k -> withLive[k.key] })
+        assertEquals("1.6", adopted.own[SpeechRate.PREF])
+        // ...and a switch writes it back as the live number.
+        val writes = ProfileScope.switchWrites(adopted, { k -> withLive[k.key] })
+        assertEquals("1.6", writes[SpeechRate.PREF])
+    }
+
     @Test fun theSwitcherLineSaysWhoItIsWhatItThinksWithAndHowItSpeaks() {
         val p = legacy("work", url = "https://gw.example/p/work").copy(
             model = "deepseek-v4-flash", agentName = "Hermes",
@@ -228,7 +294,7 @@ class ProfileScopeTest {
         // switch applies them without a second copy that could drift.
         assertTrue(Profiles.toPrefs(legacy("home")).containsKey(Profiles.K_MODEL))
         assertTrue(Profiles.toPrefs(legacy("home")).containsKey(Profiles.K_PROVIDER))
-        assertEquals(listOf("tts", "voice",
+        assertEquals(listOf("tts", "voice", "speech_rate",
             "tts_speaker_piper-lessac", "tts_speaker_supertonic",
             "tts_speaker_piper-siwis", "tts_speaker_piper-tom", "tts_speaker_piper-upmc"),
             ProfileScope.keys(ProfileScope.Group.VOICE))

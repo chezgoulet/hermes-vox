@@ -140,8 +140,12 @@ compiled profile-driven `SpeechChunker` (24-char first piece, bounded growth to 
 17 s profile-sized track); Piper stays on the legacy clause-sized `StreamTextChunker` until its
 own profile lane lands. Chunks are handed to the engine as they arrive; a barge-in cuts the
 audio and stops the chunk being played. Delivery follows the caller's mood as Presence heard it (`VoiceMood`:
-speed and pause length). `SpeechCursor` locks the on-screen words to what has actually been
-spoken.
+speed and pause length). `SpeechRate` defines the single per-profile `speech_rate` axis
+(0.7–2.0, 0.1 steps, default 1.0): Delivery presets move it, Supertonic composes user × mood ×
+provider base, and System TTS composes user × base with the register's pitch and no mood term.
+Provider bases and limits stay with the future per-provider profile (#651); the pure policy and
+profile migration ship ahead of the Settings control and engine wiring. `SpeechCursor` locks the
+on-screen words to what has actually been spoken.
 
 A barge-in runs one cut path: it stops audio, cancels the turn, releases the turn gate, and on the
 runs route stops the run on the gateway. The interrupting words are kept from their onset with
