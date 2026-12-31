@@ -84,11 +84,11 @@ class OnboardingActivity : AppCompatActivity() {
         findViewById<android.view.View>(R.id.ob_step_connect).visibility =
             if (firstRun) android.view.View.GONE else android.view.View.VISIBLE
         // #230: the connection, the voice and the being, named once.
-        findViewById<TextView>(R.id.ob_three_line).text = FIRST_RUN_THREE_THINGS
+        findViewById<TextView>(R.id.ob_three_line).text = getString(R.string.hv_onboard_three_things)
         // #222/D16 + #403: one line about the layer, never a choice between two modes —
         // and the hardware check's verdict folded in. It advises; nothing is enabled here.
         findViewById<TextView>(R.id.ob_presence_line).text =
-            HardwareCheck.firstRunLine(HardwareCheck.store(prefs))
+            HardwareCheck.firstRunLine(HardwareCheck.store(prefs), AppLocale.current(this, prefs))
 
         findViewById<Button>(R.id.ob_got_it).setOnClickListener { showConnectStep() }
         findViewById<Button>(R.id.connect).setOnClickListener { connectAndVerify() }
@@ -142,13 +142,13 @@ class OnboardingActivity : AppCompatActivity() {
     /** #120-A: tell the user what Skip actually skips before doing it. */
     private fun confirmSkip() {
         androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("Skip for now?")
-            .setMessage("You can explore first, but nothing works until you connect to your Hermes gateway AND download the voice models — you need both before you can talk. You can do either later from Settings (⚙).")
-            .setPositiveButton("Skip anyway") { _, _ ->
+            .setTitle(R.string.hv_onboard_skip_title)
+            .setMessage(R.string.hv_onboard_skip_msg)
+            .setPositiveButton(R.string.hv_onboard_skip_yes) { _, _ ->
                 prefs.edit().putBoolean(FirstRunRoute.PREF_SKIPPED, true).apply()
                 goMain()
             }
-            .setNegativeButton("Keep setting up", null)
+            .setNegativeButton(R.string.hv_onboard_skip_keep, null)
             .show()
     }
 
@@ -160,7 +160,7 @@ class OnboardingActivity : AppCompatActivity() {
         val route = modelRoute()
         val fallback = storedEntityName()
         val sc = scope.text.toString()
-        if (u.isBlank() || k.isBlank()) { Toast.makeText(this, "Enter the endpoint and API key", Toast.LENGTH_SHORT).show(); return }
+        if (u.isBlank() || k.isBlank()) { Toast.makeText(this, R.string.hv_onboard_enter_endpoint_key, Toast.LENGTH_SHORT).show(); return }
         // M4 (0.9.1 review): plain HTTP is only trusted while the tailnet is up. Refuse
         // before the probe, so a key is never sent over a hostile network's answer.
         com.hermesvox.core.CleartextPolicy.refusal(u, Tailnet.address() != null)?.let {
@@ -171,7 +171,7 @@ class OnboardingActivity : AppCompatActivity() {
         // and it must never be stored as a different identity than typed.
         val scopeIssue = SessionScope.validationError(sc)
         if (scopeIssue != null) { Toast.makeText(this, scopeIssue, Toast.LENGTH_LONG).show(); return }
-        val btn = findViewById<Button>(R.id.connect); btn.isEnabled = false; btn.text = "Verifying…"
+        val btn = findViewById<Button>(R.id.connect); btn.isEnabled = false; btn.text = getString(R.string.hv_onboard_verifying)
         thread {
             val session = HermesSession(u, k, route)
             val probe = try {
@@ -183,7 +183,7 @@ class OnboardingActivity : AppCompatActivity() {
                 btn.isEnabled = true; btn.text = getString(R.string.hv_connect_verify)
                 if (probe is HostEntity.Answer.Refused) {
                     // Nothing is saved on a failed probe, exactly as before.
-                    Toast.makeText(this, "Could not reach the entity — check URL + key", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, R.string.hv_onboard_unreachable, Toast.LENGTH_LONG).show()
                     return@runOnUiThread
                 }
                 val name = HostEntity.name(probe, fallback).orEmpty()
@@ -199,7 +199,7 @@ class OnboardingActivity : AppCompatActivity() {
                 showEntityName(name)
                 Toast.makeText(
                     this,
-                    if (probe is HostEntity.Answer.Named) "Connected → $name" else HostEntity.FALLBACK_LINE,
+                    if (probe is HostEntity.Answer.Named) getString(R.string.hv_onboard_connected, name) else HostEntity.FALLBACK_LINE,
                     Toast.LENGTH_LONG,
                 ).show()
                 // #285: the first moment an agent exists to ask — offer it the app's own

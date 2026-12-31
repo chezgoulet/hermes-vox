@@ -1,8 +1,8 @@
 {
-  "baseline": "0.11 localisation foundation (#528 LOC0-LOC2)",
-  "kotlin_sentence_literals": 1854,
-  "kotlin_ui_literal_sites": 111,
-  "layout_android_text_literals": 225,
-  "layout_user_visible_literals": 241,
+  "baseline": "0.11 French and Spanish coverage (#528 LOC3-LOC5)",
+  "kotlin_sentence_literals": 1813,
+  "kotlin_ui_literal_sites": 26,
+  "layout_android_text_literals": 52,
+  "layout_user_visible_literals": 53,
   "recorded": "2026-12-30"
 }

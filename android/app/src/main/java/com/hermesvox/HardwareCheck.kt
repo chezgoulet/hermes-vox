@@ -61,20 +61,36 @@ object HardwareCheck {
     const val WHERE = "Settings → Alpha features → Presence"
 
     /** The Alpha panel's line for the Presence set (#403). Null when nothing has been measured. */
-    fun advice(v: Verdict, totalMb: Long, availMb: Long): String? = when (v) {
+    fun advice(v: Verdict, totalMb: Long, availMb: Long, locale: String = AppLocale.FALLBACK): String? = when (v) {
         Verdict.UNKNOWN -> null
-        Verdict.CARRIES ->
+        Verdict.CARRIES -> AppText.pick(locale,
             "This phone meets Presence's bar: ${nominalGb(totalMb)} GB of memory, " +
-                "${gb(availMb)} GB free at first run. It stays off until you select it."
-        Verdict.BELOW_BAR ->
+                "${gb(availMb, locale)} GB free at first run. It stays off until you select it.",
+            "Ce téléphone atteint le seuil de Présence : ${nominalGb(totalMb)} Go de mémoire, " +
+                "${gb(availMb, locale)} Go libres au premier lancement. Elle reste désactivée jusqu'à ce que vous la sélectionniez.",
+            "Este teléfono cumple el requisito de Presencia: ${nominalGb(totalMb)} GB de memoria, " +
+                "${gb(availMb, locale)} GB libres al inicio. Sigue desactivada hasta que la selecciones.")
+        Verdict.BELOW_BAR -> AppText.pick(locale,
             "This phone has ${nominalGb(totalMb)} GB of memory; Presence needs $BAR_GB GB. " +
-                "You can still select it to try."
-        Verdict.LOW_FREE ->
-            "Only ${gb(availMb)} GB was free at first run; Presence " +
-                "needs about ${FREE_FLOOR_MB / 1024} GB. You can still select it to try."
-        Verdict.LOAD_FAILED ->
+                "You can still select it to try.",
+            "Ce téléphone a ${nominalGb(totalMb)} Go de mémoire ; Présence en demande $BAR_GB. " +
+                "Vous pouvez quand même la sélectionner pour essayer.",
+            "Este teléfono tiene ${nominalGb(totalMb)} GB de memoria; Presencia necesita $BAR_GB GB. " +
+                "Aún puedes seleccionarla para probarla.")
+        Verdict.LOW_FREE -> AppText.pick(locale,
+            "Only ${gb(availMb, locale)} GB was free at first run; Presence " +
+                "needs about ${FREE_FLOOR_MB / 1024} GB. You can still select it to try.",
+            "Seulement ${gb(availMb, locale)} Go étaient libres au premier lancement ; Présence " +
+                "en demande environ ${FREE_FLOOR_MB / 1024}. Vous pouvez quand même la sélectionner pour essayer.",
+            "Solo había ${gb(availMb, locale)} GB libres al inicio; Presencia " +
+                "necesita unos ${FREE_FLOOR_MB / 1024} GB. Aún puedes seleccionarla para probarla.")
+        Verdict.LOAD_FAILED -> AppText.pick(locale,
             "Presence could not start on this phone on its first call, so it was turned off. " +
-                "Select it again to retry."
+                "Select it again to retry.",
+            "Présence n'a pas pu démarrer sur ce téléphone lors de son premier appel, elle a donc été désactivée. " +
+                "Sélectionnez-la de nouveau pour réessayer.",
+            "Presencia no pudo iniciarse en este teléfono en su primera llamada, así que se desactivó. " +
+                "Selecciónala de nuevo para reintentar.")
     }
 
     /**
@@ -82,21 +98,38 @@ object HardwareCheck {
      * falls short, and where to turn it on either way. Presence is off at first run for everyone
      * (the Alpha gate is shut), so the line never says it is on.
      */
-    fun firstRunLine(v: Verdict, totalMb: Long, availMb: Long): String = when (v) {
-        Verdict.BELOW_BAR ->
+    fun firstRunLine(v: Verdict, totalMb: Long, availMb: Long, locale: String = AppLocale.FALLBACK): String = when (v) {
+        Verdict.BELOW_BAR -> AppText.pick(locale,
             "· Presence — the being's own voice on your phone — stays off: this phone has " +
                 "${nominalGb(totalMb)} GB of memory and Presence needs $BAR_GB GB. " +
-                "To try it anyway: $WHERE."
-        Verdict.LOW_FREE ->
+                "To try it anyway: $WHERE.",
+            "· Présence — la voix de l'être sur votre téléphone — reste désactivée : ce téléphone a " +
+                "${nominalGb(totalMb)} Go de mémoire et Présence en demande $BAR_GB. " +
+                "Pour essayer quand même : $WHERE.",
+            "· Presencia — la voz del ser en tu teléfono — sigue desactivada: este teléfono tiene " +
+                "${nominalGb(totalMb)} GB de memoria y Presencia necesita $BAR_GB GB. " +
+                "Para probarla de todos modos: $WHERE.")
+        Verdict.LOW_FREE -> AppText.pick(locale,
             "· Presence — the being's own voice on your phone — stays off: only " +
-                "${gb(availMb)} GB was free and it needs about " +
-                "${FREE_FLOOR_MB / 1024} GB. To try it anyway: $WHERE."
-        else ->
+                "${gb(availMb, locale)} GB was free and it needs about " +
+                "${FREE_FLOOR_MB / 1024} GB. To try it anyway: $WHERE.",
+            "· Présence — la voix de l'être sur votre téléphone — reste désactivée : seulement " +
+                "${gb(availMb, locale)} Go étaient libres et il en faut environ " +
+                "${FREE_FLOOR_MB / 1024}. Pour essayer quand même : $WHERE.",
+            "· Presencia — la voz del ser en tu teléfono — sigue desactivada: solo había " +
+                "${gb(availMb, locale)} GB libres y necesita unos " +
+                "${FREE_FLOOR_MB / 1024} GB. Para probarla de todos modos: $WHERE.")
+        else -> AppText.pick(locale,
             "· Presence — the being's own voice on your phone. It is unfinished (alpha), so it " +
-                "is off until you turn it on: $WHERE."
+                "is off until you turn it on: $WHERE.",
+            "· Présence — la voix de l'être sur votre téléphone. C'est inachevé (alpha), donc elle " +
+                "reste désactivée jusqu'à ce que vous l'activiez : $WHERE.",
+            "· Presencia — la voz del ser en tu teléfono. Está inacabada (alfa), así que sigue " +
+                "desactivada hasta que la actives: $WHERE.")
     }
 
-    private fun gb(mb: Long): String = String.format(java.util.Locale.US, "%.1f", mb / 1024.0)
+    private fun gb(mb: Long, locale: String = AppLocale.FALLBACK): String =
+        AppText.decimal(mb / 1024.0, locale)
 
     const val LOAD_OK = "ok"
     const val LOAD_FAILED = "failed"
@@ -137,11 +170,11 @@ object HardwareCheck {
         s.getString(KEY_FIRST_LOAD),
     )
 
-    fun advice(s: Store): String? =
-        advice(verdict(s), s.getLong(KEY_TOTAL_MB), s.getLong(KEY_AVAIL_MB))
+    fun advice(s: Store, locale: String = AppLocale.FALLBACK): String? =
+        advice(verdict(s), s.getLong(KEY_TOTAL_MB), s.getLong(KEY_AVAIL_MB), locale)
 
-    fun firstRunLine(s: Store): String =
-        firstRunLine(verdict(s), s.getLong(KEY_TOTAL_MB), s.getLong(KEY_AVAIL_MB))
+    fun firstRunLine(s: Store, locale: String = AppLocale.FALLBACK): String =
+        firstRunLine(verdict(s), s.getLong(KEY_TOTAL_MB), s.getLong(KEY_AVAIL_MB), locale)
 
     // ---- Android adapters ----
 

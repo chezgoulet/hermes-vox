@@ -42,10 +42,10 @@ internal data class ApprovalRequest(
     fun key(): String = if (requestId.isNotEmpty()) requestId else "run:$runId"
 
     /** The action in user language, never the tool's name. */
-    fun action(): String = ApprovalCopy.action(this)
+    fun action(locale: String = com.hermesvox.AppLocale.FALLBACK): String = ApprovalCopy.action(this, locale)
 
     /** The one plain line the call shows: what is being approved and why. */
-    fun line(): String = ApprovalCopy.line(this)
+    fun line(locale: String = com.hermesvox.AppLocale.FALLBACK): String = ApprovalCopy.line(this, locale)
 
     fun toMap(): Map<String, Any?> = linkedMapOf<String, Any?>(
         "run_id" to runId,
@@ -78,20 +78,20 @@ internal object ApprovalChoices {
     }
 
     /** Button text. The wire word stays the same; only the label is humanised. */
-    fun label(choice: String): String = when (choice) {
-        "once" -> "ONCE"
-        "session" -> "THIS SESSION"
-        "always" -> "ALWAYS"
-        "deny" -> "NO"
+    fun label(choice: String, locale: String = com.hermesvox.AppLocale.FALLBACK): String = when (choice) {
+        "once" -> com.hermesvox.AppText.pick(locale, "ONCE", "UNE FOIS", "UNA VEZ")
+        "session" -> com.hermesvox.AppText.pick(locale, "THIS SESSION", "CETTE SESSION", "ESTA SESIÓN")
+        "always" -> com.hermesvox.AppText.pick(locale, "ALWAYS", "TOUJOURS", "SIEMPRE")
+        "deny" -> com.hermesvox.AppText.pick(locale, "NO", "NON", "NO")
         else -> choice.uppercase()
     }
 
     /** Spoken form for the transcript/log: the scope of a yes, or the denial. */
-    fun spoken(choice: String): String = when (choice) {
-        "once" -> "once"
-        "session" -> "for this session"
-        "always" -> "always"
-        "deny" -> "denied"
+    fun spoken(choice: String, locale: String = com.hermesvox.AppLocale.FALLBACK): String = when (choice) {
+        "once" -> com.hermesvox.AppText.pick(locale, "once", "une fois", "una vez")
+        "session" -> com.hermesvox.AppText.pick(locale, "for this session", "pour cette session", "para esta sesión")
+        "always" -> com.hermesvox.AppText.pick(locale, "always", "toujours", "siempre")
+        "deny" -> com.hermesvox.AppText.pick(locale, "denied", "refusé", "denegado")
         else -> choice
     }
 }
@@ -148,6 +148,71 @@ internal object ApprovalVoice {
 
     internal const val MAX_WORDS = 3
 
+    // C7: per-locale approval intent lists. English is the default and stays unchanged.
+    private val DENY_BY_LOCALE: Map<String, Set<String>> = mapOf(
+        "en" to DENY,
+        "fr" to setOf(
+            "non", "nan", "non merci", "refuse", "refuser", "refuse-le", "annule",
+            "annuler", "arrête", "arrete", "jamais", "bloque", "bloquer",
+            "pas maintenant", "ne fais pas", "n'approuve pas",
+            "ne pas approuver", "non merci beaucoup",
+        ),
+        "es" to setOf(
+            "no", "nada", "no gracias", "deniega", "denegar", "rechaza", "rechazar",
+            "cancela", "cancelar", "para", "detente", "nunca", "bloquea",
+            "bloquear", "ahora no", "no lo hagas", "no apruebes", "no aprobar",
+        ),
+    )
+
+    private val APPROVE_BY_LOCALE: Map<String, Set<String>> = mapOf(
+        "en" to APPROVE,
+        "fr" to setOf(
+            "approuve", "approuver", "approuve-le", "approuve une fois", "oui",
+            "oui approuve", "oui fais-le", "vas-y", "fais-le",
+            "procède", "procede", "confirme", "confirmé", "confirme-le",
+            "d'accord", "je confirme",
+        ),
+        "es" to setOf(
+            "aprueba", "aprobar", "aprueba una vez", "aprobado", "sí", "si",
+            "sí aprueba", "si aprueba", "sí por favor", "si por favor", "hazlo",
+            "adelante", "procede", "confirma", "confirmado", "de acuerdo",
+        ),
+    )
+
+    private val NEGATION_BY_LOCALE: Map<String, Set<String>> = mapOf(
+        "en" to NEGATION,
+        "fr" to setOf(
+            "pas", "non", "jamais", "sans", "ne", "n'", "aucun", "aucune", "personne",
+            "plus", "rien",
+        ),
+        "es" to setOf(
+            "no", "nunca", "jamás", "jamas", "sin", "ni", "nada", "ninguno", "ninguna",
+        ),
+    )
+
+    private val QUESTION_BY_LOCALE: Map<String, Set<String>> = mapOf(
+        "en" to QUESTION,
+        "fr" to setOf(
+            "quoi", "que", "qu'est", "quest", "où", "ou", "pourquoi", "comment",
+            "qui", "quand", "est", "es", "peux", "pourrais", "devrais", "veux",
+            "attends", "est-ce", "estce",
+        ),
+        "es" to setOf(
+            "qué", "que", "dónde", "donde", "por", "porque", "cómo", "como",
+            "quién", "quien", "cuándo", "cuando", "es", "eres", "puedo", "puedes",
+            "debo", "debería", "deberia", "espera",
+        ),
+    )
+
+    internal fun denyWords(locale: String?): Set<String> =
+        DENY_BY_LOCALE[com.hermesvox.AppText.locale(locale)] ?: DENY
+    internal fun approveWords(locale: String?): Set<String> =
+        APPROVE_BY_LOCALE[com.hermesvox.AppText.locale(locale)] ?: APPROVE
+    internal fun negationWords(locale: String?): Set<String> =
+        NEGATION_BY_LOCALE[com.hermesvox.AppText.locale(locale)] ?: NEGATION
+    internal fun questionWords(locale: String?): Set<String> =
+        QUESTION_BY_LOCALE[com.hermesvox.AppText.locale(locale)] ?: QUESTION
+
     /** The gateway choices that count as a yes, least privilege first. */
     private val POSITIVE = listOf("once", "session", "always")
 
@@ -155,23 +220,23 @@ internal object ApprovalVoice {
      * Maps a recognised utterance to an offered choice, or null when it is not an
      * answer (the owner is asked again).
      */
-    fun resolve(text: String, choices: List<String>): String? {
-        if (text.contains('?')) return null
+    fun resolve(text: String, choices: List<String>, locale: String = com.hermesvox.AppLocale.FALLBACK): String? {
+        if (text.contains('?') || text.contains('¿')) return null
         val said = normalize(text)
         if (said.isEmpty()) return null
         val words = said.split(' ')
         if (words.size > MAX_WORDS) return null
-        if (words.first() in QUESTION) return null
-        if (said in DENY) return "deny"
-        if (words.any { it in NEGATION }) return null
-        if (said in APPROVE) return POSITIVE.firstOrNull { it in choices }
+        if (words.first() in questionWords(locale)) return null
+        if (said in denyWords(locale)) return "deny"
+        if (words.any { it in negationWords(locale) }) return null
+        if (said in approveWords(locale)) return POSITIVE.firstOrNull { it in choices }
         return null
     }
 
     internal fun normalize(text: String): String =
-        text.lowercase()
+        text.lowercase(java.util.Locale.ROOT)
             .replace('\u2019', '\'')
-            .replace(Regex("[^a-z0-9' ]"), " ")
+            .replace(Regex("[^\\p{L}\\p{N}' ]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
 }
@@ -209,6 +274,12 @@ internal class ApprovalNudge {
          *  resolve to a choice. */
         const val LINE = "say approve or no"
 
+        fun line(locale: String?): String = com.hermesvox.AppText.pick(
+            locale, LINE,
+            "dites approuve ou non",
+            "di aprueba o no",
+        )
+
         /** No transcript, no command: the request id and why. */
         fun logLine(key: String): String = "event=approval-prompt request=$key reason=not-an-answer"
     }
@@ -217,21 +288,23 @@ internal class ApprovalNudge {
 /** The words the surface uses. Kept pure so the wording is pinned by tests. */
 internal object ApprovalCopy {
 
-    fun action(req: ApprovalRequest): String {
+    fun action(req: ApprovalRequest, locale: String = com.hermesvox.AppLocale.FALLBACK): String {
         val description = oneLine(req.description, 140)
         val command = oneLine(req.command, 160)
-        if (description.isEmpty()) return command.ifEmpty { "an action" }
+        if (description.isEmpty()) return command.ifEmpty { com.hermesvox.AppText.pick(locale, "an action", "une action", "una acción") }
         if (command.isEmpty() || description.equals(command, ignoreCase = true) ||
             description.contains(command, ignoreCase = true)) return description
         return "$description — $command"
     }
 
-    fun line(req: ApprovalRequest): String {
-        val action = action(req)
+    fun line(req: ApprovalRequest, locale: String = com.hermesvox.AppLocale.FALLBACK): String {
+        val action = action(req, locale)
         val why = oneLine(req.reason, 120)
         val duplicate = why.isEmpty() || why.equals(req.description.trim(), ignoreCase = true) ||
             action.contains(why, ignoreCase = true)
-        return if (duplicate) "Approve: $action" else "Approve: $action — why: $why"
+        val approve = com.hermesvox.AppText.pick(locale, "Approve", "Approuver", "Aprobar")
+        val whyLabel = com.hermesvox.AppText.pick(locale, "why", "pourquoi", "motivo")
+        return if (duplicate) "$approve: $action" else "$approve: $action — $whyLabel: $why"
     }
 
     fun oneLine(text: String, max: Int): String =

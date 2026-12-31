@@ -980,7 +980,8 @@ class VoiceController(private val context: Context, private val session: HermesS
                 val semanticOn = listeningAlpha && micBool(SemanticEndpoint.KEY, SemanticEndpoint.DEFAULT_ON)
                 val semantic = if (ContinuousCapture.semanticReady(semanticOn, continuous))
                     EndpointWatch(SemanticEndpoint.Eagerness.of(
-                        prefString(SemanticEndpoint.KEY_EAGERNESS, SemanticEndpoint.Eagerness.BALANCED.key)))
+                        prefString(SemanticEndpoint.KEY_EAGERNESS, SemanticEndpoint.Eagerness.BALANCED.key)),
+                        AppLocale.current(context))
                 else null
                 if (continuousOn && liveStt == null)
                     VoxLog.w("event=capture-continuous skip reason=no-live-stream")
@@ -1159,7 +1160,8 @@ class VoiceController(private val context: Context, private val session: HermesS
                             val at = android.os.SystemClock.uptimeMillis()
                             val hyp = latestPartial.get()?.takeIf { it.segId == segId }?.text.orEmpty()
                             val moment = Backchannel.Moment(at, speechStartAt, silentMs.toLong(), silenceMs.toLong(),
-                                hyp, semantic?.verdict(silentMs.toLong(), at), speaking || glueSpeaking || turnInFlight)
+                                hyp, semantic?.verdict(silentMs.toLong(), at), speaking || glueSpeaking || turnInFlight,
+                                locale = AppLocale.current(context))
                             if (Backchannel.tryFire(moment, ackRate, ackLedger)) {
                                 val clip = ErClips.clipFor("warm", ackRotate++)
                                 val played = ErClips.play(context, clip)
@@ -1357,7 +1359,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                     // continues the cut reply, a word or two stops and listens (no turn), a
                     // sentence is a new turn. Without it every carry is a turn, as before.
                     if (seeded != null && AlphaGate.allows(context, AlphaGate.FeatureSet.PRESENCE)) {
-                        val kind = Overlap.classify(cleaned)
+                        val kind = Overlap.classify(cleaned, AppLocale.current(context))
                         val nowAt = android.os.SystemClock.uptimeMillis()
                         val proceed = when (kind) {
                             Overlap.Kind.NEW_TURN -> true
@@ -1763,7 +1765,7 @@ class VoiceController(private val context: Context, private val session: HermesS
         // two answers are keep/stop and nothing it hears authorises an action.
         if (waitPromptPending()) return waitUtterance(text)
         val request = approvalGate.current() ?: return false
-        val choice = ApprovalVoice.resolve(text, request.choices) ?: run {
+        val choice = ApprovalVoice.resolve(text, request.choices, AppLocale.current(context)) ?: run {
             if (text.isNotBlank()) approvalNoAnswer(request)
             return false
         }
@@ -1810,13 +1812,13 @@ class VoiceController(private val context: Context, private val session: HermesS
         waitCardUp = false
         VoxLog.d("event=wait-prompt answer=${answer.name.lowercase()} source=$source " +
             "extensionMs=${if (answer == WaitPrompt.Answer.KEEP) extensionMs else 0L}")
-        val card = WaitPromptCard()
+        val card = WaitPromptCard(AppLocale.current(context))
         main.post {
             listener?.onWaitPromptResolved(
                 card,
                 if (answer == WaitPrompt.Answer.KEEP) WaitPrompt.Outcome.KEEP else WaitPrompt.Outcome.STOP,
             )
-            if (answer == WaitPrompt.Answer.KEEP) speakGlue(WaitPrompt.LINE_KEPT, source = SOURCE_WAIT)
+            if (answer == WaitPrompt.Answer.KEEP) speakGlue(WaitPrompt.lineKept(AppLocale.current(context)), source = SOURCE_WAIT)
         }
     }
 
@@ -1834,10 +1836,11 @@ class VoiceController(private val context: Context, private val session: HermesS
         if (waitCardUp) return
         waitCardUp = true
         VoxLog.d("event=wait-prompt show gen=$gen windowMs=${WaitPrompt.WINDOW_MS}")
-        listener?.onWaitPrompt(WaitPromptCard())
+        val locale = AppLocale.current(context)
+        listener?.onWaitPrompt(WaitPromptCard(locale))
         // One short line, in the being's own voice. It is glue: the mind's reply has not
         // started, and a caller who talks over it barges the turn by the existing rules.
-        speakGlue(WaitPrompt.QUESTION, source = SOURCE_WAIT)
+        speakGlue(WaitPrompt.question(locale), source = SOURCE_WAIT)
     }
 
     /** Dismisses the card without answering it. Thread-safe (the worker may call it). */
@@ -1845,7 +1848,7 @@ class VoiceController(private val context: Context, private val session: HermesS
         if (!waitCardUp) return
         waitCardUp = false
         VoxLog.d("event=wait-prompt dismissed outcome=${outcome.name.lowercase()}")
-        val card = WaitPromptCard()
+        val card = WaitPromptCard(AppLocale.current(context))
         main.post { listener?.onWaitPromptResolved(card, outcome) }
     }
 
@@ -1868,7 +1871,7 @@ class VoiceController(private val context: Context, private val session: HermesS
      */
     private fun waitUtterance(text: String): Boolean {
         if (!waitCardUp) return false
-        val answer = WaitPrompt.resolve(text)
+        val answer = WaitPrompt.resolve(text, AppLocale.current(context))
         VoxLog.d("event=wait-prompt-voice answer=${answer?.name?.lowercase() ?: "none"} " +
             "text=${if (logTranscripts()) text.take(80) else "<hidden>"}")
         if (answer != null) {
@@ -1900,7 +1903,9 @@ class VoiceController(private val context: Context, private val session: HermesS
             when (approvalNudge.onNoAnswer(key, busy)) {
                 ApprovalNudge.Outcome.SPEAK -> {
                     VoxLog.d(ApprovalNudge.logLine(key))
-                    speakGlue(ApprovalNudge.LINE, source = SOURCE_APPROVAL_PROMPT)
+                    val locale = AppLocale.current(context)
+                    val line = if (locale == AppLocale.FALLBACK) ApprovalNudge.LINE else ApprovalNudge.line(locale)
+                    speakGlue(line, source = SOURCE_APPROVAL_PROMPT)
                 }
                 ApprovalNudge.Outcome.BUSY ->
                     VoxLog.d("event=approval-prompt-skip request=$key reason=voice-busy")
@@ -2189,14 +2194,17 @@ class VoiceController(private val context: Context, private val session: HermesS
         VoxLog.d("event=turn-abandon-done route=${route.name.lowercase()} stopped=$stopped")
     }
 
-    private fun promptOf(request: ApprovalRequest) = ApprovalPrompt(
-        runId = request.runId,
-        requestId = request.key(),
-        action = request.action(),
-        line = request.line(),
-        choices = request.choices,
-        timeoutMs = approvalGate.timeoutMs,
-    )
+    private fun promptOf(request: ApprovalRequest): ApprovalPrompt {
+        val locale = AppLocale.current(context)
+        return ApprovalPrompt(
+            runId = request.runId,
+            requestId = request.key(),
+            action = request.action(locale),
+            line = request.line(locale),
+            choices = request.choices,
+            timeoutMs = approvalGate.timeoutMs,
+        )
+    }
 
     /**
      * One batch of microphone frames while an approval is pending. This is a small
@@ -2251,7 +2259,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                 }
                 val request = approvalGate.current()
                 if (request != null && !said.isNullOrBlank()) {
-                    val choice = ApprovalVoice.resolve(said, request.choices)
+                    val choice = ApprovalVoice.resolve(said, request.choices, AppLocale.current(context))
                     VoxLog.d("event=approval-voice ms=${android.os.SystemClock.uptimeMillis() - readAt} " +
                         "request=${request.key()} choice=${choice ?: "none"} " +
                         "text=${if (logTranscripts()) said.take(80) else "<hidden>"}")
@@ -2430,7 +2438,7 @@ class VoiceController(private val context: Context, private val session: HermesS
             erActive = true
             erMindLive = true
             val presenceTarget = if (erPresenceOn) erPresence else erPresence.silentProxy
-            presenceTarget.onTurnStart(text, android.os.SystemClock.uptimeMillis())
+            presenceTarget.onTurnStart(text, android.os.SystemClock.uptimeMillis(), AppLocale.current(context))
         }
         // D30 — THE SOUL IS A COMPANION, NOT A GATEKEEPER. Every voice turn goes to the mind at
         // once; nothing waits on the soul and the mind is never told the voice answered. The soul's
@@ -2768,7 +2776,8 @@ class VoiceController(private val context: Context, private val session: HermesS
                             val line = TurnWait.checkIn(tick - t0, checkInsSaid, firstTextLatch,
                                 presenceSpeaks = voiceTurn && erPresenceOn,
                                 approvalWaiting = turnApprovalWaiting(),
-                                callerQuietMs = tick - callerVoiceAt)
+                                callerQuietMs = tick - callerVoiceAt,
+                                locale = AppLocale.current(context))
                             if (line != null) {
                                 checkInsSaid++
                                 VoxLog.d("event=wait-line gen=$gen n=$checkInsSaid waitedMs=${tick - t0}")
@@ -3143,7 +3152,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                 voiceOn = shouldSpeak(), sameTurn = gen == turnGen)) return false
         val workStarted = turnToolCalls > 0
         VoxLog.er("event=repair reason=$reason gen=$gen workStarted=$workStarted")
-        speak(TurnRepair.line(reason, workStarted), gen)
+        speak(TurnRepair.line(reason, workStarted, AppLocale.current(context)), gen)
         return true
     }
 
@@ -3924,7 +3933,7 @@ class VoiceController(private val context: Context, private val session: HermesS
             // "(buzzing)" / looped phrase is no utterance (null → HOLD, the safe side).
             // speechMs unknown here (-1): only the text-shape rules apply.
             val said = raw?.let { (TranscriptValidator.validate(it, -1L, -1L) as? TranscriptValidator.Verdict.Accept)?.text }
-            val verdict = ErBargeGate.decide(said)
+            val verdict = ErBargeGate.decide(said, AppLocale.current(context))
             ErTelemetry.barge(verdict)   // Phase 8: the false-cancel rate
             VoxLog.er("event=er-barge-verdict gen=$myGen text=${if (logTranscripts()) (said ?: "").take(80) else "<hidden>"} verdict=$verdict")
             main.post {
@@ -3946,11 +3955,11 @@ class VoiceController(private val context: Context, private val session: HermesS
                         // during a 20-second lookup — used to be discarded here. It is queued
                         // as the next turn instead; only the patient caller ("mm-hm") is
                         // absorbed, which is what a hold is for.
-                        if (ErBargeGate.carries(said)) {
+                        if (ErBargeGate.carries(said, AppLocale.current(context))) {
                             val queued = pendingTurn.offer(said, android.os.SystemClock.uptimeMillis())
                             VoxLog.er("event=er-pending gen=$myGen queued=$queued reason=hold chars=${said?.length ?: 0}")
                         } else if (erPresenceOn) {
-                            erPresence.onUserUtterance(said ?: "okay", android.os.SystemClock.uptimeMillis())
+                            erPresence.onUserUtterance(said ?: "okay", android.os.SystemClock.uptimeMillis(), AppLocale.current(context))
                         }
                         releaseTurnGate(myGen, "er-barge-hold")
                     }

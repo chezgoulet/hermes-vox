@@ -53,6 +53,9 @@ class ErPresence(
 
     private val main = Handler(Looper.getMainLooper())
     private var tick: Runnable? = null
+    /** 0.11: the resolved app locale for per-locale filler/intent logic. */
+    @Volatile var locale: String = AppLocale.FALLBACK
+
     /** 0.6.7 Tier 1: the narration register (Settings: silent / sounds / spoken).
      *  Read live per tick. silent = motion only; sounds = ErClips (the natural
      *  nonverbals, private track); spoken = Piper sentence fillers (the old path). */
@@ -105,10 +108,11 @@ class ErPresence(
      * [onUserUtterance] keeps its meaning for real interruptions (a backchannel spoken while the
      * mind works), which is the one place the hold line belongs.
      */
-    fun onTurnStart(text: String, nowMs: Long): ErIntent.Route {
+    fun onTurnStart(text: String, nowMs: Long, locale: String = AppLocale.FALLBACK): ErIntent.Route {
+        this.locale = AppLocale.localeOf(locale).language
         spokeThisWindow = false
         firstWordSeen = false
-        val d = ErIntent.classify(text)
+        val d = ErIntent.classify(text, locale)
         lastRoute = d.route
         ErTelemetry.classify(d.route)
         startWindow(nowMs)
@@ -123,10 +127,11 @@ class ErPresence(
      * The user finished an utterance — classify it and open the window.
      *  fromVoice=true only (typed sends never trigger presence). Returns the
      *  route for the caller's log line. */
-    fun onUserUtterance(text: String, nowMs: Long): ErIntent.Route {
+    fun onUserUtterance(text: String, nowMs: Long, locale: String = AppLocale.FALLBACK): ErIntent.Route {
+        this.locale = AppLocale.localeOf(locale).language
         spokeThisWindow = false   // 0.8/M1: a new window starts here
         firstWordSeen = false     // 0.8/M2.1: and so does the first-word metric
-        val d = ErIntent.classify(text)
+        val d = ErIntent.classify(text, locale)
         lastRoute = d.route
         ErTelemetry.classify(d.route)   // Phase 8: the miss-rate denominator
         when (d.route) {
@@ -189,7 +194,7 @@ class ErPresence(
                 val now = android.os.SystemClock.uptimeMillis()
                 val recent = synchronized(fillerTimes) { ErFillers.countRecent(fillerTimes, now) }
                 if (mindStartedAt > 0 && windowOpenedAt != mindStartedAt) windowOpenedAt = mindStartedAt
-                val o = ErFillers.tick(now, mindStartedAt, recent, userGoneMs = now - (mindStartedAt - 10_000), cap = fillerCap(), lagSaidCount = synchronized(lagSaidCount) { lagSaidCount.value }, preambleSaid = synchronized(preambleSaidCount) { preambleSaidCount.value })
+                val o = ErFillers.tick(now, mindStartedAt, recent, userGoneMs = now - (mindStartedAt - 10_000), cap = fillerCap(), lagSaidCount = synchronized(lagSaidCount) { lagSaidCount.value }, preambleSaid = synchronized(preambleSaidCount) { preambleSaidCount.value }, locale = locale)
                 // 0.8/M2: the nonverbal preamble cue — the middle rung. Delivered as a
                 // CLIP only, never as text (Piper must not read an interjection), so
                 // 'spoken' mode stays silent here by design and a missing clip degrades

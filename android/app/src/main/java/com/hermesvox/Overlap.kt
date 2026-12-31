@@ -37,11 +37,11 @@ object Overlap {
     fun words(text: String): Int =
         text.trim().split(Regex("[^\\p{L}\\p{N}']+")).count { it.isNotEmpty() }
 
-    fun classify(heard: String?): Kind {
+    fun classify(heard: String?, locale: String = AppLocale.FALLBACK): Kind {
         val t = heard?.trim().orEmpty()
         if (t.isEmpty()) return Kind.BARGE
         if (NONVERBAL.matches(t.lowercase().replace(Regex("[^a-z -]"), "").trim())) return Kind.BACKCHANNEL
-        if (ErIntent.classify(t).cls == ErIntent.Class.BACKCHANNEL) return Kind.BACKCHANNEL
+        if (ErIntent.classify(t, locale).cls == ErIntent.Class.BACKCHANNEL) return Kind.BACKCHANNEL
         return if (words(t) <= BARGE_MAX_WORDS) Kind.BARGE else Kind.NEW_TURN
     }
 }

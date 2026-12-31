@@ -35,6 +35,7 @@ class SettingsActivity : AppCompatActivity() {
         if (prefs.getString("theme", "system") == "dark") AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
+        localizePinnedLabels()
 
         // Back is a stack, one level per press: a submenu returns to the group list, and the
         // group list leaves Settings for the main screen. The toolbar arrow and the system
@@ -81,7 +82,11 @@ class SettingsActivity : AppCompatActivity() {
      * line. One screen, scoped: there is no second settings screen per profile.
      */
     private fun applyHint(rowName: String, title: TextView) {
-        val line = SettingsHints.line(rowName, activeProfileName()) ?: return
+        val resId = resources.getIdentifier("hv_hint_$rowName", "string", packageName)
+        val localizedHint = if (resId != 0) getString(resId) else SettingsHints.HINTS[rowName]
+        val scope = SettingsHints.scope(rowName, activeProfileName())
+        val line = listOfNotNull(localizedHint, scope?.let { localizedScope(it) }).joinToString(" · ")
+        if (line.isEmpty()) return
         val dim = ContextCompat.getColor(this, R.color.hv_text_dim)
         // The head is the row's own label, never a hint stacked on a previous one.
         val head = title.text.toString().substringBefore('\n')
@@ -89,6 +94,34 @@ class SettingsActivity : AppCompatActivity() {
         s.setSpan(android.text.style.RelativeSizeSpan(0.82f), head.length + 1, s.length, 0)
         s.setSpan(android.text.style.ForegroundColorSpan(dim), head.length + 1, s.length, 0)
         title.text = s
+    }
+
+    /** Localised version of a SettingsHints scope token ("this profile" / "profile X"). */
+    private fun localizedScope(scope: String): String = when {
+        scope == SettingsHints.THIS_PROFILE -> getString(R.string.hv_scope_this_profile)
+        scope.startsWith("profile ") -> getString(R.string.hv_scope_profile, scope.removePrefix("profile "))
+        else -> scope
+    }
+
+    /** Test-pinned static layout labels keep their English literals in XML; the screen shows
+     *  the resolved app language here so a French or Spanish screen never shows them bare. */
+    private fun localizePinnedLabels() {
+        fun set(id: Int, res: Int) { findViewById<TextView>(id)?.text = getString(res) }
+        set(R.id.title_grp_speech, R.string.hv_settings_hearing)
+        set(R.id.title_grp_tts, R.string.hv_settings_voice_sounds)
+        set(R.id.title_grp_presence, R.string.hv_settings_presence)
+        set(R.id.title_grp_visuals, R.string.hv_settings_appearance)
+        set(R.id.title_grp_assistant, R.string.hv_settings_assistant)
+        set(R.id.title_presence_enabled, R.string.hv_settings_presence)
+        set(R.id.title_presence_warm_charging, R.string.hv_s_presence_warm_title)
+        set(R.id.title_command_icon, R.string.hv_settings_command_icon)
+        findViewById<TextView>(R.id.hdr_being)?.text = getString(R.string.hv_settings_being)
+        set(R.id.title_visual_energy, R.string.hv_look_energy_title)
+        set(R.id.title_visual_glow, R.string.hv_look_glow_title)
+        set(R.id.title_visual_density, R.string.hv_look_density_title)
+        set(R.id.title_visual_speed, R.string.hv_look_speed_title)
+        set(R.id.title_visual_trail, R.string.hv_look_trail_title)
+        set(R.id.title_visual_hue, R.string.hv_look_hue_title)
     }
 
     private fun firstTitle(v: android.view.ViewGroup): TextView? {
@@ -147,9 +180,9 @@ class SettingsActivity : AppCompatActivity() {
 
     /** The home row's own label for [section] (its first line; the hint is not part of it). */
     private fun sectionTitle(section: String): String {
-        val row = SECTION_HOME_ROWS[section] ?: return "Settings"
+        val row = SECTION_HOME_ROWS[section] ?: return getString(R.string.hv_ui_settings)
         return findViewById<android.view.ViewGroup>(row)?.let { firstTitle(it) }
-            ?.text?.toString()?.substringBefore('\n') ?: "Settings"
+            ?.text?.toString()?.substringBefore('\n') ?: getString(R.string.hv_ui_settings)
     }
 
     /**
@@ -171,7 +204,7 @@ class SettingsActivity : AppCompatActivity() {
         currentSection = null
         findViewById<android.view.View>(R.id.grp_list).visibility = android.view.View.VISIBLE
         SECTION_VIEWS.values.forEach { findViewById<android.view.View>(it).visibility = android.view.View.GONE }
-        findViewById<TextView>(R.id.set_title).text = "Settings"
+        findViewById<TextView>(R.id.set_title).text = getString(R.string.hv_ui_settings)
         // Subtitles are a summary of what changed while inside a section.
         refreshModelsVal()
         refreshGrpVals()
@@ -228,10 +261,10 @@ class SettingsActivity : AppCompatActivity() {
         val r = AlphaGate.reader(prefs)
         val master = AlphaGate.masterOn(r)
         findViewById<TextView>(R.id.set_alpha_grpval)?.text = if (!master)
-            "Off · unfinished features stay out of the way"
+            getString(R.string.hv_s_off_alpha)
         else {
             val n = AlphaGate.selectedCount(r)
-            "On · $n of ${AlphaGate.FeatureSet.entries.size} selected — tap to choose"
+            getString(R.string.hv_s_on_of_selected, n, AlphaGate.FeatureSet.entries.size)
         }
         val presence = AlphaGate.allows(r, AlphaGate.FeatureSet.PRESENCE)
         // The block, row by row: one gate, one answer per row, and the section closes under the
@@ -254,7 +287,7 @@ class SettingsActivity : AppCompatActivity() {
      *  Presence setting; the row is dimmed and takes no tap without Presence. */
     private fun bindBackchannelRate() {
         val value = findViewById<TextView>(R.id.set_backchannel_val) ?: return
-        fun show() { value.text = Backchannel.Rate.of(prefs.getString(Backchannel.KEY_RATE, null)).label }
+        fun show() { value.text = Backchannel.Rate.of(prefs.getString(Backchannel.KEY_RATE, null)).localizedLabel(AppLocale.current(this@SettingsActivity, prefs)) }
         show()
         findViewById<android.view.View>(R.id.row_backchannel)?.setOnClickListener {
             val all = Backchannel.Rate.entries
@@ -285,9 +318,9 @@ class SettingsActivity : AppCompatActivity() {
         val status = findViewById<TextView>(R.id.set_call_quiet_status) ?: return
         val on = prefs.getBoolean(CallQuiet.KEY, CallQuiet.DEFAULT_ON)
         status.text = when {
-            !on -> "Off — notifications behave as they always do"
-            CallQuiet.granted(this) -> "On — Do Not Disturb (your exceptions) while a call is open"
-            else -> "Needs Do Not Disturb access — switch off and on to ask again"
+            !on -> getString(R.string.hv_s_call_quiet_off)
+            CallQuiet.granted(this) -> getString(R.string.hv_s_call_quiet_on)
+            else -> getString(R.string.hv_s_call_quiet_need)
         }
     }
 
@@ -338,7 +371,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun requestAssistantRole() {
         val intent = AssistantRole.requestIntent(this)
         if (intent == null) {
-            Toast.makeText(this, "This Android build has no assistant role to grant", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.hv_s_no_assistant_role), Toast.LENGTH_LONG).show()
             return
         }
         startActivityForResult(intent, REQ_ASSISTANT)
@@ -349,21 +382,18 @@ class SettingsActivity : AppCompatActivity() {
         if (requestCode != REQ_ASSISTANT) return
         refreshAssistant()
         if (AssistantRole.state(this) == AssistantRole.State.HELD) {
-            Toast.makeText(this, "Vox is the phone's assistant", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.hv_s_vox_is_assistant), Toast.LENGTH_SHORT).show()
             return
         }
         // #329: the other assistant kept the role. Say so and hand over the screen that can
         // change it — a dialog that just disappeared would look like nothing happened.
         AlertDialog.Builder(this)
-            .setTitle("Android kept the current assistant")
-            .setMessage(
-                "The assistant gesture still opens the other app. Only Android can change that: " +
-                    "its digital assistant settings list every app that qualifies, Hermes Vox among them."
-            )
-            .setPositiveButton("Open Android settings") { _, _ ->
+            .setTitle(R.string.hv_s_kept_assistant_title)
+            .setMessage(R.string.hv_s_kept_assistant_msg)
+            .setPositiveButton(R.string.hv_s_open_android_settings) { _, _ ->
                 startActivity(AssistantRole.systemSettingsIntent(this))
             }
-            .setNegativeButton("Not now", null)
+            .setNegativeButton(R.string.hv_s_not_now, null)
             .show()
     }
 
@@ -381,20 +411,18 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<LinearLayout>(R.id.row_app_skill)?.setOnClickListener {
             val cmd = AppSkillInstall.command(prefs, versionName())
             AlertDialog.Builder(this)
-                .setTitle("Teach your agent this app")
-                .setMessage("Your agent can answer \"where is that setting?\" from this app's own description, " +
-                    "once it is installed on your gateway.\n\nAsk the agent to install it, or run this on " +
-                    "the machine running Hermes:\n\n$cmd\n\nThen ask: \"${AppSkill.CHECK_QUESTION}\"")
-                .setPositiveButton("Ask the agent") { _, _ -> askAgentToInstall() }
-                .setNeutralButton("Copy command") { _, _ -> AppSkillInstall.copy(this, cmd) }
-                .setNegativeButton("Close", null)
+                .setTitle(R.string.hv_s_teach_agent_title)
+                .setMessage(getString(R.string.hv_s_teach_agent_msg, cmd, AppSkill.CHECK_QUESTION))
+                .setPositiveButton(R.string.hv_s_ask_agent) { _, _ -> askAgentToInstall() }
+                .setNeutralButton(R.string.hv_s_copy_command) { _, _ -> AppSkillInstall.copy(this, cmd) }
+                .setNegativeButton(R.string.hv_close, null)
                 .show()
         }
     }
 
     private fun askAgentToInstall() {
         val s = MainActivity.session ?: run {
-            Toast.makeText(this, "Connect to your gateway first", Toast.LENGTH_LONG).show(); return
+            Toast.makeText(this, R.string.hv_connect_gateway_first, Toast.LENGTH_LONG).show(); return
         }
         AppSkillInstall.ask(this, s, versionName(), AppSkill.profileOf(prefs.getString("url", "").orEmpty()))
     }
@@ -405,15 +433,15 @@ class SettingsActivity : AppCompatActivity() {
         // the "Restore defaults (…)" rows use the word reset.
         findViewById<LinearLayout>(R.id.row_reset).setOnClickListener {
             AlertDialog.Builder(this)
-                .setTitle("New conversation")
-                .setMessage("Start fresh? This clears the current conversation's context and ends any active call — it can't be undone.")
-                .setPositiveButton("Clear") { _, _ ->
+                .setTitle(R.string.hv_new_conversation_title)
+                .setMessage(R.string.hv_new_conversation_msg)
+                .setPositiveButton(R.string.hv_new_conversation_clear) { _, _ ->
                     try {
                         MainActivity.resetActiveConversation()
-                        Toast.makeText(this, "New conversation (context cleared)", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, R.string.hv_new_conversation_done, Toast.LENGTH_SHORT).show()
                     } catch (_: Throwable) {}
                 }
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(R.string.hv_cancel, null)
                 .show()
         }
         findViewById<LinearLayout>(R.id.row_entity).setOnClickListener {
@@ -478,12 +506,12 @@ class SettingsActivity : AppCompatActivity() {
                 when {
                     stale -> {
                         // Say it here, before Save: neither certificate will follow this change.
-                        dMtlsAlias.text = "Address changed — choose the certificate again"
+                        dMtlsAlias.text = getString(R.string.hv_s_cert_changed)
                         dMtlsClear.visibility = View.GONE
                     }
                     currentAlias.isNullOrBlank() -> {
                         dMtlsAlias.text = failure?.let { "No certificate sent — ${it.label}" }
-                            ?: "None (system default)"
+                            ?: getString(R.string.hv_ui_none_system_default)
                         dMtlsClear.visibility = View.GONE
                     }
                     else -> {
@@ -521,7 +549,7 @@ class SettingsActivity : AppCompatActivity() {
             dMtlsChoose.setOnClickListener {
                 val target = typedOrigin()
                 if (target == null) {
-                    Toast.makeText(this, "Enter a valid HTTPS endpoint URL first", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, R.string.hv_s_enter_https, Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
                 android.security.KeyChain.choosePrivateKeyAlias(
@@ -533,7 +561,7 @@ class SettingsActivity : AppCompatActivity() {
                                 // to this origin) stands, and the dismissal is a named
                                 // reason rather than a row that quietly says "None".
                                 com.hermesvox.core.MtlsConfig.notePickerCancelled(target)
-                                Toast.makeText(this, "No certificate chosen", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(this, R.string.hv_s_no_cert, Toast.LENGTH_SHORT).show()
                             } else {
                                 currentAlias = alias
                                 chosenFor = target
@@ -561,10 +589,10 @@ class SettingsActivity : AppCompatActivity() {
             }
 
             val dlg = AlertDialog.Builder(this)
-                .setTitle("Entity")
+                .setTitle(R.string.hv_entity_title)
                 .setView(view)
-                .setPositiveButton("Save", null)
-                .setNegativeButton("Cancel", null)
+                .setPositiveButton(R.string.hv_save, null)
+                .setNegativeButton(R.string.hv_cancel, null)
                 .create()
             // Validate on the button, not after dismissal: a scope the gateway
             // would reject must never be silently normalized into a DIFFERENT
@@ -606,7 +634,7 @@ class SettingsActivity : AppCompatActivity() {
                         }
                         if (addressChanged && (dropped != null || !currentAlias.isNullOrBlank())) {
                             Toast.makeText(this,
-                                "The address changed, so the certificate must be chosen again for it.",
+                                getString(R.string.hv_s_cert_changed_toast),
                                 Toast.LENGTH_LONG).show()
                         }
                     }
@@ -653,11 +681,9 @@ class SettingsActivity : AppCompatActivity() {
         // registry's stored copy already happens to hold it.
         val suggestion = Profiles.suggestedLabel(newUrl, profile.name) ?: return
         AlertDialog.Builder(this)
-            .setTitle("Address changed")
-            .setMessage(
-                "This profile is still called «${profile.name}». Rename it to match the new address?"
-            )
-            .setPositiveButton("Rename") { _, _ ->
+            .setTitle(R.string.hv_address_changed)
+            .setMessage(getString(R.string.hv_address_changed_msg, profile.name))
+            .setPositiveButton(R.string.hv_rename) { _, _ ->
                 val r = Profiles.rename(list, profile.name, suggestion, active)
                 if (!r.changed) {
                     Toast.makeText(
@@ -723,7 +749,7 @@ class SettingsActivity : AppCompatActivity() {
             prefs.edit().putString("model", modelId).putString("provider", p.slug).apply()
             val ok = try { s.setModel(modelId); s.setProvider(p.slug); true } catch (_: Throwable) { false }
             if (!ok) {
-                Toast.makeText(this, "Couldn't switch the model", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, R.string.hv_status_couldnt_switch, Toast.LENGTH_LONG).show()
             } else {
                 s.resetConversation()
                 LatencyStats.resetSessionTurns()
@@ -746,9 +772,9 @@ class SettingsActivity : AppCompatActivity() {
             val profile = VoxMirror.activeProfile(prefs)
             val doc = VoxMirror.read(this)
             AlertDialog.Builder(this)
-                .setTitle(if (profile.isBlank()) "Mirrored VOX.md" else "Mirrored VOX.md · $profile")
-                .setMessage(doc?.take(2000) ?: "Not mirrored yet — Resync VOX.md pulls it from the entity.")
-                .setPositiveButton("OK", null).show()
+                .setTitle(if (profile.isBlank()) getString(R.string.hv_s_mirrored) else getString(R.string.hv_s_mirrored_profile, profile))
+                .setMessage(doc?.take(2000) ?: getString(R.string.hv_s_not_mirrored_yet))
+                .setPositiveButton(R.string.hv_ok, null).show()
         }
         bindErControls()
         refreshVoxRows()
@@ -781,32 +807,35 @@ class SettingsActivity : AppCompatActivity() {
         val rowReasoning = findViewById<android.view.View>(R.id.row_er_reasoning)
         val tvReasoning = findViewById<TextView>(R.id.set_er_reasoning_val)
         fun reasoningLabel(token: String) = when (token) {
-            "off" -> "Off"
-            "medium" -> "Medium"
-            "high" -> "High"
-            else -> "Low"
+            "off" -> getString(R.string.hv_s_off)
+            "medium" -> getString(R.string.hv_s_medium)
+            "high" -> getString(R.string.hv_s_high)
+            else -> getString(R.string.hv_ui_low)
         }
         val reasoningTokens = arrayOf("off", "low", "medium", "high")
+        val reasoningLabels = arrayOf(
+            getString(R.string.hv_s_off), getString(R.string.hv_ui_low),
+            getString(R.string.hv_s_medium), getString(R.string.hv_s_high))
         tvReasoning.text = reasoningLabel(prefs.getString(VoiceTurn.PREF_REASONING, "low") ?: "low")
         rowReasoning.setOnClickListener {
             val cur = prefs.getString(VoiceTurn.PREF_REASONING, "low") ?: "low"
             AlertDialog.Builder(this)
-                .setTitle("Reasoning effort on a voice call")
+                .setTitle(R.string.hv_s_reasoning_title)
                 .setSingleChoiceItems(
-                    arrayOf("Off (fastest)", "Low", "Medium", "High (deepest)"),
+                    arrayOf(getString(R.string.hv_s_reasoning_off_fast), getString(R.string.hv_ui_low), getString(R.string.hv_s_medium), getString(R.string.hv_s_reasoning_high_deep)),
                     reasoningTokens.indexOf(cur).coerceAtLeast(0)
                 ) { d, which ->
                     prefs.edit().putString(VoiceTurn.PREF_REASONING, reasoningTokens[which]).apply()
                     tvReasoning.text = reasoningLabel(reasoningTokens[which])
                     d.dismiss()
-                    Toast.makeText(this, "Voice turns now reason at ${reasoningTokens[which]} effort", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.hv_s_reasoning_now, reasoningLabels[which]), Toast.LENGTH_SHORT).show()
                 }
                 .show()
         }
         swPresence.isChecked = prefs.getBoolean("er_presence", true)
         swPresence.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean("er_presence", checked).apply()
-            Toast.makeText(this, if (checked) "Soul narration on" else "Soul narration off (ER stays wired, quieter)",
+            Toast.makeText(this, if (checked) getString(R.string.hv_s_soul_narration_on) else getString(R.string.hv_s_soul_narration_off),
                 Toast.LENGTH_SHORT).show()
         }
         swBarge.isChecked = prefs.getBoolean("er_semantic_barge", true)
@@ -814,8 +843,8 @@ class SettingsActivity : AppCompatActivity() {
             prefs.edit().putBoolean("er_semantic_barge", checked).apply()
             // The onboarding-explanation surface: what this toggle actually trades.
             Toast.makeText(this,
-                if (checked) "Semantic barge on — \"take your time\" won't cancel the entity's work"
-                else "Every interruption cancels the entity's work (pre-ER behavior)",
+                if (checked) getString(R.string.hv_s_semantic_barge_on)
+                else getString(R.string.hv_s_semantic_barge_off),
                 Toast.LENGTH_LONG).show()
         }
         // The soul hears the caller's audio (Gemma's own audio encoder, on-device) and reads their
@@ -825,33 +854,33 @@ class SettingsActivity : AppCompatActivity() {
         swHears.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean(SoulAudio.PREF, checked).apply()
             Toast.makeText(this,
-                if (checked) "The soul hears your tone — audio stays on this phone"
-                else "The soul reads your words only",
+                if (checked) getString(R.string.hv_s_soul_hears_on)
+                else getString(R.string.hv_s_soul_hears_off),
                 Toast.LENGTH_SHORT).show()
         }
         // 0.6.7 Tier 1: the narration register (silent / sounds / spoken).
         findViewById<LinearLayout>(R.id.row_er_voice).setOnClickListener {
-            val modes = arrayOf("Silent (motion only)", "Sounds (natural mm/breath)", "Spoken (sentence fillers)")
+            val modes = arrayOf(getString(R.string.hv_s_mode_silent), getString(R.string.hv_s_mode_sounds), getString(R.string.hv_s_mode_spoken))
             val tokens = arrayOf("silent", "sounds", "spoken")
             val cur = prefs.getString("er_presence_voice", "sounds") ?: "sounds"
             AlertDialog.Builder(this)
-                .setTitle("Narration voice")
+                .setTitle(R.string.hv_s_narration_voice)
                 .setSingleChoiceItems(modes, tokens.indexOf(cur).coerceAtLeast(0)) { d, which ->
                     prefs.edit().putString("er_presence_voice", tokens[which]).apply()
                     findViewById<TextView>(R.id.set_er_voice_val).text = modes[which].substringBefore(" (")
                     MainActivity.pushPresenceVoiceMode(tokens[which])
                     d.dismiss()
                     Toast.makeText(this, when (tokens[which]) {
-                        "silent" -> "Silence + the being's motion — the most natural"
-                        "sounds" -> "Natural sounds (mm, breath) on a separate voice path"
-                        else -> "Spoken fillers — full sentences only"
+                        "silent" -> getString(R.string.hv_s_toast_silent)
+                        "sounds" -> getString(R.string.hv_s_toast_sounds)
+                        else -> getString(R.string.hv_s_toast_spoken)
                     }, Toast.LENGTH_LONG).show()
                 }
-                .setNegativeButton("Cancel", null).show()
+                .setNegativeButton(R.string.hv_cancel, null).show()
         }
         findViewById<TextView>(R.id.set_er_voice_val).text =
             when (val m = prefs.getString("er_presence_voice", "sounds") ?: "sounds") {
-                "silent" -> "Silent"; "spoken" -> "Spoken"; else -> "Sounds"
+                "silent" -> getString(R.string.hv_s_silent); "spoken" -> getString(R.string.hv_s_spoken); else -> getString(R.string.hv_ui_sounds)
             }
         // "Presence while working": one register for how often the entity speaks while the mind
         // works — the mid-run aside interval and the filler cap (PresenceCadence). Replaces the raw
@@ -861,13 +890,13 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<LinearLayout>(R.id.row_er_density).setOnClickListener {
             val all = PresenceCadence.Density.entries
             AlertDialog.Builder(this)
-                .setTitle("Presence while working")
+                .setTitle(R.string.hv_s_density_title)
                 .setSingleChoiceItems(all.map { densityChoice(it) }.toTypedArray(), all.indexOf(currentDensity())) { d, which ->
                     prefs.edit().putString(PresenceCadence.PREF, all[which].key).apply()
                     tvDensity.text = densityLabel(all[which])
                     d.dismiss()
                 }
-                .setNegativeButton("Cancel", null).show()
+                .setNegativeButton(R.string.hv_cancel, null).show()
         }
         // #417: the report block. Everything on the clipboard is a setting, a device fact or
         // a measured number — no transcript text, key, URL, hostname or path. Omitted metrics
@@ -909,12 +938,10 @@ class SettingsActivity : AppCompatActivity() {
             if (!checked) return@setOnCheckedChangeListener
             if (!ModelCatalog.isInstalled(this, "gemma-e2b")) {
                 AlertDialog.Builder(this)
-                    .setTitle("Presence needs its model")
-                    .setMessage("The being, its asides and its voice run on an on-device " +
-                        "model. Download it in Voice models — Presence starts as soon as " +
-                        "it is there.")
-                    .setPositiveButton("Download") { _, _ -> openModelsStore() }
-                    .setNegativeButton("Later", null)
+                    .setTitle(R.string.hv_s_presence_model_title)
+                    .setMessage(R.string.hv_s_presence_model_msg)
+                    .setPositiveButton(R.string.hv_download_btn) { _, _ -> openModelsStore() }
+                    .setNegativeButton(R.string.hv_later, null)
                     .show()
             } else maybeBootstrapVox()
         }
@@ -928,10 +955,11 @@ class SettingsActivity : AppCompatActivity() {
         sw.setOnCheckedChangeListener(null)
         sw.isChecked = MemoryBudget.warmWhileCharging(
             if (prefs.contains(MemoryBudget.PREF_WARM_CHARGING)) prefs.getBoolean(MemoryBudget.PREF_WARM_CHARGING, false) else null)
-        sub?.text = MemoryBudget.warmChargingLabel(sw.isChecked)
+        val locale = AppLocale.current(this, prefs)
+        sub?.text = MemoryBudget.warmChargingLabel(sw.isChecked, locale)
         sw.setOnCheckedChangeListener { _, on ->
             prefs.edit().putBoolean(MemoryBudget.PREF_WARM_CHARGING, on).apply()
-            sub?.text = MemoryBudget.warmChargingLabel(on)
+            sub?.text = MemoryBudget.warmChargingLabel(on, locale)
             VoxLog.d("event=presence-warm-charging setting=$on")
         }
     }
@@ -952,37 +980,37 @@ class SettingsActivity : AppCompatActivity() {
         tv.text = when (presenceState()) {
             PresenceGate.State.ON ->
                 if (prefs.getBoolean("er_presence", true))
-                    "On · " + PresenceCadence.resolve(
-                        prefs.getString(PresenceCadence.PREF, null), null).key
-                else "On · quiet"
+                    getString(R.string.hv_s_on_mid, densityLabel(PresenceCadence.resolve(
+                        prefs.getString(PresenceCadence.PREF, null), null)))
+                else getString(R.string.hv_s_presence_on_quiet)
             PresenceGate.State.OFF ->
-                "Off — turn on to give the agent a body and asides"
+                getString(R.string.hv_s_presence_off)
             PresenceGate.State.NO_MODEL -> {
                 tv.isClickable = true
                 tv.isFocusable = true
                 tv.setOnClickListener { openModelsStore() }
-                "On, but the model is not downloaded — tap to download it in Voice models"
+                getString(R.string.hv_s_presence_no_model)
             }
             PresenceGate.State.CANNOT_START ->
-                "On, but the model cannot start on this device — Presence stays off here"
+                getString(R.string.hv_s_presence_cannot)
         }
     }
 
     private fun currentDensity(): PresenceCadence.Density = PresenceDiagnosticCollect.density(prefs)
 
     private fun densityLabel(d: PresenceCadence.Density): String = when (d) {
-        PresenceCadence.Density.QUIET -> "Quiet"
-        PresenceCadence.Density.CONVERSATIONAL -> "Conversational"
-        PresenceCadence.Density.CHATTY -> "Chatty"
+        PresenceCadence.Density.QUIET -> getString(R.string.hv_s_quiet)
+        PresenceCadence.Density.CONVERSATIONAL -> getString(R.string.hv_ui_conversational)
+        PresenceCadence.Density.CHATTY -> getString(R.string.hv_s_chatty)
     }
 
     private fun densityChoice(d: PresenceCadence.Density): String = densityLabel(d) + when (d) {
-        PresenceCadence.Density.QUIET -> " — a word now and then"
-        PresenceCadence.Density.CONVERSATIONAL -> " — checks in every so often"
-        PresenceCadence.Density.CHATTY -> " — keeps you company the whole time"
+        PresenceCadence.Density.QUIET -> getString(R.string.hv_s_density_quiet_desc)
+        PresenceCadence.Density.CONVERSATIONAL -> getString(R.string.hv_s_density_conv_desc)
+        PresenceCadence.Density.CHATTY -> getString(R.string.hv_s_density_chatty_desc)
     }
 
-    private fun echoLabel(ms: Int): String = if (ms == 0) "off" else "${ms}ms"
+    private fun echoLabel(ms: Int): String = if (ms == 0) getString(R.string.hv_s_off) else "${ms}ms"
 
     /** 0.6.2: the semantic-barge toggle + presence toggle are read at the
      *  decision sites (VoiceController bargeIn / runStreamedTurn); see the
@@ -998,7 +1026,7 @@ class SettingsActivity : AppCompatActivity() {
                 "mirrored" + (if (m.name.isBlank()) "" else " · ${m.name}") +
                     (if (profile.isBlank()) "" else " · $profile")
             is VoxSoul.Mirror.Absent ->
-                if (profile.isBlank()) "not mirrored" else "not mirrored for $profile — tap to pull it"
+                if (profile.isBlank()) getString(R.string.hv_s_mirror_not) else getString(R.string.hv_s_mirror_not_profile, profile)
         }
     }
 
@@ -1012,14 +1040,9 @@ class SettingsActivity : AppCompatActivity() {
         if (VoxSoul.mirrorStatus(VoxMirror.read(this)) is VoxSoul.Mirror.Present) return
         val profile = VoxMirror.activeProfile(prefs)
         AlertDialog.Builder(this)
-            .setTitle("Presence — meet your entity's voice")
-            .setMessage(
-                "Presence is the being on the phone: it speaks asides in your agent's " +
-                    "own voice while the mind works. It needs VOX.md — your agent's " +
-                    "voice-export, authored by the agent itself" +
-                    (if (profile.isBlank()) "" else ", for the profile \"$profile\"") +
-                    ".\n\nPull it from the gateway now?")
-            .setPositiveButton("Pull VOX.md") { _, _ -> resyncVox() }
+            .setTitle(R.string.hv_s_presence_meet_title)
+            .setMessage(getString(R.string.hv_s_presence_meet_msg, if (profile.isBlank()) "" else getString(R.string.hv_s_profile_suffix, profile)))
+            .setPositiveButton(R.string.hv_s_pull_vox) { _, _ -> resyncVox() }
             .setNegativeButton("Later", null)
             .show()
     }
@@ -1036,8 +1059,8 @@ class SettingsActivity : AppCompatActivity() {
         val k = prefs.getString("key", "").orEmpty()
         if (u.isBlank() || GatewayKey.isMissing(k)) {
             AlertDialog.Builder(this)
-                .setTitle("Resync VOX.md")
-                .setMessage("Connect the entity first (Entity endpoint + API key), then resync.")
+                .setTitle(R.string.hv_s_resync_title)
+                .setMessage(R.string.hv_s_resync_msg)
                 .setPositiveButton("OK", null).show()
             return
         }
@@ -1047,7 +1070,7 @@ class SettingsActivity : AppCompatActivity() {
         val provider = prefs.getString("provider", "").orEmpty()
         val scope = prefs.getString(SessionScope.PREF, "").orEmpty()
         val label = findViewById<TextView>(R.id.set_vox_val)
-        label.text = "asking the entity…"
+        label.text = getString(R.string.hv_s_asking_entity)
         // Off the UI thread: the directive turn is a real /v1/responses call
         // (turnStored blocks up to 120s) — same shape as /compress.
         kotlin.concurrent.thread {
@@ -1066,32 +1089,28 @@ class SettingsActivity : AppCompatActivity() {
                 refreshVoxVal()
                 if (a.need == VoxSync.Need.OFF) return@runOnUiThread   // Presence went off mid-ask
                 if (a.ready) {
-                    Toast.makeText(this, "VOX.md synced from the entity", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, R.string.hv_s_vox_synced, Toast.LENGTH_SHORT).show()
                     return@runOnUiThread
                 }
-                val reason = a.reason ?: "the sync did not complete"
+                val reason = a.reason ?: getString(R.string.hv_s_sync_reason_default)
                 val replyEvidence = a.reply?.trim()
                     ?.replace(Regex("\\s+"), " ")
                     ?.take(240)
-                    ?.ifBlank { "(reply was blank)" }
-                    ?: "(no reply)"
+                    ?.ifBlank { getString(R.string.hv_s_reply_blank) }
+                    ?: getString(R.string.hv_s_no_reply)
                 if (a.outcome is VoxSoul.Outcome.Rejected) {
                     AlertDialog.Builder(this)
-                        .setTitle("VOX.md sync failed")
+                        .setTitle(R.string.hv_s_sync_failed)
                         .setMessage(
-                            if (a.reply.isNullOrBlank())
-                                "The entity didn't answer (connection?). Check /health and try again."
-                            else "The entity's reply wasn't a usable VOX.md: $reason. " +
-                                "It said: \"$replyEvidence\". Its next attempt rides the same " +
-                                "conversation, so it remembers the format — one more try usually " +
-                                "lands it.")
-                        .setPositiveButton("Try again") { _, _ -> resyncVox(retryNote = "Your last reply wasn't a usable VOX.md (reason: $reason). Reply with the VOX.md document itself and nothing else: start at '# Contract' and copy its six rules verbatim, then '# Soul' with every field filled in. No preamble, no commentary, no code fence.") }
+                            if (a.reply.isNullOrBlank()) getString(R.string.hv_s_sync_no_answer)
+                            else getString(R.string.hv_s_sync_bad_vox, reason, replyEvidence))
+                        .setPositiveButton(R.string.hv_try_again) { _, _ -> resyncVox(retryNote = "Your last reply wasn't a usable VOX.md (reason: $reason). Reply with the VOX.md document itself and nothing else: start at '# Contract' and copy its six rules verbatim, then '# Soul' with every field filled in. No preamble, no commentary, no code fence.") }
                         .setNegativeButton("Later", null).show()
                 } else {
                     // Valid document, unwritable file: say so rather than claim a sync.
                     AlertDialog.Builder(this)
                         .setTitle("VOX.md sync failed")
-                        .setMessage("The entity's VOX.md was valid but could not be written to this phone (storage?). The mirror is unchanged — try again.")
+                        .setMessage(R.string.hv_s_sync_write_failed)
                         .setPositiveButton("Try again") { _, _ -> resyncVox() }
                         .setNegativeButton("Later", null).show()
                 }
@@ -1110,7 +1129,7 @@ class SettingsActivity : AppCompatActivity() {
         // states whether a scope is in play (and which one). The entity's name is
         // the host's (T7); the model id is only the fallback until a verify names it.
         val scope = SessionScope.normalize(prefs.getString(SessionScope.PREF, "").orEmpty())
-        val who = if (scope.isEmpty()) "no scope" else "scope · $scope"
+        val who = if (scope.isEmpty()) getString(R.string.hv_s_no_scope) else getString(R.string.hv_s_scope_fmt, scope)
         // mTLS, as it actually stands for this origin: a certificate is configured, or a
         // named reason says why none is being sent. The reason token is the same one the
         // log line carries, so a report ("it says cert-unavailable") can be grepped.
@@ -1149,7 +1168,7 @@ class SettingsActivity : AppCompatActivity() {
         val stored = storedEntityName()
         val u = url.trim()
         if (u.isBlank() || key.isBlank()) return
-        note.text = "asking the host…"
+        note.text = getString(R.string.hv_s_asking_host)
         note.visibility = android.view.View.VISIBLE
         kotlin.concurrent.thread {
             val answer = try {
@@ -1158,7 +1177,7 @@ class SettingsActivity : AppCompatActivity() {
                 ).ping()
                 HostEntity.answer(200, body)
             } catch (_: Throwable) {
-                HostEntity.Answer.Refused(-1, "no answer")
+                HostEntity.Answer.Refused(-1, getString(R.string.hv_s_refused_no_answer))
             }
             runOnUiThread {
                 if (isFinishing || isDestroyed || !dlg.isShowing) return@runOnUiThread
@@ -1184,7 +1203,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun bindFlows() {
         findViewById<LinearLayout>(R.id.row_stt).setOnClickListener {
             pick("Speech-to-text (backend)",
-                arrayOf("On-device (offline)", "Platform (Google)", "Remote (server)"),
+                arrayOf(getString(R.string.hv_s_stt_onn_device), getString(R.string.hv_s_stt_platform), getString(R.string.hv_s_stt_remote)),
                 arrayOf(ModelCatalog.BACKEND_ONDEVICE, ModelCatalog.BACKEND_PLATFORM, ModelCatalog.BACKEND_REMOTE),
                 ModelCatalog.KEY_STT_BACKEND, R.id.set_stt_val) { refreshSttRemotePanel(); refreshSttLanguageRow() }
         }
@@ -1197,31 +1216,31 @@ class SettingsActivity : AppCompatActivity() {
         // cannot ride the String-based pick() helper. Applies on the next voice-model
         // load — numThreads is baked into the recognizer/synth session at build.
         findViewById<LinearLayout>(R.id.row_stt_threads).setOnClickListener {
-            val labels = arrayOf("Auto", "1 thread", "2 threads", "3 threads", "4 threads")
+            val labels = arrayOf(getString(R.string.hv_ui_auto), getString(R.string.hv_s_thread_1), getString(R.string.hv_s_thread_2), getString(R.string.hv_s_thread_3), getString(R.string.hv_s_thread_4))
             val vals = intArrayOf(VoxThreads.AUTO, 1, 2, 3, 4)
             val cur = prefs.getInt(VoxThreads.PREF, VoxThreads.AUTO)
             AlertDialog.Builder(this)
-                .setTitle("Voice CPU threads (STT + TTS)")
+                .setTitle(R.string.hv_s_voice_threads_title)
                 .setSingleChoiceItems(labels, vals.indexOf(cur).coerceAtLeast(0)) { d, which ->
                     prefs.edit().putInt(VoxThreads.PREF, vals[which]).apply()
                     findViewById<TextView>(R.id.set_stt_threads_val).text = labels[which]
                     d.dismiss()
-                    Toast.makeText(this, "Applies on the next voice-model load", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, R.string.hv_applies_next_load, Toast.LENGTH_SHORT).show()
                 }
-                .setNegativeButton("Cancel", null).show()
+                .setNegativeButton(R.string.hv_cancel, null).show()
         }
         findViewById<LinearLayout>(R.id.row_tts).setOnClickListener {
-            pick("Text-to-speech",
+            pick(getString(R.string.hv_s_tts_title),
                 // Supertonic 3 is the default on-device voice while experimental; Piper
                 // voices stay selectable alongside it and as fallback; the system voice is
                 // the fallback when no model is installed. A stored choice is never rewritten.
                 arrayOf(
-                    "Supertonic 3 (experimental, default when installed) — may drop words; under investigation",
-                    "Piper · en-US (on-device, fallback) — most consistent in the field",
-                    "Piper · fr-FR Siwis (on-device, French)",
-                    "Piper · fr-FR Tom (on-device, French)",
-                    "Piper · fr-FR UPMC (on-device, French, two voices)",
-                    "System (fallback)"
+                    getString(R.string.hv_s_tts_supertonic_choice),
+                    getString(R.string.hv_s_tts_piper_en),
+                    getString(R.string.hv_s_tts_piper_siwis),
+                    getString(R.string.hv_s_tts_piper_tom),
+                    getString(R.string.hv_s_tts_piper_upmc),
+                    getString(R.string.hv_s_tts_system_choice)
                 ),
                 arrayOf("supertonic", "piper", "piper-siwis", "piper-tom", "piper-upmc", "system"),
                 "tts", R.id.set_tts_val) { syncSpeakerRow(); previewVoice(); warnVoiceLanguageMismatch() }
@@ -1237,7 +1256,7 @@ class SettingsActivity : AppCompatActivity() {
         // previews immediately and is stored per engine (VoiceSpeakers).
         findViewById<LinearLayout>(R.id.row_tts_speaker).setOnClickListener { pickSpeaker() }
         findViewById<LinearLayout>(R.id.row_voice).setOnClickListener {
-            pick("Delivery", arrayOf("Natural", "Bright", "Deep"),
+            pick(getString(R.string.hv_ui_delivery), arrayOf(getString(R.string.hv_s_delivery_natural), getString(R.string.hv_s_delivery_bright), getString(R.string.hv_s_delivery_deep)),
                 arrayOf("system", "bright", "deep"), "voice", R.id.set_voice_val) { previewVoice() }
         }
 
@@ -1286,6 +1305,7 @@ class SettingsActivity : AppCompatActivity() {
      *  library to lose them into.
      */
     private fun memoryBudgetDialog() {
+        val locale = AppLocale.current(this, prefs)
         val kv = MemoryBudget.kvTokens(prefs.getInt(MemoryBudget.PREF_KV_TOKENS, MemoryBudget.KV_DEFAULT))
         val unloadOn = prefs.getBoolean(MemoryBudget.PREF_UNLOAD, false)
         var delayMin = MemoryBudget.unloadDelayMinutes(
@@ -1299,8 +1319,7 @@ class SettingsActivity : AppCompatActivity() {
             setPadding(pad, pad / 2, pad, pad / 2)
         }
         box.addView(TextView(this).apply {
-            text = "KV cache — the engine is rebuilt on the next presence load " +
-                "(force-stop, or leave Settings and come back). Release policy is read at hangup."
+            text = getString(R.string.hv_s_kv_cache_note)
             textSize = 13f
         })
 
@@ -1314,7 +1333,7 @@ class SettingsActivity : AppCompatActivity() {
         MemoryBudget.KV_CHOICES.forEach { tokens ->
             val rb = android.widget.RadioButton(this).apply {
                 id = android.view.View.generateViewId()
-                text = MemoryBudget.kvLabel(tokens)
+                text = MemoryBudget.kvLabel(tokens, locale)
                 isChecked = tokens == kv
                 setPadding(0, pad / 4, 0, 0)
             }
@@ -1324,14 +1343,14 @@ class SettingsActivity : AppCompatActivity() {
         box.addView(group)
 
         val unloadSw = SwitchCompat(this).apply {
-            text = MemoryBudget.unloadLabel(unloadChecked)
+            text = MemoryBudget.unloadLabel(unloadChecked, locale)
             isChecked = unloadChecked
             setPadding(0, pad / 2, 0, 0)
         }
         box.addView(unloadSw)
 
         val delayRow = TextView(this).apply {
-            text = MemoryBudget.delayLabel(delayMin)
+            text = MemoryBudget.delayLabel(delayMin, locale)
             textSize = 15f
             setPadding(0, pad, 0, 0)
         }
@@ -1342,38 +1361,38 @@ class SettingsActivity : AppCompatActivity() {
         // All three are off/absent by default: a phone with no pref behaves as 0.9.1.
         var hearsOn = MemoryBudget.hears(prefs.getBoolean(MemoryBudget.PREF_HEARS, true))
         val hearsSw = SwitchCompat(this).apply {
-            text = MemoryBudget.hearsLabel(hearsOn)
+            text = MemoryBudget.hearsLabel(hearsOn, locale)
             isChecked = hearsOn
             setPadding(0, pad / 2, 0, 0)
         }
         box.addView(hearsSw)
-        hearsSw.setOnCheckedChangeListener { _, on -> hearsOn = on; hearsSw.text = MemoryBudget.hearsLabel(on) }
+        hearsSw.setOnCheckedChangeListener { _, on -> hearsOn = on; hearsSw.text = MemoryBudget.hearsLabel(on, locale) }
 
         var lazyOn = !MemoryBudget.lazyLoad(prefs.getBoolean(MemoryBudget.PREF_LAZY_LOAD, false))
         val lazySw = SwitchCompat(this).apply {
-            text = MemoryBudget.lazyLabel(lazyOn)
+            text = MemoryBudget.lazyLabel(lazyOn, locale)
             isChecked = lazyOn
             setPadding(0, pad / 2, 0, 0)
         }
         box.addView(lazySw)
-        lazySw.setOnCheckedChangeListener { _, on -> lazyOn = on; lazySw.text = MemoryBudget.lazyLabel(on) }
+        lazySw.setOnCheckedChangeListener { _, on -> lazyOn = on; lazySw.text = MemoryBudget.lazyLabel(on, locale) }
 
         var openMin = MemoryBudget.idleOpenMinutes(
             prefs.getInt(MemoryBudget.PREF_IDLE_OPEN_MIN, 0))
         val openRow = TextView(this).apply {
-            text = MemoryBudget.idleOpenLabel(openMin)
+            text = MemoryBudget.idleOpenLabel(openMin, locale)
             textSize = 15f
             setPadding(0, pad, 0, 0)
         }
         box.addView(openRow)
         openRow.setOnClickListener {
             val choices = intArrayOf(0, 2, 5, 10, 30)
-            val labels = choices.map { MemoryBudget.idleOpenLabel(it) }.toTypedArray()
+            val labels = choices.map { MemoryBudget.idleOpenLabel(it, locale) }.toTypedArray()
             AlertDialog.Builder(this@SettingsActivity)
-                .setTitle("Release while open")
+                .setTitle(R.string.hv_s_release_open_title)
                 .setSingleChoiceItems(labels, choices.indexOf(openMin).coerceAtLeast(0)) { dd, which ->
                     openMin = choices[which]
-                    openRow.text = MemoryBudget.idleOpenLabel(openMin)
+                    openRow.text = MemoryBudget.idleOpenLabel(openMin, locale)
                     dd.dismiss()
                 }
                 .setNegativeButton(android.R.string.cancel, null)
@@ -1384,16 +1403,16 @@ class SettingsActivity : AppCompatActivity() {
         // turns the other off, so the arm that is measured is the arm that is shown.
         unloadSw.setOnCheckedChangeListener { _, on ->
             unloadChecked = on
-            unloadSw.text = MemoryBudget.unloadLabel(on)
-            if (on && delayMin != 0) { delayMin = 0; delayRow.text = MemoryBudget.delayLabel(0) }
+            unloadSw.text = MemoryBudget.unloadLabel(on, locale)
+            if (on && delayMin != 0) { delayMin = 0; delayRow.text = MemoryBudget.delayLabel(0, locale) }
         }
         delayRow.setOnClickListener {
-            val labels = MemoryBudget.DELAY_CHOICES.map { MemoryBudget.delayLabel(it) }.toTypedArray()
+            val labels = MemoryBudget.DELAY_CHOICES.map { MemoryBudget.delayLabel(it, locale) }.toTypedArray()
             AlertDialog.Builder(this@SettingsActivity)
-                .setTitle("Idle release")
+                .setTitle(R.string.hv_s_idle_release_title)
                 .setSingleChoiceItems(labels, MemoryBudget.DELAY_CHOICES.indexOf(delayMin).coerceAtLeast(0)) { dd, which ->
                     delayMin = MemoryBudget.DELAY_CHOICES[which]
-                    delayRow.text = MemoryBudget.delayLabel(delayMin)
+                    delayRow.text = MemoryBudget.delayLabel(delayMin, locale)
                     if (delayMin > 0 && unloadChecked) {
                         unloadChecked = false
                         unloadSw.isChecked = false
@@ -1405,9 +1424,9 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         AlertDialog.Builder(this)
-            .setTitle("Presence memory (dev)")
+            .setTitle(R.string.hv_s_presence_memory_dev)
             .setView(box)
-            .setPositiveButton("Apply") { _, _ ->
+            .setPositiveButton(R.string.hv_apply) { _, _ ->
                 val choice = MemoryBudget.KV_CHOICES[radios.indexOfFirst { it.isChecked }.coerceAtLeast(0)]
                 prefs.edit()
                     .putInt(MemoryBudget.PREF_KV_TOKENS, choice)
@@ -1420,8 +1439,9 @@ class SettingsActivity : AppCompatActivity() {
                 VoxLog.d("event=memory-budget kv=$choice unload=${unloadChecked && delayMin == 0} " +
                     "idleMin=$delayMin hears=$hearsOn loadAtLaunch=$lazyOn idleOpenMin=$openMin")
                 Toast.makeText(this,
-                    "KV $choice · ${MemoryBudget.delayLabel(delayMin)} · ${MemoryBudget.idleOpenLabel(openMin)} " +
-                        "— KV, hearing and load-at-launch apply on the next presence load",
+                    getString(R.string.hv_s_kv_toast, choice,
+                        MemoryBudget.delayLabel(delayMin, locale),
+                        MemoryBudget.idleOpenLabel(openMin, locale)),
                     Toast.LENGTH_LONG).show()
             }
             .setNegativeButton(android.R.string.cancel, null)
@@ -1441,13 +1461,13 @@ class SettingsActivity : AppCompatActivity() {
         val cur = if (ModelCatalog.isStreamingStt(stream)) stream
             else prefs.getString(ModelCatalog.KEY_STT_MODEL, ModelCatalog.DEFAULT_STT_MODEL) ?: ModelCatalog.DEFAULT_STT_MODEL
         AlertDialog.Builder(this)
-            .setTitle("STT model (on-device)")
+            .setTitle(R.string.hv_s_stt_model_title)
             .setSingleChoiceItems(choices.map { it.second }.toTypedArray(), choices.indexOfFirst { it.first == cur }.coerceAtLeast(0)) { d, which ->
                 val id = choices[which].first
                 if (ModelCatalog.isStreamingStt(id)) {
                     prefs.edit().putString(ModelCatalog.KEY_STT_STREAM_MODEL, id).apply()
                     if (!ModelCatalog.isInstalled(this, id)) Toast.makeText(this,
-                        "Download it in Voice models — until then ${sttModelLabel(prefs.getString(ModelCatalog.KEY_STT_MODEL, ModelCatalog.DEFAULT_STT_MODEL))} is used.",
+                        getString(R.string.hv_s_download_until_then, sttModelLabel(prefs.getString(ModelCatalog.KEY_STT_MODEL, ModelCatalog.DEFAULT_STT_MODEL))),
                         Toast.LENGTH_LONG).show()
                 } else {
                     prefs.edit().putString(ModelCatalog.KEY_STT_MODEL, id).remove(ModelCatalog.KEY_STT_STREAM_MODEL).apply()
@@ -1466,18 +1486,20 @@ class SettingsActivity : AppCompatActivity() {
     /** The language row's picker: only reachable while the recogniser is multilingual
      *  (the row itself is hidden otherwise — [refreshSttLanguageRow]). */
     private fun pickSttLanguage() {
-        val labels = SttLanguage.CHOICES.map { it.label }.toTypedArray()
-        val codes = SttLanguage.CHOICES.map { it.code }
+        val locale = AppLocale.current(this, prefs)
+        val choices = SttLanguage.choices(locale)
+        val labels = choices.map { it.label }.toTypedArray()
+        val codes = choices.map { it.code }
         val cur = prefs.getString(ModelCatalog.KEY_STT_LANGUAGE, SttLanguage.AUTO).orEmpty().trim().lowercase()
         AlertDialog.Builder(this)
-            .setTitle("Spoken language")
+            .setTitle(R.string.hv_s_spoken_language_title)
             .setSingleChoiceItems(labels, codes.indexOf(cur).coerceAtLeast(0)) { d, which ->
                 prefs.edit().putString(ModelCatalog.KEY_STT_LANGUAGE, codes[which]).apply()
-                findViewById<TextView>(R.id.set_stt_language_val).text = SttLanguage.label(codes[which])
+                findViewById<TextView>(R.id.set_stt_language_val).text = SttLanguage.label(codes[which], locale)
                 d.dismiss()
                 Toast.makeText(this, "Applies on the next voice-model load", Toast.LENGTH_SHORT).show()
             }
-            .setNegativeButton("Cancel", null).show()
+            .setNegativeButton(R.string.hv_cancel, null).show()
     }
 
     /** Show the language row only when the recogniser that will run can decode a
@@ -1492,7 +1514,8 @@ class SettingsActivity : AppCompatActivity() {
         )
         row.visibility = if (visible) android.view.View.VISIBLE else android.view.View.GONE
         findViewById<TextView>(R.id.set_stt_language_val)?.text =
-            SttLanguage.label(prefs.getString(ModelCatalog.KEY_STT_LANGUAGE, SttLanguage.AUTO))
+            SttLanguage.label(prefs.getString(ModelCatalog.KEY_STT_LANGUAGE, SttLanguage.AUTO),
+                AppLocale.current(this, prefs))
     }
 
     /** The stored language cannot be decoded by the selected recogniser. Offer the
@@ -1502,18 +1525,18 @@ class SettingsActivity : AppCompatActivity() {
         val shipped = prefs.getString(ModelCatalog.KEY_STT_MODEL, ModelCatalog.DEFAULT_STT_MODEL)
         val stream = prefs.getString(ModelCatalog.KEY_STT_STREAM_MODEL, "")
         val code = prefs.getString(ModelCatalog.KEY_STT_LANGUAGE, SttLanguage.AUTO).orEmpty()
-        if (!SttLanguage.englishOnlyMismatch(shipped, stream, code, AppLocale.current(this, prefs))) return
+        val locale = AppLocale.current(this, prefs)
+        if (!SttLanguage.englishOnlyMismatch(shipped, stream, code, locale)) return
         val model = SttLanguage.chosenModel(shipped, stream)
         val sibling = ModelCatalog.blessed.firstOrNull { it.id == SttLanguage.multilingualSibling(model) }
             ?: return
-        val size = ModelRowState.sizeLabel(sibling.sizeMB)
+        val size = ModelRowState.sizeLabel(sibling.sizeMB, locale)
         val current = sttModelLabel(model)
         AlertDialog.Builder(this)
-            .setTitle("$current hears English only")
-            .setMessage("Your spoken language is ${SttLanguage.label(code)}, which $current " +
-                "cannot decode — it would be ignored on the next call.\n\n" +
-                "${sibling.name} understands it. Download: $size.")
-            .setPositiveButton("Use ${sibling.name} ($size)") { _, _ ->
+            .setTitle(getString(R.string.hv_s_stt_mismatch_title, current))
+            .setMessage(getString(R.string.hv_s_stt_mismatch_msg,
+                SttLanguage.label(code, locale), current, sibling.name, size))
+            .setPositiveButton(getString(R.string.hv_s_use_model, sibling.name, size)) { _, _ ->
                 prefs.edit()
                     .putString(ModelCatalog.KEY_STT_MODEL, sibling.id)
                     .remove(ModelCatalog.KEY_STT_STREAM_MODEL)
@@ -1521,18 +1544,18 @@ class SettingsActivity : AppCompatActivity() {
                 findViewById<TextView>(R.id.set_stt_model_val).text = currentSttModelLabel()
                 refreshSttLanguageRow()
                 if (ModelCatalog.isInstalled(this, sibling.id)) {
-                    Toast.makeText(this, "${sibling.name} is installed", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.hv_s_model_installed, sibling.name), Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(this, "Download $size in Voice models — your language is kept",
+                    Toast.makeText(this, getString(R.string.hv_s_download_size_kept, size),
                         Toast.LENGTH_LONG).show()
                     openModelsStore()
                 }
             }
-            .setNegativeButton("Keep $current (English)") { _, _ ->
+            .setNegativeButton(getString(R.string.hv_s_keep_current_en, current)) { _, _ ->
                 prefs.edit().putString(ModelCatalog.KEY_STT_LANGUAGE, "").apply()
                 refreshSttLanguageRow()
                 Toast.makeText(this,
-                    "$current hears English only — spoken language set to Auto-detect",
+                    getString(R.string.hv_s_set_auto_detect, current),
                     Toast.LENGTH_LONG).show()
             }
             .setCancelable(false)
@@ -1553,7 +1576,7 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.set_stt_val).text = sttBackendLabel(prefs.getString(ModelCatalog.KEY_STT_BACKEND, ModelCatalog.BACKEND_ONDEVICE) ?: ModelCatalog.BACKEND_ONDEVICE)
         findViewById<TextView>(R.id.set_stt_model_val).text = currentSttModelLabel()
         refreshSttLanguageRow()
-        findViewById<TextView>(R.id.set_stt_threads_val).text = VoxThreads.label(prefs.getInt(VoxThreads.PREF, VoxThreads.AUTO))
+        findViewById<TextView>(R.id.set_stt_threads_val).text = VoxThreads.label(prefs.getInt(VoxThreads.PREF, VoxThreads.AUTO), AppLocale.current(this, prefs))
         findViewById<TextView>(R.id.set_tts_val).text = label("tts", ModelCatalog.defaultTts(this))
         syncSpeakerRow()   // title + value follow the selected engine
         findViewById<TextView>(R.id.set_voice_val).text = deliveryLabel()
@@ -1574,11 +1597,12 @@ class SettingsActivity : AppCompatActivity() {
         val installed = required.size - missing.size
         val complete = missing.isEmpty()
         val text = if (complete) {
-            "$installed/${required.size} installed · needed for your voice"
+            getString(R.string.hv_s_installed_count, installed, required.size)
         } else {
             val names = missing.joinToString(", ") { shortModelName(it) }
-            if (missing.size == required.size) "⚠ No voice models installed — $names"
-            else "⚠ ${missing.size} of ${required.size} voice model${if (missing.size == 1) "" else "s"} missing — $names"
+            if (missing.size == required.size) getString(R.string.hv_s_no_models, names)
+            else if (missing.size == 1) getString(R.string.hv_s_models_missing_one, missing.size, required.size, names)
+            else getString(R.string.hv_s_models_missing_many, missing.size, required.size, names)
         }
         val color = ContextCompat.getColor(this,
             if (complete) R.color.hv_text_dim else R.color.hv_warn)
@@ -1589,7 +1613,7 @@ class SettingsActivity : AppCompatActivity() {
                 // The row opens the store; the warning line says so too, for a reader.
                 v.isClickable = !complete
                 v.isFocusable = !complete
-                v.contentDescription = if (complete) null else "$text. Opens Voice models."
+                v.contentDescription = if (complete) null else getString(R.string.hv_s_opens_voicemodels, text)
                 v.setOnClickListener(if (complete) null else android.view.View.OnClickListener { openModelsStore() })
             }
         }
@@ -1640,26 +1664,27 @@ class SettingsActivity : AppCompatActivity() {
             findViewById<TextView>(R.id.set_entity_grpval)?.text =
                 connectionLine(prefs.getString("url", "").orEmpty())
             // "Mic & Barge-in" owns the input side only; Presence has its own row.
-            findViewById<TextView>(R.id.set_speech_grpval)?.text =
-                "Barge-in ${onOff(prefs.getBoolean("duplex", true))} · " +
-                    sttBackendLabel(prefs.getString(ModelCatalog.KEY_STT_BACKEND, ModelCatalog.BACKEND_ONDEVICE) ?: ModelCatalog.BACKEND_ONDEVICE)
-            findViewById<TextView>(R.id.set_tts_grpval)?.text = label("tts", ModelCatalog.defaultTts(this)) +
-                " · cues ${onOff(prefs.getBoolean(CuePolicy.PREF_ENABLED, CuePolicy.DEFAULT_ENABLED))}"
+            findViewById<TextView>(R.id.set_speech_grpval)?.text = getString(R.string.hv_s_speech_summary,
+                onOff(prefs.getBoolean("duplex", true)),
+                sttBackendLabel(prefs.getString(ModelCatalog.KEY_STT_BACKEND, ModelCatalog.BACKEND_ONDEVICE) ?: ModelCatalog.BACKEND_ONDEVICE))
+            findViewById<TextView>(R.id.set_tts_grpval)?.text = getString(R.string.hv_s_tts_summary,
+                label("tts", ModelCatalog.defaultTts(this)),
+                onOff(prefs.getBoolean(CuePolicy.PREF_ENABLED, CuePolicy.DEFAULT_ENABLED)))
             // #224/#222: Presence says whether it is on, and if it cannot be, why.
             refreshPresenceRow()
             refreshVoxRows()   // rule (a): the VOX.md rows follow the Presence switch
             findViewById<TextView>(R.id.set_presence_grpval)?.text =
                 if (!AlphaGate.allows(prefs, AlphaGate.FeatureSet.PRESENCE))
-                    "Alpha · select Presence in Alpha features above"
+                    getString(R.string.hv_s_alpha_select_presence)
                 else when (presenceState()) {
                 PresenceGate.State.ON ->
                     if (prefs.getBoolean("er_presence", true))
-                        "On · " + PresenceCadence.resolve(
-                            prefs.getString(PresenceCadence.PREF, null), null).key
-                    else "On · quiet"
-                PresenceGate.State.OFF -> "Off"
-                PresenceGate.State.NO_MODEL -> "On · model not downloaded"
-                PresenceGate.State.CANNOT_START -> "On · model cannot start here"
+                        getString(R.string.hv_s_on_mid, densityLabel(PresenceCadence.resolve(
+                            prefs.getString(PresenceCadence.PREF, null), null)))
+                    else getString(R.string.hv_s_profile_on_quiet)
+                PresenceGate.State.OFF -> getString(R.string.hv_s_off)
+                PresenceGate.State.NO_MODEL -> getString(R.string.hv_s_profile_no_model)
+                PresenceGate.State.CANNOT_START -> getString(R.string.hv_s_profile_cannot_start)
             }
             findViewById<TextView>(R.id.set_visuals_grpval)?.text =
                 label("theme", "system") + " · " + label("layout_mode", "presence") + " · " +
@@ -1675,14 +1700,14 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun connectionLine(url: String): String = when {
-        url.isBlank() -> "not configured"
+        url.isBlank() -> getString(R.string.hv_s_not_configured)
         // The host answered a request for this profile with "Unknown or unconfigured
         // profile": say exactly that, in one line, instead of a green "connected".
         ProfileReach.isMissing() -> ProfileReach.line()
-        else -> "connected"
+        else -> getString(R.string.hv_s_connected)
     }
 
-    private fun onOff(on: Boolean): String = if (on) "on" else "off"
+    private fun onOff(on: Boolean): String = if (on) getString(R.string.hv_s_on) else getString(R.string.hv_s_off)
 
     // The About row's version subtitle. PackageManager (no BuildConfig dependency — the C0
     // release guard rejects buildConfigField key injection, and BuildConfig is not reliably
@@ -1707,7 +1732,7 @@ class SettingsActivity : AppCompatActivity() {
             chip.setOnClickListener {
                 val show = panel.visibility != android.view.View.VISIBLE
                 panel.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
-                state.text = if (show) "hide" else "show ›"
+                state.text = if (show) getString(R.string.hv_s_hide) else getString(R.string.hv_ui_show)
             }
         } catch (_: Throwable) { /* never crash settings from a toggle */ }
     }
@@ -1776,7 +1801,7 @@ class SettingsActivity : AppCompatActivity() {
         if (sttBaseUrl(url).isBlank()) {
             VoxLog.dd("event=stt-remote-test ok=false reason=no-url")
             setRemoteTestResult(false)
-            Toast.makeText(this, "Remote STT: enter a server URL first", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, R.string.hv_s_remote_stt_no_url, Toast.LENGTH_LONG).show()
             return
         }
         setRemoteTestResult(null)
@@ -1785,8 +1810,8 @@ class SettingsActivity : AppCompatActivity() {
                 VoxLog.dd("event=stt-remote-test ok=$ok")
                 setRemoteTestResult(ok)
                 Toast.makeText(this,
-                    if (ok) "Remote STT: connection OK"
-                    else "Remote STT: unreachable — check URL / key",
+                    if (ok) getString(R.string.hv_s_remote_stt_ok)
+                    else getString(R.string.hv_s_remote_stt_fail),
                     Toast.LENGTH_LONG).show()
             }
         }
@@ -1807,13 +1832,13 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun sttBackendLabel(tok: String): String = when (tok) {
-        ModelCatalog.BACKEND_PLATFORM -> "Platform (Google)"
-        ModelCatalog.BACKEND_REMOTE -> "Remote (server)"
-        else -> "On-device (offline)"
+        ModelCatalog.BACKEND_PLATFORM -> getString(R.string.hv_s_stt_platform)
+        ModelCatalog.BACKEND_REMOTE -> getString(R.string.hv_s_stt_remote)
+        else -> getString(R.string.hv_s_stt_onn_device)
     }
     private fun bindAppearance() {
         findViewById<LinearLayout>(R.id.row_theme).setOnClickListener {
-            pick("Theme", arrayOf("System", "Dark", "Light"),
+            pick(getString(R.string.hv_ui_theme), arrayOf(getString(R.string.hv_s_theme_system), getString(R.string.hv_s_theme_dark), getString(R.string.hv_s_theme_light)),
                 arrayOf("system", "dark", "light"), "theme", R.id.set_theme_val) {
                 applyTheme(prefs.getString("theme", "system")!!)
                 recreate()
@@ -1829,7 +1854,7 @@ class SettingsActivity : AppCompatActivity() {
             // "Presence" already names the being's visual body (Visuals). This
             // setting names the SCREEN arrangement, so its choices are Being
             // (the avatar fills the surface) and Transcript (readable log).
-            pick("Screen layout", arrayOf("Being", "Transcript"),
+            pick(getString(R.string.hv_ui_screen_layout), arrayOf(getString(R.string.hv_s_layout_being), getString(R.string.hv_s_layout_transcript)),
                 arrayOf("presence", "conversation"), "layout_mode", R.id.set_layout_val)
         }
         findViewById<TextView>(R.id.set_layout_val).text = label("layout_mode", "presence")
@@ -1848,7 +1873,7 @@ class SettingsActivity : AppCompatActivity() {
             // no message), which is exactly the field log's `ping=false(unknown)
             // stream=false(unknown)`: a verdict for a test that never reached the network.
             findViewById<TextView>(R.id.set_test_val)?.let {
-                it.text = "testing…"
+                it.text = getString(R.string.hv_s_testing)
                 it.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.hv_overlay_text))
             }
             c.testConnectionAsync(true) { probe, msg ->
@@ -1868,9 +1893,9 @@ class SettingsActivity : AppCompatActivity() {
                 }
                 androidx.appcompat.app.AlertDialog.Builder(this)
                     .setTitle(when {
-                        ok -> "Connection OK"
-                        probe == ConnectionPhase.Probe.COLD -> "Gateway is warming up"
-                        else -> "Connection issue"
+                        ok -> getString(R.string.hv_s_conn_ok)
+                        probe == ConnectionPhase.Probe.COLD -> getString(R.string.hv_s_gateway_warming)
+                        else -> getString(R.string.hv_s_conn_issue)
                     })
                     .setMessage(msg)
                     .setPositiveButton("OK", null).show()
@@ -1885,17 +1910,17 @@ class SettingsActivity : AppCompatActivity() {
             // = .1 then current — the export/copy ships BOTH (the merged pair) so field
             // logs stay complete across the rotation seam. Cap only the inline dialog view.
             val full = mergedRuntimeLog()
-            val runtime = full.takeLast(60000).ifEmpty { "no runtime log" }
+            val runtime = full.takeLast(60000).ifEmpty { getString(R.string.hv_s_no_runtime_log) }
             val log = "=== Hermes Vox DEBUG — version $ver ===\n\n=== CRASH LOG ===\n$crash\n\n=== RUNTIME LOG (full) ===\n$runtime"
             androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle("Debug / logs")
+                .setTitle(R.string.hv_s_debug_logs)
                 .setMessage(log)
-                .setPositiveButton("Copy all") { _, _ ->
+                .setPositiveButton(R.string.hv_s_copy_all) { _, _ ->
                     val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                     cm.setPrimaryClip(android.content.ClipData.newPlainText("vox-debug", log))
-                    android.widget.Toast.makeText(this, "copied", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(this, R.string.hv_s_copied, android.widget.Toast.LENGTH_SHORT).show()
                 }
-                .setNeutralButton("Share full log") { _, _ ->
+                .setNeutralButton(R.string.hv_s_send_full_log) { _, _ ->
                     // Share the MERGED pair (old .1 generation + current) as one file so a
                     // recipient sees the whole session, not just the post-rotation current.
                     val f = mergedLogFile()
@@ -1903,9 +1928,9 @@ class SettingsActivity : AppCompatActivity() {
                     val i = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                         type = "text/plain"; putExtra(android.content.Intent.EXTRA_STREAM, uri); addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
-                    startActivity(android.content.Intent.createChooser(i, "Send full Hermes Vox log"))
+                    startActivity(android.content.Intent.createChooser(i, getString(R.string.hv_s_send_full_log)))
                 }
-                .setNegativeButton("Clear logs") { _, _ ->
+                .setNegativeButton(R.string.hv_s_clear_logs) { _, _ ->
                     CrashLog.clear(this)
                     // K2: clear the whole rotated set — current, prior .1 generation, and any merge snapshot.
                     try { java.io.File(filesDir, "logs/hermes-vox.log").delete() } catch (_: Throwable) {}
@@ -1953,7 +1978,10 @@ class SettingsActivity : AppCompatActivity() {
                 row.addView(CommandMark(this@SettingsActivity).apply { this.icon = icon },
                     LinearLayout.LayoutParams(px(26), px(26)).apply { marginEnd = px(16) })
                 row.addView(TextView(this@SettingsActivity).apply {
-                    text = icon.label
+                    text = icon.label.let {
+                        if (AppLocale.current(this@SettingsActivity) == AppLocale.FALLBACK) it
+                        else localizedCommandLabel(icon)
+                    }
                     textSize = 16f
                     setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.hv_text))
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -1966,7 +1994,7 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
         AlertDialog.Builder(this)
-            .setTitle("Command icon")
+            .setTitle(R.string.hv_s_command_icon_title)
             .setAdapter(adapter) { dialog, which ->
                 val icon = icons[which]
                 prefs.edit().putString(CommandGlyph.PREF, icon.token).apply()
@@ -1977,10 +2005,20 @@ class SettingsActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun localizedCommandLabel(icon: CommandGlyph.Icon): String = when (icon) {
+        CommandGlyph.Icon.STEVE -> "Steve"
+        CommandGlyph.Icon.BILL -> "Bill"
+        CommandGlyph.Icon.LINUS -> "Linus"
+        CommandGlyph.Icon.HERMES -> "Hermes"
+        CommandGlyph.Icon.CLANKER -> "Clanker"
+    }
+
     /** The row's own preview: the glyph the entry will draw, then its name. */
     private fun showCommandIcon(icon: CommandGlyph.Icon) {
         findViewById<CommandMark>(R.id.set_command_icon_mark)?.icon = icon
-        findViewById<TextView>(R.id.set_command_icon_val)?.text = icon.label
+        findViewById<TextView>(R.id.set_command_icon_val)?.text = icon.label.let {
+            if (AppLocale.current(this) == AppLocale.FALLBACK) it else localizedCommandLabel(icon)
+        }
     }
 
     /** K2: the full runtime session as text — the rotated prior generation
@@ -1992,8 +2030,8 @@ class SettingsActivity : AppCompatActivity() {
             val gen = java.io.File(logs, "hermes-vox.log.1")
             val older = if (gen.exists()) gen.readText() else ""
             val current = if (cur.exists()) cur.readText() else ""
-            if (older.isEmpty() && current.isEmpty()) "no runtime log" else older + current
-        } catch (_: Throwable) { "no runtime log" }
+            if (older.isEmpty() && current.isEmpty()) getString(R.string.hv_s_no_runtime_log) else older + current
+        } catch (_: Throwable) { getString(R.string.hv_s_no_runtime_log) }
     }
 
     /** K2: a single file holding the merged pair (.1 then current), written under the
@@ -2016,33 +2054,18 @@ class SettingsActivity : AppCompatActivity() {
     // same kind of dialog as every other explanation in Settings. The words stay
     // where the control is; nothing moves to a new screen. -------------------
     private fun bindJargonHelp() {
-        bindHelp(R.id.help_bargein, "Barge-in",
-            "Talking over the entity while it is replying. It stops at once and listens to " +
-            "you — no button to press. With this off, a reply keeps going until you tap the " +
-            "being or end the call.")
-        bindHelp(R.id.help_aec, "AEC (echo cancellation)",
-            "Acoustic echo cancellation. The phone listens to its own speaker and subtracts " +
-            "that sound from the mic, so the entity does not hear itself and mistake its own " +
-            "voice for yours. Leave it on unless a headset works better with it off.")
-        bindHelp(R.id.help_continuous, "Continuous capture",
-            "Normally the mic works a turn at a time and the recogniser hears it in chunks. " +
-            "With this on, the mic stays open for the whole call and the recogniser follows " +
-            "your words as you say them — the first word after a reply is never lost, and the " +
-            "partial transcript is never more than a tenth of a second old. Costs battery: the " +
-            "recogniser is reading all the time. Leave off unless you want that.")
-        bindHelp(R.id.help_semantic, "Judge when you finish",
-            "Ends your turn by judgement instead of a fixed pause: if the words so far read as " +
-            "finished and have stopped changing, your turn ends sooner; if they trail off " +
-            "(\"…and\", \"…because\") it waits longer. Needs Continuous capture on, because it " +
-            "decides from a transcript that keeps up. Off: the fixed pause below.")
-        bindHelp(R.id.help_vad, "VAD (voice activity detection)",
-            "A tiny on-device model decides when audio is speech and when it is silence, so " +
-            "the app knows when you started and stopped talking. The threshold below is how " +
-            "sure it must be before a sound counts as speech.")
-        bindHelp(R.id.help_semantic_barge, "Semantic barge-in",
-            "With Presence on, some interruptions are not meant to cancel the work — " +
-            "\"take your time\" or \"go on\" means keep going. This lets the entity tell those " +
-            "apart from a real interruption. Off: every interruption cancels its work.")
+        bindHelp(R.id.help_bargein, getString(R.string.hv_s_jargon_bargein_title),
+            getString(R.string.hv_s_jargon_bargein_body))
+        bindHelp(R.id.help_aec, getString(R.string.hv_s_jargon_aec_title),
+            getString(R.string.hv_s_jargon_aec_body))
+        bindHelp(R.id.help_continuous, getString(R.string.hv_s_jargon_continuous_title),
+            getString(R.string.hv_s_jargon_continuous_body))
+        bindHelp(R.id.help_semantic, getString(R.string.hv_s_jargon_semantic_title),
+            getString(R.string.hv_s_jargon_semantic_body))
+        bindHelp(R.id.help_vad, getString(R.string.hv_s_jargon_vad_title),
+            getString(R.string.hv_s_jargon_vad_body))
+        bindHelp(R.id.help_semantic_barge, getString(R.string.hv_s_jargon_semantic_barge_title),
+            getString(R.string.hv_s_jargon_semantic_barge_body))
     }
 
     /** Wire one inline `?` chip to the dialog it explains. */
@@ -2051,7 +2074,7 @@ class SettingsActivity : AppCompatActivity() {
             AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(body)
-                .setPositiveButton("Got it", null)
+                .setPositiveButton(R.string.hv_s_got_it, null)
                 .show()
         }
     }
@@ -2104,14 +2127,14 @@ class SettingsActivity : AppCompatActivity() {
     private fun bindRestoreRow(rowId: Int, group: String, label: String, vararg more: String) {
         findViewById<android.view.View>(rowId).setOnClickListener {
             AlertDialog.Builder(this)
-                .setTitle("Restore $label defaults?")
-                .setMessage("Every setting in $label goes back to how the app shipped. This cannot be undone.")
-                .setPositiveButton("Restore") { _, _ ->
+                .setTitle(getString(R.string.hv_s_restore_title, label))
+                .setMessage(getString(R.string.hv_s_restore_msg, label))
+                .setPositiveButton(R.string.hv_s_restore_btn) { _, _ ->
                     restoreDefaults(group)
                     more.forEach { restoreDefaults(it) }
-                    Toast.makeText(this, "$label defaults restored", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.hv_s_restored, label), Toast.LENGTH_SHORT).show()
                 }
-                .setNegativeButton("Keep", null)
+                .setNegativeButton(R.string.hv_s_keep_btn, null)
                 .show()
         }
     }
@@ -2147,7 +2170,7 @@ class SettingsActivity : AppCompatActivity() {
             0, 100, 10, CuePolicy.DEFAULT_LEVEL) { "$it%" }
 
         // #251: one ambient channel at a time — the cues, or Presence's asides.
-        val scopeLabels = arrayOf("Only when Presence is off", "Always")
+        val scopeLabels = arrayOf(getString(R.string.hv_s_cue_scope_presence_off), getString(R.string.hv_s_cue_scope_always))
         val scopeTokens = arrayOf(CuePolicy.SCOPE_PRESENCE_OFF, CuePolicy.SCOPE_ALWAYS)
         val curScope = prefs.getString(CuePolicy.PREF_SCOPE, CuePolicy.DEFAULT_SCOPE)
         findViewById<TextView>(R.id.set_cue_scope_val).text = scopeLabels[scopeTokens.indexOf(curScope).coerceAtLeast(0)]
@@ -2158,14 +2181,14 @@ class SettingsActivity : AppCompatActivity() {
             isChecked = prefs.getBoolean(CuePolicy.PREF_PING, CuePolicy.DEFAULT_PING)
             setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(CuePolicy.PREF_PING, on).apply() }
         }
-        val idleLabels = arrayOf("Never", "After 1 min", "After 2 min", "After 5 min")
+        val idleLabels = arrayOf(getString(R.string.hv_s_cue_never), getString(R.string.hv_s_cue_after_1), getString(R.string.hv_s_cue_after_2), getString(R.string.hv_s_cue_after_5))
         val idleSecs = intArrayOf(0, 60, 120, 300)
         fun idleLabel() = idleLabels[idleSecs.indexOf(prefs.getInt(CuePolicy.PREF_IDLE_S, CuePolicy.DEFAULT_IDLE_S)).coerceAtLeast(0)]
         findViewById<TextView>(R.id.set_cue_idle_val).text = idleLabel()
         findViewById<LinearLayout>(R.id.row_cue_idle).setOnClickListener {
             val cur = idleSecs.indexOf(prefs.getInt(CuePolicy.PREF_IDLE_S, CuePolicy.DEFAULT_IDLE_S)).coerceAtLeast(0)
             AlertDialog.Builder(this)
-                .setTitle("Check in after a silent call")
+                .setTitle(R.string.hv_s_check_silent)
                 .setSingleChoiceItems(idleLabels, cur) { d, w ->
                     prefs.edit().putInt(CuePolicy.PREF_IDLE_S, idleSecs[w]).apply()
                     findViewById<TextView>(R.id.set_cue_idle_val).text = idleLabels[w]
@@ -2184,13 +2207,13 @@ class SettingsActivity : AppCompatActivity() {
         cuePlayer ?: SoundCuePlayer(this).also { cuePlayer = it }
 
     private fun cuePreviewNote(d: CuePolicy.Decision): String = when {
-        d.action == CuePolicy.Action.AUDIO -> "Previewing the reply-ready cue"
-        d.action == CuePolicy.Action.HAPTIC -> "Felt the cue (ringer on vibrate, or media volume is zero)"
-        d.reason == "tts" -> "Silent while the entity is speaking"
-        d.reason == "dnd" -> "Silent — Do Not Disturb is on"
-        d.reason == "silent" -> "Silent ringer — enable the opt-in below to hear cues"
-        d.reason == "off" -> "Silent — sound cues are off"
-        else -> "Silent — no media volume and no haptics"
+        d.action == CuePolicy.Action.AUDIO -> getString(R.string.hv_s_preview_cue)
+        d.action == CuePolicy.Action.HAPTIC -> getString(R.string.hv_s_felt_cue)
+        d.reason == "tts" -> getString(R.string.hv_s_silent_tts)
+        d.reason == "dnd" -> getString(R.string.hv_s_silent_dnd)
+        d.reason == "silent" -> getString(R.string.hv_s_silent_ringer)
+        d.reason == "off" -> getString(R.string.hv_s_silent_cues_off)
+        else -> getString(R.string.hv_s_silent_no_volume)
     }
 
     /** An int SeekBar snapped to [step] between [min]..[max]; writes the pref 1:1. */
@@ -2255,6 +2278,32 @@ class SettingsActivity : AppCompatActivity() {
         for (c in LookControls.ALL) bindLookControl(c)
     }
 
+    /** Locale-aware look value line (decimal separator, unit words, translated range). */
+    private fun localizedLookLabel(c: LookControls.Control, progress: Int): String {
+        val locale = AppLocale.current(this, prefs)
+        val v = c.at(progress)
+        val value = when (c.key) {
+            VisualStyle.KEY_DENSITY -> "${(v * 100).toInt()} %"
+            VisualStyle.KEY_SPEED, VisualStyle.KEY_ENERGY, VisualStyle.KEY_GLOW ->
+                "${AppText.decimal(v.toDouble(), locale)}×"
+            VisualStyle.KEY_TRAIL ->
+                if (v <= 0f) getString(R.string.hv_look_trail_default)
+                else "${(v * 100).toInt()} %"
+            VisualStyle.KEY_HUE -> "${v.toInt()}°"
+            else -> c.labelAt(progress)
+        }
+        val range = when (c.key) {
+            VisualStyle.KEY_DENSITY -> getString(R.string.hv_look_range_density)
+            VisualStyle.KEY_SPEED -> getString(R.string.hv_look_range_speed)
+            VisualStyle.KEY_TRAIL -> getString(R.string.hv_look_range_trail)
+            VisualStyle.KEY_HUE -> getString(R.string.hv_look_range_hue)
+            VisualStyle.KEY_ENERGY -> getString(R.string.hv_look_range_energy)
+            VisualStyle.KEY_GLOW -> getString(R.string.hv_look_range_glow)
+            else -> c.range
+        }
+        return "$value · $range"
+    }
+
     private fun bindLookControl(c: LookControls.Control) {
         val seek = findViewById<SeekBar>(idOf(c.seek)) ?: return
         val tv = findViewById<TextView>(idOf(c.value)) ?: return
@@ -2266,7 +2315,7 @@ class SettingsActivity : AppCompatActivity() {
         // The value line and the reset's state are one thing (the control's position), so
         // they are refreshed together — a reset can never leave a stale value on screen.
         val show: (Int) -> Unit = { p ->
-            tv.text = c.labelAt(p)
+            tv.text = localizedLookLabel(c, p)
             reset?.let {
                 val atDefault = c.isDefault(p)
                 it.alpha = if (atDefault) 0.35f else 1f
@@ -2418,7 +2467,7 @@ class SettingsActivity : AppCompatActivity() {
         val cat = prefs.getString(VisualStyle.KEY_CATEGORY, VisualStyle.DEFAULT) ?: VisualStyle.DEFAULT
         setStringVal(R.id.set_visual_category_val, catLabels, catVals, cat)
         findViewById<LinearLayout>(R.id.row_visual_category).setOnClickListener {
-            micChoiceString("Visual category", catLabels, catVals,
+            micChoiceString(getString(R.string.hv_s_visual_category_title), catLabels, catVals,
                 VisualStyle.KEY_CATEGORY, R.id.set_visual_category_val)
         }
         // A3 (0.5.2): cycle through EVERY category. Off = the fixed pick above renders; on =
@@ -2456,7 +2505,7 @@ class SettingsActivity : AppCompatActivity() {
         val theme = prefs.getString("particles_theme", "aura") ?: "aura"
         setStringVal(R.id.set_particle_theme_val, themeLabels, themeVals, theme)
         findViewById<LinearLayout>(R.id.row_particle_theme).setOnClickListener {
-            micChoiceString("Presence shape / theme", themeLabels, themeVals, "particles_theme", R.id.set_particle_theme_val)
+            micChoiceString(getString(R.string.hv_s_presence_shape_title), themeLabels, themeVals, "particles_theme", R.id.set_particle_theme_val)
         }
         val cyc = findViewById<SwitchCompat>(R.id.set_particle_cycle)
         cyc.isChecked = prefs.getBoolean("particles_cycle", true)
@@ -2583,7 +2632,7 @@ class SettingsActivity : AppCompatActivity() {
     /** The `voice` pref is the delivery register; its "system" token reads as "Natural" here so
      *  it is never confused with the System TTS engine one row up. */
     private fun deliveryLabel(): String = when (prefs.getString("voice", "system")) {
-        "bright" -> "Bright"; "deep" -> "Deep"; else -> "Natural"
+        "bright" -> getString(R.string.hv_s_bright); "deep" -> getString(R.string.hv_s_deep); else -> getString(R.string.hv_s_delivery_natural)
     }
 
     /** The engine token the Speaker row follows. */
@@ -2624,7 +2673,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun speakerValue(engine: SherpaVoice): String {
-        if (!engineInstalled(engine)) return "model not installed"
+        if (!engineInstalled(engine)) return getString(R.string.hv_s_model_not_installed)
         val id = VoiceSpeakers.resolve(speakerStore(), engine, VoiceSpeakers.speakerCount(speakerStore(), engine))
         return speakerLabel(engine, id)
     }
@@ -2640,7 +2689,7 @@ class SettingsActivity : AppCompatActivity() {
         val engine = ttsVoiceEngine() ?: return
         if (!engineInstalled(engine)) {
             Toast.makeText(this,
-                "${engine.displayName} model is not installed — install it in Voice models to choose a voice.",
+                getString(R.string.hv_s_model_not_installed_speaker, engine.displayName),
                 Toast.LENGTH_LONG).show()
             return
         }
@@ -2659,25 +2708,25 @@ class SettingsActivity : AppCompatActivity() {
         val names = VoiceSpeakers.UPMC_SPEAKERS
         val cur = VoiceSpeakers.resolve(speakerStore(), engine, names.size)
         AlertDialog.Builder(this)
-            .setTitle("Speaker (UPMC · French)")
+            .setTitle(R.string.hv_s_speaker_upmc)
             .setSingleChoiceItems(names.map { it.second }.toTypedArray(),
                 names.indexOfFirst { it.first == cur }.coerceAtLeast(0)) { d, which ->
                 d.dismiss()
                 saveSpeaker(engine, names[which].first)
             }
-            .setNegativeButton("Cancel", null).show()
+            .setNegativeButton(R.string.hv_cancel, null).show()
     }
 
     private fun pickSupertonicSpeaker() {
         val labels = (0 until 10).map { speakerLabel(SherpaVoice.SUPERTONIC, it) }.toTypedArray()
         val cur = VoiceSpeakers.resolve(speakerStore(), SherpaVoice.SUPERTONIC, 10)
         AlertDialog.Builder(this)
-            .setTitle("Speaker (Supertonic)")
+            .setTitle(R.string.hv_s_speaker_supertonic)
             .setSingleChoiceItems(labels, cur) { d, which ->
                 d.dismiss()
                 saveSpeaker(SherpaVoice.SUPERTONIC, which)
             }
-            .setNegativeButton("Cancel", null).show()
+            .setNegativeButton(R.string.hv_cancel, null).show()
     }
 
     /** Piper has hundreds of audiobook speakers, so the dialog offers eight curated
@@ -2690,7 +2739,7 @@ class SettingsActivity : AppCompatActivity() {
             "Voice id… (0–${count - 1})"
         val checked = VoiceSpeakers.PIPER_CURATED.indexOfFirst { it.first == curId }
         AlertDialog.Builder(this)
-            .setTitle("Speaker (Piper)")
+            .setTitle(R.string.hv_s_speaker_piper)
             .setSingleChoiceItems(labels.toTypedArray(), checked) { d, which ->
                 d.dismiss()
                 if (which < VoiceSpeakers.PIPER_CURATED.size) {
@@ -2699,7 +2748,7 @@ class SettingsActivity : AppCompatActivity() {
                     askPiperVoiceId(count, curId)
                 }
             }
-            .setNegativeButton("Cancel", null).show()
+            .setNegativeButton(R.string.hv_cancel, null).show()
     }
 
     /** Numeric entry for a Piper id outside the curated eight. Out-of-range values
@@ -2712,19 +2761,19 @@ class SettingsActivity : AppCompatActivity() {
             hint = "0–${count - 1}"
         }
         val dlg = AlertDialog.Builder(this)
-            .setTitle("Voice id (Piper)")
-            .setMessage("Piper has $count voices. Enter an id from 0 to ${count - 1}.")
+            .setTitle(R.string.hv_s_voice_id_piper)
+            .setMessage(getString(R.string.hv_s_piper_count, count, count - 1))
             .setView(input)
-            .setPositiveButton("Use", null)
-            .setNegativeButton("Cancel", null)
+            .setPositiveButton(R.string.hv_s_use, null)
+            .setNegativeButton(R.string.hv_cancel, null)
             .create()
         dlg.setOnShowListener {
             dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 val id = input.text.toString().trim().toIntOrNull()
                 when {
-                    id == null -> Toast.makeText(this, "Enter a number from 0 to ${count - 1}.", Toast.LENGTH_SHORT).show()
+                    id == null -> Toast.makeText(this, getString(R.string.hv_s_piper_num, count - 1), Toast.LENGTH_SHORT).show()
                     id !in 0 until count ->
-                        Toast.makeText(this, "Out of range — Piper has ids 0 to ${count - 1}.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, getString(R.string.hv_s_piper_range, count - 1), Toast.LENGTH_SHORT).show()
                     else -> { dlg.dismiss(); saveSpeaker(SherpaVoice.PIPER, id) }
                 }
             }
@@ -2735,27 +2784,32 @@ class SettingsActivity : AppCompatActivity() {
     /** The label for a built-in voice, per engine. Piper's curated ids carry their
      *  measured relative pitch; any other id is shown plainly ("Voice id 500"). */
     private fun speakerLabel(engine: SherpaVoice, id: Int): String = when (engine) {
-        SherpaVoice.SUPERTONIC -> if (id < 5) "F${id + 1} · female" else "M${id - 4} · male"
+        SherpaVoice.SUPERTONIC -> if (id < 5) getString(R.string.hv_s_voice_female, id + 1) else getString(R.string.hv_s_voice_male, id - 4)
         SherpaVoice.PIPER -> {
             val curated = VoiceSpeakers.PIPER_CURATED.firstOrNull { it.first == id }
-            if (curated != null) "Voice ${curated.second}" else "Voice id $id"
+            if (curated != null) getString(R.string.hv_s_voice_label, curated.second) else getString(R.string.hv_s_voice_id, id)
         }
         SherpaVoice.PIPER_UPMC -> VoiceSpeakers.UPMC_SPEAKERS.firstOrNull { it.first == id }?.second
-            ?: "Voice id $id"
-        else -> "Voice $id"
+            ?: getString(R.string.hv_s_voice_id, id)
+        else -> getString(R.string.hv_s_voice_label, id)
     }
 
     private fun label(prefKey: String, default: String): String {
         val tok = prefs.getString(prefKey, default) ?: default
         return when (tok) {
-            "on-device" -> "On-device"
-            "presence" -> "Being"; "conversation" -> "Transcript"
-            "system" -> "System"; "kokoro" -> "System"; "piper" -> "Piper"; "supertonic" -> "Supertonic"
-            "piper-siwis" -> "Piper · fr-FR (Siwis)"
-            "piper-tom" -> "Piper · fr-FR (Tom)"
-            "piper-upmc" -> "Piper · fr-FR (UPMC)"
-            "warm" -> "Warm"; "bright" -> "Bright"; "deep" -> "Deep"
-            "dark" -> "Dark"; "light" -> "Light"
+            "on-device" -> getString(R.string.hv_s_on_device_lower)
+            "presence" -> getString(R.string.hv_s_layout_being); "conversation" -> getString(R.string.hv_s_layout_transcript)
+            "system", "kokoro" -> getString(R.string.hv_s_voice_system)
+            "piper" -> getString(R.string.hv_s_piper_voice_label)
+            "supertonic" -> getString(R.string.hv_s_supertonic_voice_label)
+            "piper-siwis" -> getString(R.string.hv_s_voice_fr_siwis)
+            "piper-tom" -> getString(R.string.hv_s_voice_fr_tom)
+            "piper-upmc" -> getString(R.string.hv_s_voice_fr_upmc)
+            "warm" -> getString(R.string.hv_s_warm)
+            "bright" -> getString(R.string.hv_s_bright)
+            "deep" -> getString(R.string.hv_s_deep)
+            "dark" -> getString(R.string.hv_s_theme_dark)
+            "light" -> getString(R.string.hv_s_theme_light)
             else -> tok
         }
     }

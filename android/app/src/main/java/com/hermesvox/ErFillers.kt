@@ -36,6 +36,25 @@ object ErFillers {
         "this one's taking a little longer",
     )
 
+    // C7: filler lines stay per-locale Kotlin, beside the English list.
+    private val LAG_FR = listOf(
+        "mon esprit est un peu lent, donnez-moi une seconde",
+        "j'y travaille encore — un instant",
+        "celui-ci prend un peu plus de temps",
+    )
+
+    private val LAG_ES = listOf(
+        "mi mente está algo lenta ahora mismo, dame un segundo",
+        "sigo trabajando en ello — un momento más",
+        "esto está tardando un poco más",
+    )
+
+    private fun lagFor(locale: String?): List<String> = when (AppText.locale(locale)) {
+        "fr" -> LAG_FR
+        "es" -> LAG_ES
+        else -> LAG
+    }
+
     const val FILLER_WINDOW_MS = 3000L     // the density-cap window
     const val MAX_FILLERS_PER_WINDOW = 2   // Miles: ≤1-2 per 3s
     const val LAG_AFTER_MS = 4000L         // fail-soft kicks in at 4s
@@ -65,6 +84,7 @@ object ErFillers {
          *  At most ONCE — a repeated "mm" is the chatty failure the field rejected. */
         preambleSaid: Int = 0,
         silenceFirstMs: Long = SILENCE_FIRST_MS,
+        locale: String = AppLocale.FALLBACK,
     ): Out {
         val since = nowMs - mindStartedAt
         if (since < PREAMBLE_MS) return Out(null, State.SILENT)   // too early
@@ -73,7 +93,8 @@ object ErFillers {
             // Fail-soft: ONE in-character lag acknowledgment, then hold silent.
             // Keyed on the MONOTONIC count — never re-arms inside a window.
             return if (lagSaidCount == 0 && recentCount < cap) {
-                Out(LAG[(userGoneMs % LAG.size).toInt().coerceAtLeast(0)], State.LAG_ACK)
+                val lines = lagFor(locale)
+                Out(lines[(userGoneMs % lines.size).toInt().coerceAtLeast(0)], State.LAG_ACK)
             } else Out(null, State.SILENT)
         }
         // The middle rung: ONE nonverbal cue, no words.

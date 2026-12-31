@@ -17,7 +17,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Client certificate (mTLS)"
+        android:text="@string/hv_ui_client_certificate_mtls"
         android:textAllCaps="true"
         android:textColor="@color/hv_text_dim"
         android:textSize="12sp" />
@@ -36,7 +36,7 @@
             android:layout_weight="1"
             android:ellipsize="middle"
             android:singleLine="true"
-            android:text="None (system default)"
+            android:text="@string/hv_ui_none_system_default"
             android:textColor="@color/hv_text"
             android:textSize="14sp" />
 
@@ -45,7 +45,7 @@
             style="@style/Widget.AppCompat.Button.Borderless"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Choose"
+            android:text="@string/hv_ui_choose"
             android:textColor="@color/hv_cyan"
             android:textSize="14sp" />
 
@@ -54,7 +54,7 @@
             style="@style/Widget.AppCompat.Button.Borderless"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Clear"
+            android:text="@string/hv_ui_clear_2"
             android:textColor="@color/hv_text_dim"
             android:textSize="14sp"
             android:visibility="gone" />

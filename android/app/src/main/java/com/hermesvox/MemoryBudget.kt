@@ -85,9 +85,15 @@ object MemoryBudget {
     }
 
     /** The row's subtitle: what it does and what it costs, in both states. */
-    fun warmChargingLabel(on: Boolean): String =
-        if (on) "On · holds $WARM_COST_LABEL of memory while charging, so a call starts warm"
-        else "Off · a call loads presence when it starts (about 5–13 s); on holds $WARM_COST_LABEL while charging"
+    fun warmChargingLabel(on: Boolean, locale: String = AppLocale.FALLBACK): String =
+        if (on) AppText.pick(locale,
+            "On · holds $WARM_COST_LABEL of memory while charging, so a call starts warm",
+            "Activé · conserve $WARM_COST_LABEL de mémoire pendant la charge, pour qu'un appel démarre à chaud",
+            "Activado · conserva $WARM_COST_LABEL de memoria mientras carga, para que una llamada empiece en caliente")
+        else AppText.pick(locale,
+            "Off · a call loads presence when it starts (about 5–13 s); on holds $WARM_COST_LABEL while charging",
+            "Désactivé · un appel charge la présence à son démarrage (environ 5–13 s) ; activé conserve $WARM_COST_LABEL pendant la charge",
+            "Desactivado · una llamada carga la presencia al empezar (unos 5–13 s); activado conserva $WARM_COST_LABEL mientras carga")
 
     /**
      * Shipped idle-release delay: **one minute after hangup** (D27). Long enough that a redial
@@ -145,32 +151,54 @@ object MemoryBudget {
 
     /** The dev dialog's row labels live here so the label and the pref it writes cannot drift
      *  apart, and so a unit test can assert the three KV arms are actually offered. */
-    fun kvLabel(tokens: Int): String =
-        "$tokens tokens" + if (tokens == KV_DEFAULT) "  (shipped)" else ""
+    fun kvLabel(tokens: Int, locale: String = AppLocale.FALLBACK): String =
+        AppText.pick(locale,
+            "$tokens tokens" + if (tokens == KV_DEFAULT) "  (shipped)" else "",
+            "$tokens jetons" + if (tokens == KV_DEFAULT) "  (par défaut)" else "",
+            "$tokens tokens" + if (tokens == KV_DEFAULT) "  (predeterminado)" else "")
 
-    fun unloadLabel(on: Boolean): String = "Unload on hangup: " + if (on) "on" else "off (shipped)"
+    fun unloadLabel(on: Boolean, locale: String = AppLocale.FALLBACK): String = AppText.pick(locale,
+        "Unload on hangup: " + if (on) "on" else "off (shipped)",
+        "Décharger à la fin de l'appel : " + if (on) "activé" else "désactivé (par défaut)",
+        "Descargar al colgar: " + if (on) "activado" else "desactivado (predeterminado)")
 
     /** The hearing arm's row label. Off is the measurement arm: the engine is built text-only. */
-    fun hearsLabel(on: Boolean): String =
-        "Hearing (audio encoder): " + if (on) "on (shipped)" else "off — text only"
+    fun hearsLabel(on: Boolean, locale: String = AppLocale.FALLBACK): String = AppText.pick(locale,
+        "Hearing (audio encoder): " + if (on) "on (shipped)" else "off — text only",
+        "Audition (encodeur audio) : " + if (on) "activée (par défaut)" else "désactivée — texte seul",
+        "Audición (codificador de audio): " + if (on) "activada (predeterminado)" else "desactivada — solo texto")
 
     /** The deferred-load arm's row label. Off is "load at launch", the shipped behaviour. */
-    fun lazyLabel(on: Boolean): String =
-        "Load at launch: " + if (on) "on (shipped)" else "off — load when a call starts"
+    fun lazyLabel(on: Boolean, locale: String = AppLocale.FALLBACK): String = AppText.pick(locale,
+        "Load at launch: " + if (on) "on (shipped)" else "off — load when a call starts",
+        "Charger au démarrage : " + if (on) "activé (par défaut)" else "désactivé — charger au début d'un appel",
+        "Cargar al iniciar: " + if (on) "activado (predeterminado)" else "desactivado — cargar al iniciar una llamada")
 
     /** The release-while-open row label. 0 is "never", the shipped behaviour. */
-    fun idleOpenLabel(minutes: Int): String {
+    fun idleOpenLabel(minutes: Int, locale: String = AppLocale.FALLBACK): String {
         val m = idleOpenMinutes(minutes)
-        return if (m == 0) "Release while open: never (shipped)"
-        else "Release while open: $m min with no call"
+        return if (m == 0) AppText.pick(locale,
+            "Release while open: never (shipped)",
+            "Libérer pendant l'ouverture : jamais (par défaut)",
+            "Liberar mientras está abierta: nunca (predeterminado)")
+        else AppText.pick(locale,
+            "Release while open: $m min with no call",
+            "Libérer pendant l'ouverture : $m min sans appel",
+            "Liberar mientras está abierta: $m min sin llamada")
     }
 
-    fun delayLabel(minutes: Int): String {
+    fun delayLabel(minutes: Int, locale: String = AppLocale.FALLBACK): String {
         val m = unloadDelayMinutes(minutes)
         return when {
-            m == 0 -> "Idle release: never"
-            m == DELAY_DEFAULT -> "Idle release: $m min after hangup  (shipped)"
-            else -> "Idle release: $m min after hangup"
+            m == 0 -> AppText.pick(locale, "Idle release: never", "Libération au repos : jamais", "Liberación en reposo: nunca")
+            m == DELAY_DEFAULT -> AppText.pick(locale,
+                "Idle release: $m min after hangup  (shipped)",
+                "Libération au repos : $m min après le raccrochage  (par défaut)",
+                "Liberación en reposo: $m min tras colgar  (predeterminado)")
+            else -> AppText.pick(locale,
+                "Idle release: $m min after hangup",
+                "Libération au repos : $m min après le raccrochage",
+                "Liberación en reposo: $m min tras colgar")
         }
     }
 

@@ -61,10 +61,51 @@ object ErIntent {
         "let me ask", "i want to ask", "hold on", "cancel",
     )
 
+    // C7: speech-intent vocabulary stays per-locale Kotlin, never parsed from display strings.
+    private val BACKCHANNEL_BY_LOCALE: Map<String, List<String>> = mapOf(
+        "en" to BACKCHANNEL_PATTERNS,
+        "fr" to listOf(
+            "prends ton temps", "prend ton temps", "pas de souci", "pas de problème",
+            "c'est bon", "c'est ok", "ça va", "vas-y", "continue", "poursuis",
+            "d'accord", "ok", "okay", "oui", "ouais", "mhmm", "mmhmm", "hum",
+            "je t'écoute", "je t ecoute", "tu es là", "tu es la", "encore là",
+            "encore la", "pas pressé", "pas presse",
+        ),
+        "es" to listOf(
+            "tómate tu tiempo", "tomate tu tiempo", "sin prisa", "no hay prisa",
+            "está bien", "esta bien", "dale", "sigue", "continúa", "continua",
+            "de acuerdo", "ok", "okay", "vale", "sí", "si", "claro", "mhmm",
+            "mmhmm", "eh", "te escucho", "sigues ahí", "sigues ahi", "estás ahí",
+            "estas ahi", "sin apuro",
+        ),
+    )
+
+    private val BARGE_BY_LOCALE: Map<String, List<String>> = mapOf(
+        "en" to BARGE_PATTERNS,
+        "fr" to listOf(
+            "arrête", "arrete", "laisse tomber", "oublie", "oublie ça", "en fait",
+            "attends", "non attends", "change", "plutôt", "plutot", "quoi ?",
+            "quoi?", "pardon", "excuse-moi", "laisse-moi demander",
+            "je veux demander", "un instant", "annule",
+        ),
+        "es" to listOf(
+            "para", "detente", "olvídalo", "olvidalo", "olvida eso",
+            "en realidad", "espera", "no espera", "cambia", "mejor", "qué?",
+            "que?", "perdona", "déjame preguntar", "dejame preguntar",
+            "quiero preguntar", "un momento", "cancela",
+        ),
+    )
+
+    private fun backchannels(locale: String?): List<String> =
+        BACKCHANNEL_BY_LOCALE[AppText.locale(locale)] ?: BACKCHANNEL_PATTERNS
+
+    private fun barges(locale: String?): List<String> =
+        BARGE_BY_LOCALE[AppText.locale(locale)] ?: BARGE_PATTERNS
+
     /** Normalize for matching: lowercase, collapse spaces, keep punctuation
      *  only when it carries meaning ("what?"). */
     private fun norm(text: String): String {
-        val t = text.lowercase().trim()
+        val t = text.lowercase(java.util.Locale.ROOT).trim()
         return if (t.length <= 3) t else t.replace(Regex("\\s+"), " ")
     }
 
@@ -72,8 +113,8 @@ object ErIntent {
      *  whole-string, or a trailing remnant of <3 chars / pure punctuation. Compound
      *  backchannels ("okay, go on") strip the opener and re-check the rest. "okay what's the
      *  weather" is a backchannel OPENER + a real question, and the question must escalate. */
-    private fun isBackchannel(t: String): Boolean {
-        for (raw in BACKCHANNEL_PATTERNS) {
+    private fun isBackchannel(t: String, locale: String? = "en"): Boolean {
+        for (raw in backchannels(locale)) {
             val it = raw.trim()
             if (t == it) return true
             val rest = when {
@@ -82,9 +123,9 @@ object ErIntent {
                 t.startsWith("$it.") -> t.removePrefix("$it.")
                 else -> null
             }?.trim() ?: continue
-            val remainder = rest.replace(Regex("[^a-z0-9 ]"), "").trim()
+            val remainder = rest.replace(Regex("[^\\p{L}\\p{N} ]"), "").trim()
             if (remainder.length < 3) return true
-            if (isBackchannel(rest)) return true   // "okay, go on" — opener + backchannel
+            if (isBackchannel(rest, locale)) return true   // "okay, go on" — opener + backchannel
         }
         return false
     }
@@ -97,20 +138,20 @@ object ErIntent {
      * Order still matters for one reason: the backchannel test runs first, because the
      * asymmetry is sacrosanct — a patient "take your time" must never be read as a redirect.
      */
-    fun classify(text: String): Decision {
+    fun classify(text: String, locale: String = AppLocale.FALLBACK): Decision {
         val t = norm(text)
         if (t.isEmpty()) return Decision(Route.HOLD_ONLY, Class.BACKCHANNEL)
-        if (isBackchannel(t)) return Decision(Route.HOLD_ONLY, Class.BACKCHANNEL)
-        if (BARGE_PATTERNS.any { t.contains(it) }) return Decision(Route.ACK_AND_YIELD, Class.MIND)
+        if (isBackchannel(t, locale)) return Decision(Route.HOLD_ONLY, Class.BACKCHANNEL)
+        if (barges(locale).any { t.contains(it) }) return Decision(Route.ACK_AND_YIELD, Class.MIND)
         return Decision(Route.ACK_AND_YIELD, Class.MIND)
     }
 
     /** Is this utterance a GENUINE BARGE — the mind's current turn should be cancelled?
      *  Default NO on ambiguity (a missed cancel is cheap — the user repeats; a false cancel
      *  regenerates fifteen seconds), and NEVER yes for a backchannel. */
-    fun isGenuineBarge(text: String): Boolean {
+    fun isGenuineBarge(text: String, locale: String = AppLocale.FALLBACK): Boolean {
         val t = norm(text)
-        if (isBackchannel(t)) return false
-        return BARGE_PATTERNS.any { t.contains(it) }
+        if (isBackchannel(t, locale)) return false
+        return barges(locale).any { t.contains(it) }
     }
 }

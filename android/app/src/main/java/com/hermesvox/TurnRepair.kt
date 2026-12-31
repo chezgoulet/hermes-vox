@@ -48,10 +48,10 @@ object TurnRepair {
     const val LINE_GAVE_UP = "That took too long, so I stopped waiting. Want to ask again?"
 
     /** The three wait-card endings are already one plain sentence each; no retry pitch. */
-    fun waitLine(reason: String): String? = when (reason) {
-        REASON_WAIT_STOP -> WaitPrompt.LINE_STOPPED
-        REASON_WAIT_NO_ANSWER -> WaitPrompt.LINE_NO_ANSWER
-        REASON_WAIT_EXTENDED -> WaitPrompt.LINE_EXTENDED
+    fun waitLine(reason: String, locale: String = AppLocale.FALLBACK): String? = when (reason) {
+        REASON_WAIT_STOP -> WaitPrompt.lineStopped(locale)
+        REASON_WAIT_NO_ANSWER -> WaitPrompt.lineNoAnswer(locale)
+        REASON_WAIT_EXTENDED -> WaitPrompt.lineExtended(locale)
         else -> null
     }
 
@@ -69,12 +69,19 @@ object TurnRepair {
      * something may have happened. A timeout or a silent stream says the app stopped waiting —
      * not that the mind failed — because that is what the app knows.
      */
-    fun line(reason: String, workStarted: Boolean): String = waitLine(reason) ?: when {
+    fun line(reason: String, workStarted: Boolean, locale: String = AppLocale.FALLBACK): String =
+        waitLine(reason, locale) ?: when {
         // A wait-card ending says only what the app did ("stopped waiting"). That is true
         // whatever the mind had started, so the unknown-outcome guard does not override it.
-        workStarted -> LINE_UNCERTAIN
-        reason == REASON_TIMEOUT || reason == REASON_SILENT -> LINE_GAVE_UP
-        else -> LINE
+        workStarted -> AppText.pick(locale, LINE_UNCERTAIN,
+            "Je n'ai pas eu de réponse, et l'agent avait déjà commencé — je ne peux pas dire ce qui a été fait. Demandez-moi de vérifier.",
+            "No obtuve respuesta y el agente ya había empezado, así que no puedo decir qué se hizo. Pídeme que lo compruebe.")
+        reason == REASON_TIMEOUT || reason == REASON_SILENT -> AppText.pick(locale, LINE_GAVE_UP,
+            "Cela a pris trop de temps, alors j'ai arrêté d'attendre. Voulez-vous redemander ?",
+            "Tardó demasiado, así que dejé de esperar. ¿Quieres volver a preguntar?")
+        else -> AppText.pick(locale, LINE,
+            "Désolé — je n'ai pas reçu de réponse sur ce point. Voulez-vous que je réessaie ?",
+            "Lo siento — no recibí respuesta sobre eso. ¿Quieres que lo intente de nuevo?")
     }
 
     /** Should [LINE] be spoken for this turn's ending? */

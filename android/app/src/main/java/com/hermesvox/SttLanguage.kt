@@ -48,11 +48,35 @@ object SttLanguage {
         Choice("it", "Italiano"),
     )
 
+    /** Localised choices for the covered locales; English keeps [CHOICES]. */
+    fun choices(locale: String?): List<Choice> = when (AppText.locale(locale)) {
+        "fr" -> listOf(
+            Choice(AUTO, "Auto (suivre l'application)"),
+            Choice("", "Détection automatique"),
+            Choice("fr", "Français (France)"),
+            Choice("en", "Anglais"),
+            Choice("es", "Espagnol"),
+            Choice("de", "Allemand"),
+            Choice("it", "Italien"),
+        )
+        "es" -> listOf(
+            Choice(AUTO, "Auto (seguir la aplicación)"),
+            Choice("", "Detección automática"),
+            Choice("fr", "Francés (Francia)"),
+            Choice("en", "Inglés"),
+            Choice("es", "Español"),
+            Choice("de", "Alemán"),
+            Choice("it", "Italiano"),
+        )
+        else -> CHOICES
+    }
+
     /** The human label for a stored code; an unknown code is shown as itself, never
      *  disguised as a language this build knows. */
-    fun label(code: String?): String {
+    fun label(code: String?, locale: String = AppLocale.FALLBACK): String {
         val c = code.orEmpty().trim().lowercase()
-        return CHOICES.firstOrNull { it.code == c }?.label ?: if (c.isEmpty()) "Auto-detect" else c
+        return choices(locale).firstOrNull { it.code == c }?.label
+            ?: if (c.isEmpty()) AppText.pick(locale, "Auto-detect", "Détection automatique", "Detección automática") else c
     }
 
     /**

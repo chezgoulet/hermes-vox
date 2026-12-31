@@ -36,7 +36,7 @@
             app:autoSizeMinTextSize="18sp"
             app:autoSizeMaxTextSize="30sp"
             android:accessibilityHeading="true"
-            android:text="Settings" />
+            android:text="@string/hv_ui_settings" />
     </LinearLayout>
 
     <ScrollView
@@ -73,7 +73,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Entity &amp; Connection"
+                        android:text="@string/hv_ui_entity_and_connection"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_entity_grpval"
@@ -92,6 +92,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:id="@+id/title_grp_speech"
                         android:text="Hearing"
                         style="@style/HvRowTitle" />
                     <TextView
@@ -111,13 +112,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Voice models"
+                        android:text="@string/hv_ui_voicemodels"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_models_grpval"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="0/3 installed · needed for your voice"
+                        android:text="@string/hv_ui_0_3_installed_needed_for_your_voice"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -130,6 +131,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:id="@+id/title_grp_tts"
                         android:text="Voice &amp; sounds"
                         style="@style/HvRowTitle" />
                     <TextView
@@ -149,6 +151,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:id="@+id/title_grp_visuals"
                         android:text="Appearance"
                         style="@style/HvRowTitle" />
                     <TextView
@@ -171,13 +174,14 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:id="@+id/title_grp_assistant"
                         android:text="Set Digital Assistant to Hermes Vox"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_assistant_grpval"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="not set"
+                        android:text="@string/hv_ui_not_set"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -201,20 +205,20 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Alpha features"
+                            android:text="@string/hv_ui_alpha_features"
                             style="@style/HvRowTitle" />
                         <TextView
                             android:id="@+id/set_alpha_grpval"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Off · unfinished features stay out of the way"
+                            android:text="@string/hv_ui_off_unfinished_features_stay_out_of_the_way"
                             style="@style/HvRowValue" />
                     </LinearLayout>
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/sw_alpha_master"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:contentDescription="Alpha features" />
+                        android:contentDescription="@string/hv_ui_alpha_features" />
                 </LinearLayout>
 
                 <!-- #222/D16: Presence is a layer on the one normal operation, with its own
@@ -228,6 +232,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:id="@+id/title_grp_presence"
                         android:text="Presence"
                         style="@style/HvRowTitle" />
                     <TextView
@@ -248,7 +253,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="About &amp; Diagnostics"
+                        android:text="@string/hv_ui_about_and_diagnostics"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_about_grpval"
@@ -283,14 +288,14 @@
                         android:layout_width="0dp"
                         android:layout_weight="1"
                         android:layout_height="wrap_content"
-                        android:text="Test entity connection"
+                        android:text="@string/hv_ui_test_entity_connection"
                         style="@style/HvRowTitle"
                         android:textColor="@color/hv_cyan" />
                     <TextView
                         android:id="@+id/set_test_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="run"
+                        android:text="@string/hv_ui_run"
                         android:textColor="@color/hv_cyan"
                         android:textAllCaps="true"
                         android:letterSpacing="0.08"
@@ -313,7 +318,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Entity endpoint"
+                        android:text="@string/hv_ui_entity_endpoint"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_entity_val"
@@ -344,7 +349,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Agent model"
+                        android:text="@string/hv_ui_agent_model"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_agent_model_val"
@@ -364,7 +369,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Teach your agent this app"
+                        android:text="@string/hv_ui_teach_your_agent_this_app"
                         style="@style/HvRowTitle" />
                 </LinearLayout>
 
@@ -378,7 +383,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="New conversation (clear context)"
+                        android:text="@string/hv_ui_new_conversation_clear_context"
                         style="@style/HvRowTitle" />
                     <!-- #113: "clear" ≠ "reset". This wipes the conversation (with a
                          confirm dialog in Kotlin); the cyan "reset" chips only ever
@@ -389,7 +394,7 @@
                         android:background="@drawable/bg_chip"
                         android:paddingHorizontal="12dp"
                         android:paddingVertical="4dp"
-                        android:text="clear"
+                        android:text="@string/hv_ui_clear"
                         android:textColor="@color/hv_danger"
                         android:textSize="14sp"
                         android:textStyle="bold"
@@ -407,12 +412,12 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Restore defaults (Entity &amp; Connection)"
+                        android:text="@string/hv_ui_restore_defaults_entity_and_connection"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="reset"
+                        android:text="@string/hv_ui_reset"
                         style="@style/HvRowAction" />
                 </LinearLayout>
             </LinearLayout>
@@ -430,14 +435,14 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
-                    android:text="Everyday controls" />
+                    android:text="@string/hv_ui_everyday_controls" />
                 <TextView
                     android:id="@+id/hdr_listening"
                     style="@style/HvSubhead"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:accessibilityHeading="true"
-                    android:text="Listening" />
+                    android:text="@string/hv_ui_listening" />
 <LinearLayout
                     android:id="@+id/row_bargein"
                     style="@style/HvRow"
@@ -448,7 +453,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Barge-in (interrupt)"
+                        android:text="@string/hv_ui_barge_in_interrupt"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/help_bargein"
@@ -457,7 +462,7 @@
                         android:layout_marginEnd="10dp"
                         android:background="@drawable/bg_chip"
                         android:clickable="true"
-                        android:contentDescription="What is barge-in?"
+                        android:contentDescription="@string/hv_ui_what_is_barge_in"
                         android:focusable="true"
                         android:gravity="center"
                         android:text="?"
@@ -478,7 +483,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Noise &amp; echo cancel (AEC)"
+                        android:text="@string/hv_ui_noise_and_echo_cancel_aec"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/help_aec"
@@ -487,7 +492,7 @@
                         android:layout_marginEnd="10dp"
                         android:background="@drawable/bg_chip"
                         android:clickable="true"
-                        android:contentDescription="What is AEC?"
+                        android:contentDescription="@string/hv_ui_what_is_aec"
                         android:focusable="true"
                         android:gravity="center"
                         android:text="?"
@@ -508,7 +513,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Extra noise suppression"
+                        android:text="@string/hv_ui_extra_noise_suppression"
                         style="@style/HvRowTitle" />
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/set_ns_extra"
@@ -525,7 +530,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Streaming partial transcripts"
+                        android:text="@string/hv_ui_streaming_partial_transcripts"
                         style="@style/HvRowTitle" />
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/set_partial_stt"
@@ -542,7 +547,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Continuous capture"
+                        android:text="@string/hv_ui_continuous_capture"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/help_continuous"
@@ -551,7 +556,7 @@
                         android:layout_marginEnd="10dp"
                         android:background="@drawable/bg_chip"
                         android:clickable="true"
-                        android:contentDescription="What is continuous capture?"
+                        android:contentDescription="@string/hv_ui_what_is_continuous_capture"
                         android:focusable="true"
                         android:gravity="center"
                         android:text="?"
@@ -572,7 +577,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Judge when you finish"
+                        android:text="@string/hv_ui_judge_when_you_finish"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/help_semantic"
@@ -581,7 +586,7 @@
                         android:layout_marginEnd="10dp"
                         android:background="@drawable/bg_chip"
                         android:clickable="true"
-                        android:contentDescription="What is semantic endpointing?"
+                        android:contentDescription="@string/hv_ui_what_is_semantic_endpointing"
                         android:focusable="true"
                         android:gravity="center"
                         android:text="?"
@@ -599,13 +604,13 @@
                     android:layout_height="wrap_content"
                     android:clickable="true"
                     android:focusable="true"
-                    android:contentDescription="Acknowledge while I talk"
+                    android:contentDescription="@string/hv_ui_acknowledge_while_i_talk"
                     android:orientation="horizontal">
                     <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Acknowledge while I talk"
+                        android:text="@string/hv_ui_acknowledge_while_i_talk"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_backchannel_val"
@@ -628,7 +633,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Silence notifications during a call"
+                            android:text="@string/hv_ui_silence_notifications_during_a_call"
                             style="@style/HvRowTitle" />
                         <TextView
                             android:id="@+id/set_call_quiet_status"
@@ -652,7 +657,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Voice-call echo routing"
+                        android:text="@string/hv_ui_voice_call_echo_routing"
                         style="@style/HvRowTitle" />
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/set_tts_voice_usage"
@@ -671,7 +676,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="The soul hears your tone (on-device, audio never leaves the phone)"
+                        android:text="@string/hv_ui_the_soul_hears_your_tone_on_device_audio_never_l"
                         style="@style/HvRowTitle" />
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/sw_er_hears"
@@ -685,7 +690,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:accessibilityHeading="true"
-                    android:text="Recognition" />
+                    android:text="@string/hv_ui_recognition" />
 
                 <LinearLayout
                     android:id="@+id/row_stt"
@@ -696,13 +701,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Speech-to-text (backend)"
+                        android:text="@string/hv_ui_speech_to_text_backend"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_stt_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="On-device"
+                        android:text="@string/hv_ui_on_device"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -715,13 +720,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="STT model (on-device)"
+                        android:text="@string/hv_ui_stt_model_on_device"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_stt_model_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Whisper base.en"
+                        android:text="@string/hv_ui_whisper_base_en"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -740,13 +745,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Spoken language"
+                        android:text="@string/hv_ui_spoken_language"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_stt_language_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Auto-detect"
+                        android:text="@string/hv_ui_auto_detect"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -763,13 +768,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Voice CPU threads (STT + TTS)"
+                        android:text="@string/hv_ui_voice_cpu_threads_stt_tts"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_stt_threads_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Auto"
+                        android:text="@string/hv_ui_auto"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -789,7 +794,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="6dp"
                         android:background="@drawable/bg_input"
-                        android:hint="Server URL · https://your-stt-host/v1"
+                        android:hint="@string/hv_ui_server_url_https_your_stt_host_v1"
                         android:inputType="textUri"
                         android:padding="14dp"
                         android:textColor="@color/hv_text"
@@ -799,7 +804,7 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Audio is sent to this server for transcription when remote STT is selected."
+                        android:text="@string/hv_ui_audio_is_sent_to_this_server_for_transcription_w"
                         android:textColor="@color/hv_warn"
                         android:textSize="12sp" />
 
@@ -809,7 +814,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:background="@drawable/bg_input"
-                        android:hint="Model · whisper"
+                        android:hint="@string/hv_ui_model_whisper"
                         android:inputType="text"
                         android:padding="14dp"
                         android:textColor="@color/hv_text"
@@ -822,7 +827,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:background="@drawable/bg_input"
-                        android:hint="API key (optional, stored encrypted)"
+                        android:hint="@string/hv_ui_api_key_optional_stored_encrypted"
                         android:inputType="textPassword"
                         android:padding="14dp"
                         android:textColor="@color/hv_text"
@@ -845,14 +850,14 @@
                             android:layout_width="0dp"
                             android:layout_weight="1"
                             android:layout_height="wrap_content"
-                            android:text="Test STT server connection"
+                            android:text="@string/hv_ui_test_stt_server_connection"
                             style="@style/HvRowTitle"
                             android:textColor="@color/hv_cyan" />
                         <TextView
                             android:id="@+id/set_stt_test_val"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="run"
+                            android:text="@string/hv_ui_run"
                             android:textColor="@color/hv_cyan"
                             android:textAllCaps="true"
                             android:letterSpacing="0.08"
@@ -877,13 +882,13 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Advanced — timing tuning"
+                        android:text="@string/hv_ui_advanced_timing_tuning"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_mic_adv_state"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="show ›"
+                        android:text="@string/hv_ui_show"
                         android:textColor="@color/hv_cyan"
                         android:textAllCaps="true"
                         android:letterSpacing="0.08"
@@ -911,7 +916,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Mic sensitivity (VAD threshold)"
+                                android:text="@string/hv_ui_mic_sensitivity_vad_threshold"
                                 style="@style/HvRowTitle" />
                             <TextView
                                 android:id="@+id/help_vad"
@@ -919,7 +924,7 @@
                                 android:layout_height="36dp"
                                 android:background="@drawable/bg_chip"
                                 android:clickable="true"
-                                android:contentDescription="What is VAD?"
+                                android:contentDescription="@string/hv_ui_what_is_vad"
                                 android:focusable="true"
                                 android:gravity="center"
                                 android:text="?"
@@ -947,13 +952,13 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Pause to end your turn"
+                            android:text="@string/hv_ui_pause_to_end_your_turn"
                             style="@style/HvRowTitle" />
                         <TextView
                             android:id="@+id/set_mic_silence_val"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="800 ms"
+                            android:text="@string/hv_ui_800_ms"
                             style="@style/HvRowValue" />
                         <SeekBar
                             android:id="@+id/set_seek_silence"
@@ -970,13 +975,13 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Early-start pause (streaming STT)"
+                            android:text="@string/hv_ui_early_start_pause_streaming_stt"
                             style="@style/HvRowTitle" />
                         <TextView
                             android:id="@+id/set_mic_early_val"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="450 ms"
+                            android:text="@string/hv_ui_450_ms"
                             style="@style/HvRowValue" />
                         <SeekBar
                             android:id="@+id/set_seek_early"
@@ -993,13 +998,13 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Min speech before a turn"
+                            android:text="@string/hv_ui_min_speech_before_a_turn"
                             style="@style/HvRowTitle" />
                         <TextView
                             android:id="@+id/set_mic_min_speech_val"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="300 ms"
+                            android:text="@string/hv_ui_300_ms"
                             style="@style/HvRowValue" />
                         <SeekBar
                             android:id="@+id/set_seek_min"
@@ -1016,13 +1021,13 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Max speech per turn"
+                            android:text="@string/hv_ui_max_speech_per_turn"
                             style="@style/HvRowTitle" />
                         <TextView
                             android:id="@+id/set_mic_max_val"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="15000 ms"
+                            android:text="@string/hv_ui_15000_ms"
                             style="@style/HvRowValue" />
                         <SeekBar
                             android:id="@+id/set_seek_max"
@@ -1039,7 +1044,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Barge sensitivity"
+                            android:text="@string/hv_ui_barge_sensitivity"
                             style="@style/HvRowTitle" />
                         <TextView
                             android:id="@+id/set_mic_barge_rms_val"
@@ -1062,13 +1067,13 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Barge grace"
+                            android:text="@string/hv_ui_barge_grace"
                             style="@style/HvRowTitle" />
                         <TextView
                             android:id="@+id/set_mic_barge_grace_val"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="500 ms"
+                            android:text="@string/hv_ui_500_ms"
                             style="@style/HvRowValue" />
                         <SeekBar
                             android:id="@+id/set_seek_barge_grace"
@@ -1085,13 +1090,13 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Level-only barge (ms, 0=off)"
+                            android:text="@string/hv_ui_level_only_barge_ms_0_off"
                             style="@style/HvRowTitle" />
                         <TextView
                             android:id="@+id/set_mic_barge_level_val"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="200 ms"
+                            android:text="@string/hv_ui_200_ms"
                             style="@style/HvRowValue" />
                         <SeekBar
                             android:id="@+id/set_seek_barge_level"
@@ -1102,7 +1107,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
-                            android:text="Cut the entity with a sustained loud voice even when VAD misses it through speaker echo. Raise if TV/noise barges."
+                            android:text="@string/hv_ui_cut_the_entity_with_a_sustained_loud_voice_even_"
                             android:textColor="@color/hv_text_dim"
                             android:textSize="12sp" />
                     </LinearLayout>
@@ -1118,12 +1123,12 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Restore defaults (Hearing)"
+                        android:text="@string/hv_ui_restore_defaults_hearing"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="reset"
+                        android:text="@string/hv_ui_reset"
                         style="@style/HvRowAction" />
                 </LinearLayout>
             </LinearLayout>
@@ -1142,7 +1147,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:accessibilityHeading="true"
-                    android:text="Speaking" />
+                    android:text="@string/hv_ui_speaking" />
                 <LinearLayout
                     android:id="@+id/row_tts"
                     style="@style/HvRow"
@@ -1152,13 +1157,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Text-to-speech"
+                        android:text="@string/hv_ui_text_to_speech"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_tts_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="System"
+                        android:text="@string/hv_ui_system"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -1171,13 +1176,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Delivery"
+                        android:text="@string/hv_ui_delivery"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_voice_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="System"
+                        android:text="@string/hv_ui_system"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -1194,13 +1199,13 @@
                         android:id="@+id/set_tts_speaker_title"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Speaker"
+                        android:text="@string/hv_ui_speaker"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_tts_speaker_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="F2"
+                        android:text="@string/hv_ui_f2"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -1214,7 +1219,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Speak responses (voice reply)"
+                        android:text="@string/hv_ui_speak_responses_voice_reply"
                         style="@style/HvRowTitle" />
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/set_speak"
@@ -1228,7 +1233,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:accessibilityHeading="true"
-                    android:text="Sound cues" />
+                    android:text="@string/hv_ui_sound_cues" />
                 <!-- #156 (D7): the being's sound cues. Procedurally generated from its own
                      motion vocabulary (no samples), one toggle + a level that rides the
                      media stream, and a preview so the user can hear one without a turn.
@@ -1243,7 +1248,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Play sound cues"
+                        android:text="@string/hv_ui_play_sound_cues"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_cue_preview"
@@ -1255,9 +1260,9 @@
                         android:paddingBottom="8dp"
                         android:background="@drawable/bg_chip"
                         android:clickable="true"
-                        android:contentDescription="Hear a sound cue"
+                        android:contentDescription="@string/hv_ui_hear_a_sound_cue"
                         android:focusable="true"
-                        android:text="preview"
+                        android:text="@string/hv_ui_preview"
                         style="@style/HvRowAction" />
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/set_sound_cues"
@@ -1274,7 +1279,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Cue level (relative to media volume)"
+                        android:text="@string/hv_ui_cue_level_relative_to_media_volume"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_cue_level_val"
@@ -1299,7 +1304,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Cues when the ringer is silent (opt-in)"
+                        android:text="@string/hv_ui_cues_when_the_ringer_is_silent_opt_in"
                         style="@style/HvRowTitle" />
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/set_sound_cues_silent"
@@ -1316,13 +1321,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Cues play"
+                        android:text="@string/hv_ui_cues_play"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_cue_scope_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Only when Presence is off"
+                        android:text="@string/hv_ui_only_when_presence_is_off"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -1336,7 +1341,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Soft ping while the agent works"
+                        android:text="@string/hv_ui_soft_ping_while_the_agent_works"
                         style="@style/HvRowTitle" />
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/set_cue_ping"
@@ -1353,13 +1358,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Check in after a silent call"
+                        android:text="@string/hv_ui_check_in_after_a_silent_call"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_cue_idle_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="After 2 min"
+                        android:text="@string/hv_ui_after_2_min"
                         style="@style/HvRowValue" />
                 </LinearLayout>
                 <!-- #112: ONE reset scope for this section — TTS engine AND voice
@@ -1375,12 +1380,12 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Restore defaults (Voice)"
+                        android:text="@string/hv_ui_restore_defaults_voice"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="reset"
+                        android:text="@string/hv_ui_reset"
                         style="@style/HvRowAction" />
                 </LinearLayout>
             </LinearLayout>
@@ -1407,6 +1412,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:id="@+id/title_presence_enabled"
                         android:text="Presence"
                         style="@style/HvRowTitle" />
                     <androidx.appcompat.widget.SwitchCompat
@@ -1422,7 +1428,7 @@
                     android:layout_height="wrap_content"
                     android:paddingHorizontal="16dp"
                     android:paddingBottom="10dp"
-                    android:text="On"
+                    android:text="@string/hv_ui_on"
                     android:textColor="@color/hv_text_dim"
                     android:textSize="13sp" />
 
@@ -1437,7 +1443,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Soul narration (mm + fillers)"
+                        android:text="@string/hv_ui_soul_narration_mm_fillers"
                         style="@style/HvRowTitle" />
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/sw_er_presence"
@@ -1460,6 +1466,7 @@
                         android:layout_weight="1"
                         android:orientation="vertical">
                         <TextView
+                            android:id="@+id/title_presence_warm_charging"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Keep presence warm while charging"
@@ -1468,7 +1475,7 @@
                             android:id="@+id/set_presence_warm_charging"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Off"
+                            android:text="@string/hv_ui_off"
                             android:textColor="@color/hv_text_dim"
                             android:textSize="13sp" />
                     </LinearLayout>
@@ -1496,13 +1503,13 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Advanced — how Presence behaves"
+                        android:text="@string/hv_ui_advanced_how_presence_behaves"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_presence_adv_state"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="show ›"
+                        android:text="@string/hv_ui_show"
                         android:textColor="@color/hv_cyan"
                         android:textAllCaps="true"
                         android:letterSpacing="0.08"
@@ -1526,7 +1533,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Semantic barge-in — “take your time” keeps the mind working"
+                        android:text="@string/hv_ui_semantic_barge_in_take_your_time_keeps_the_mind_"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/help_semantic_barge"
@@ -1535,7 +1542,7 @@
                         android:layout_marginEnd="10dp"
                         android:background="@drawable/bg_chip"
                         android:clickable="true"
-                        android:contentDescription="What is semantic barge-in?"
+                        android:contentDescription="@string/hv_ui_what_is_semantic_barge_in"
                         android:focusable="true"
                         android:gravity="center"
                         android:text="?"
@@ -1558,13 +1565,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Narration voice"
+                        android:text="@string/hv_ui_narration_voice"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_er_voice_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Sounds"
+                        android:text="@string/hv_ui_sounds"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -1578,13 +1585,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Reasoning effort on a voice call (lower answers faster)"
+                        android:text="@string/hv_ui_reasoning_effort_on_a_voice_call_lower_answers_f"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_er_reasoning_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Low"
+                        android:text="@string/hv_ui_low"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -1597,13 +1604,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Presence while working (how often the entity speaks while it works)"
+                        android:text="@string/hv_ui_presence_while_working_how_often_the_entity_spea"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_er_density_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Conversational"
+                        android:text="@string/hv_ui_conversational"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -1616,7 +1623,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Echo guard (silence barge capture after the soul speaks, ms)"
+                        android:text="@string/hv_ui_echo_guard_silence_barge_capture_after_the_soul_"
                         style="@style/HvRowTitle" />
                     <SeekBar
                         android:id="@+id/sb_er_echo"
@@ -1628,7 +1635,7 @@
                         android:id="@+id/set_er_echo_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="700ms"
+                        android:text="@string/hv_ui_700ms"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -1643,13 +1650,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Copy diagnostic summary"
+                        android:text="@string/hv_ui_copy_diagnostic_summary"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_presence_diag_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="configuration and numbers — no transcript or key"
+                        android:text="@string/hv_ui_configuration_and_numbers_no_transcript_or_key"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -1662,13 +1669,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Resync VOX.md (the voice-export)"
+                        android:text="@string/hv_ui_resync_vox_md_the_voice_export"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_vox_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="not mirrored"
+                        android:text="@string/hv_ui_not_mirrored"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -1681,12 +1688,12 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="View the mirrored VOX.md"
+                        android:text="@string/hv_ui_view_the_mirrored_vox_md"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="what the on-device soul reads"
+                        android:text="@string/hv_ui_what_the_on_device_soul_reads"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -1702,12 +1709,12 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Restore defaults (Presence)"
+                        android:text="@string/hv_ui_restore_defaults_presence"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="reset"
+                        android:text="@string/hv_ui_reset"
                         style="@style/HvRowAction" />
                 </LinearLayout>
             </LinearLayout>
@@ -1728,7 +1735,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:accessibilityHeading="true"
-                    android:text="Screen" />
+                    android:text="@string/hv_ui_screen" />
 
                 <LinearLayout
                     android:id="@+id/row_theme"
@@ -1740,13 +1747,13 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Theme"
+                        android:text="@string/hv_ui_theme"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_theme_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="System"
+                        android:text="@string/hv_ui_system"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -1792,7 +1799,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Screen layout"
+                        android:text="@string/hv_ui_screen_layout"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_layout_val"
@@ -1812,6 +1819,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:id="@+id/title_command_icon"
                         android:text="Command icon"
                         style="@style/HvRowTitle" />
                     <!-- The choice is made by looking: the row shows the glyph it means,
@@ -1844,12 +1852,12 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Keep screen on during calls"
+                            android:text="@string/hv_ui_keep_screen_on_during_calls"
                             style="@style/HvRowTitle" />
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="The screen stays lit while a call is open. The power button still turns it off."
+                            android:text="@string/hv_ui_the_screen_stays_lit_while_a_call_is_open_the_po"
                             style="@style/HvRowValue" />
                     </LinearLayout>
                     <androidx.appcompat.widget.SwitchCompat
@@ -1878,7 +1886,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_horizontal"
-                    android:text="resting"
+                    android:text="@string/hv_ui_resting"
                     style="@style/HvRowValue" />
 
                 <LinearLayout
@@ -1890,13 +1898,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Visual category"
+                        android:text="@string/hv_ui_visual_category"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_visual_category_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Lumen — its own light"
+                        android:text="@string/hv_ui_lumen_its_own_light"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -1917,7 +1925,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Cycle all categories"
+                            android:text="@string/hv_ui_cycle_all_categories"
                             style="@style/HvRowTitle" />
                         <androidx.appcompat.widget.SwitchCompat
                             android:id="@+id/set_visual_cycle_all"
@@ -1927,7 +1935,7 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Animate the being through every style, one family at a time. Off returns to your fixed pick."
+                        android:text="@string/hv_ui_animate_the_being_through_every_style_one_family"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -1948,13 +1956,13 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Advanced — fine look and shapes"
+                        android:text="@string/hv_ui_advanced_fine_look_and_shapes"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_being_adv_state"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="show ›"
+                        android:text="@string/hv_ui_show"
                         android:textColor="@color/hv_cyan"
                         android:textAllCaps="true"
                         android:letterSpacing="0.08"
@@ -1987,6 +1995,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:id="@+id/title_visual_energy"
                             android:text="Motion energy"
                             style="@style/HvRowTitle" />
                         <TextView
@@ -1996,7 +2005,7 @@
                             android:paddingStart="12dp"
                             android:paddingTop="8dp"
                             android:paddingBottom="8dp"
-                            android:text="reset"
+                            android:text="@string/hv_ui_reset"
                             style="@style/HvRowAction" />
                     </LinearLayout>
                     <TextView
@@ -2027,6 +2036,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:id="@+id/title_visual_glow"
                             android:text="Glow / bloom"
                             style="@style/HvRowTitle" />
                         <TextView
@@ -2036,7 +2046,7 @@
                             android:paddingStart="12dp"
                             android:paddingTop="8dp"
                             android:paddingBottom="8dp"
-                            android:text="reset"
+                            android:text="@string/hv_ui_reset"
                             style="@style/HvRowAction" />
                     </LinearLayout>
                     <TextView
@@ -2067,6 +2077,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:id="@+id/title_visual_density"
                             android:text="Density"
                             style="@style/HvRowTitle" />
                         <TextView
@@ -2076,7 +2087,7 @@
                             android:paddingStart="12dp"
                             android:paddingTop="8dp"
                             android:paddingBottom="8dp"
-                            android:text="reset"
+                            android:text="@string/hv_ui_reset"
                             style="@style/HvRowAction" />
                     </LinearLayout>
                     <TextView
@@ -2107,6 +2118,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:id="@+id/title_visual_speed"
                             android:text="Speed"
                             style="@style/HvRowTitle" />
                         <TextView
@@ -2116,7 +2128,7 @@
                             android:paddingStart="12dp"
                             android:paddingTop="8dp"
                             android:paddingBottom="8dp"
-                            android:text="reset"
+                            android:text="@string/hv_ui_reset"
                             style="@style/HvRowAction" />
                     </LinearLayout>
                     <TextView
@@ -2147,6 +2159,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:id="@+id/title_visual_trail"
                             android:text="Trail"
                             style="@style/HvRowTitle" />
                         <TextView
@@ -2156,7 +2169,7 @@
                             android:paddingStart="12dp"
                             android:paddingTop="8dp"
                             android:paddingBottom="8dp"
-                            android:text="reset"
+                            android:text="@string/hv_ui_reset"
                             style="@style/HvRowAction" />
                     </LinearLayout>
                     <TextView
@@ -2187,6 +2200,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:id="@+id/title_visual_hue"
                             android:text="Hue"
                             style="@style/HvRowTitle" />
                         <TextView
@@ -2196,7 +2210,7 @@
                             android:paddingStart="12dp"
                             android:paddingTop="8dp"
                             android:paddingBottom="8dp"
-                            android:text="reset"
+                            android:text="@string/hv_ui_reset"
                             style="@style/HvRowAction" />
                     </LinearLayout>
                     <TextView
@@ -2226,13 +2240,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Speaking shape"
+                        android:text="@string/hv_ui_speaking_shape"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_speak_shape_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Soundwave"
+                        android:text="@string/hv_ui_soundwave"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -2245,13 +2259,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Listening shape"
+                        android:text="@string/hv_ui_listening_shape"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_listen_shape_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Eye"
+                        android:text="@string/hv_ui_eye"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -2264,13 +2278,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Thinking shape"
+                        android:text="@string/hv_ui_thinking_shape"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_think_shape_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Radar"
+                        android:text="@string/hv_ui_radar"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -2283,13 +2297,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Presence shape / theme"
+                        android:text="@string/hv_ui_presence_shape_theme"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_particle_theme_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Aura"
+                        android:text="@string/hv_ui_aura"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -2303,7 +2317,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Cycle themes while idle"
+                        android:text="@string/hv_ui_cycle_themes_while_idle"
                         style="@style/HvRowTitle" />
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/set_particle_cycle"
@@ -2324,12 +2338,12 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Restore defaults (Appearance)"
+                        android:text="@string/hv_ui_restore_defaults_appearance"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="reset"
+                        android:text="@string/hv_ui_reset"
                         style="@style/HvRowAction" />
                 </LinearLayout>
             </LinearLayout>
@@ -2363,14 +2377,14 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Use Hermes Vox as the assistant"
+                        android:text="@string/hv_ui_use_hermes_vox_as_the_assistant"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_assistant_action"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:paddingLeft="16dp"
-                        android:text="ask android"
+                        android:text="@string/hv_ui_ask_android"
                         style="@style/HvRowAction" />
                 </LinearLayout>
 
@@ -2384,13 +2398,13 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Android's digital assistant settings"
+                        android:text="@string/hv_ui_android_s_digital_assistant_settings"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:paddingLeft="16dp"
-                        android:text="open"
+                        android:text="@string/hv_ui_open"
                         style="@style/HvRowAction" />
                 </LinearLayout>
 
@@ -2400,7 +2414,7 @@
                     android:layout_height="wrap_content"
                     android:paddingHorizontal="16dp"
                     android:paddingTop="12dp"
-                    android:text="Android owns the role; the phone maker owns the button. Asking makes Hermes Vox the app Android's assistant gesture opens — the same gesture a Pixel fires on a long press of the power button.\n\nOn a Samsung that long press is a One UI setting (the phone's own side-key or Bixby settings), and no app can bind a physical key: if the phone does not send the gesture to the assistant, Vox never sees it.\n\nUndo it here or in Android's default-apps settings at any time. Vox keeps no listener and hears nothing until the call screen is open."
+                    android:text="@string/hv_ui_android_owns_the_role_the_phone_maker_owns_the_b"
                     style="@style/HvRowValue" />
             </LinearLayout>
 
@@ -2431,7 +2445,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Developer console (stream log)"
+                        android:text="@string/hv_ui_developer_console_stream_log"
                         style="@style/HvRowTitle" />
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/set_devconsole"
@@ -2449,7 +2463,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Log spoken transcript (privacy)"
+                        android:text="@string/hv_ui_log_spoken_transcript_privacy"
                         style="@style/HvRowTitle" />
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/set_logtranscripts"
@@ -2467,7 +2481,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Verbose file log (debug)"
+                        android:text="@string/hv_ui_verbose_file_log_debug"
                         style="@style/HvRowTitle" />
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/set_debuglog"
@@ -2484,7 +2498,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Hermes Vox"
+                        android:text="@string/hv_ui_hermes_vox_2"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_about_val"
@@ -2504,13 +2518,13 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Debug / crash log"
+                        android:text="@string/hv_ui_debug_crash_log"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_debug_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="view"
+                        android:text="@string/hv_ui_view"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -2524,12 +2538,12 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Restore defaults (About &amp; Diagnostics)"
+                        android:text="@string/hv_ui_restore_defaults_about_and_diagnostics"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="reset"
+                        android:text="@string/hv_ui_reset"
                         style="@style/HvRowAction" />
                 </LinearLayout>
             </LinearLayout>
