@@ -61,6 +61,15 @@ class ProfileDialogs(
             activity.getString(R.string.hv_profile_not_reachable, names)
         override fun refusedKey(names: String): String =
             activity.getString(R.string.hv_profile_refused_key, names)
+        override fun whole(count: Int): String =
+            if (count == 1) activity.getString(R.string.hv_profile_whole_one)
+            else activity.getString(R.string.hv_profile_whole_other, count)
+        override fun noBlock(): String = activity.getString(R.string.hv_profile_fallback_no_block)
+        override fun emptyBlock(): String = activity.getString(R.string.hv_profile_fallback_empty_block)
+        override fun unusable(count: Int): String =
+            if (count == 1) activity.getString(R.string.hv_profile_fallback_unusable_one)
+            else activity.getString(R.string.hv_profile_fallback_unusable_other, count)
+        override fun timeout(): String = activity.getString(R.string.hv_profile_fallback_timeout)
     }
     private fun save(list: List<Profiles.Profile>) =
         prefs.edit().putString(Profiles.PREF_LIST, Profiles.encode(list)).apply()
@@ -293,12 +302,18 @@ class ProfileDialogs(
         dlg.show()
     }
 
-    /** Persist one profile's key (the refused-row repair) without changing anything else. */
+    /**
+     * Persist one profile's key (the refused-row repair) without changing anything else.
+     * Both the registry row and the live key are selected by address as well as name, so a
+     * same-named profile on another host is never overwritten or key-swapped.
+     */
     private fun saveProfileKey(p: Profiles.Profile) {
-        val updated = Profiles.upsert(list(), p, p.name)
+        val updated = Profiles.upsertByAddress(list(), p)
+        val liveUrl = prefs.getString(Profiles.K_URL, "").orEmpty()
+        val liveHere = Profiles.isActiveConnection(activeName(), liveUrl, p)
         prefs.edit().apply {
             putString(Profiles.PREF_LIST, Profiles.encode(updated))
-            if (p.name.equals(activeName(), ignoreCase = true)) putString(Profiles.K_KEY, p.keyEnc)
+            if (liveHere) putString(Profiles.K_KEY, p.keyEnc)
         }.apply()
         if (!activity.isFinishing && !activity.isDestroyed) onRegistryChanged()
     }
@@ -332,18 +347,15 @@ class ProfileDialogs(
                 val currentBase = prefs.getString(Profiles.K_URL, "").orEmpty().trim()
                 if (host.isBlank() || currentBase.isBlank() ||
                     ProfileRefusals.hostOf(currentBase) != host) return@runOnUiThread
-                val saved = Profiles.find(list(), p.name)
-                val stillSaved = saved != null &&
-                    HostProfiles.address(saved.url).equals(
-                        HostProfiles.address(p.url), ignoreCase = true,
-                    ) &&
-                    saved.keyEnc == p.keyEnc
+                val saved = Profiles.findByAddress(list(), p.url)
+                val stillSaved = saved != null && saved.keyEnc == p.keyEnc
                 if (!stillSaved) return@runOnUiThread
                 refusals = ProfileRefusals.withProbe(
                     refusals, host, p, verdict, ProfileRefusals.Origin.REPROBE,
                 )
-                if (verdict.reachable && verdict.keyEnc.isNotBlank() && verdict.keyEnc != p.keyEnc) {
-                    saveProfileKey(p.copy(keyEnc = verdict.keyEnc))
+                val proved = verdict.provedKeyEnc
+                if (proved != null && proved != p.keyEnc) {
+                    saveProfileKey(p.copy(keyEnc = proved))
                 }
                 val shown = open
                 if (shown != null && shown.isShowing()) {

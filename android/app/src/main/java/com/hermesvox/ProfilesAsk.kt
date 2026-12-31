@@ -592,6 +592,14 @@ object ProfilesAsk {
 
         /** Alias used by the picker's refused-row state and the refused accounting. */
         val refused: Boolean get() = keyRefused
+
+        /**
+         * The stored key a profile-route 200 proved for this profile, or null. A root-fallback
+         * 200 proves the gateway root with the root profile's credential, not this profile's
+         * key, so it must never re-key the saved row.
+         */
+        val provedKeyEnc: String? get() =
+            keyEnc.takeIf { reachable && reason != "root-fallback" && it.isNotBlank() }
     }
 
     /**
@@ -757,8 +765,7 @@ object ProfilesAsk {
         }.map { it.name }
         val default = usable.firstOrNull { it.name == result.default }?.name.orEmpty()
         val provedKeys = usable.mapNotNull { s ->
-            val k = outcomes[s.name]?.keyEnc.orEmpty()
-            if (k.isBlank()) null else s.name to k
+            outcomes[s.name]?.provedKeyEnc?.let { k -> s.name to k }
         }.toMap()
         val merged = HostProfiles.merge(
             local, base, keyEnc,
@@ -772,6 +779,18 @@ object ProfilesAsk {
         )
     }
 
+    /** The wording [line] needs; the UI supplies it from string resources. */
+    interface LineText {
+        fun added(count: Int): String
+        fun notReachable(names: String): String
+        fun refusedKey(names: String): String
+        fun whole(count: Int): String
+        fun noBlock(): String
+        fun emptyBlock(): String
+        fun unusable(count: Int): String
+        fun timeout(): String
+    }
+
     /**
      * The switcher's one line for a result. A partial refresh names both halves; a full one
      * is the familiar count. Each failure names which failure it was, never an empty list.
@@ -782,13 +801,6 @@ object ProfilesAsk {
      * truncated by [named] to three names plus `and N more`. Empty names fall back to the
      * count rather than inventing a name.
      */
-    /** The wording [line] needs for a partial refresh; the UI supplies it from resources. */
-    interface LineText {
-        fun added(count: Int): String
-        fun notReachable(names: String): String
-        fun refusedKey(names: String): String
-    }
-
     fun line(
         result: Result,
         added: Int = 0,
@@ -799,11 +811,10 @@ object ProfilesAsk {
         text: LineText,
     ): String = when (result) {
         is Result.Failed -> when (result.failure) {
-            Failure.NO_BLOCK -> FALLBACK_NO_BLOCK
-            Failure.EMPTY_BLOCK -> FALLBACK_EMPTY_BLOCK
-            Failure.UNUSABLE ->
-                "the host named ${count(result.dropped, "profile")}, none in a usable form"
-            Failure.TIMEOUT -> FALLBACK_TIMEOUT
+            Failure.NO_BLOCK -> text.noBlock()
+            Failure.EMPTY_BLOCK -> text.emptyBlock()
+            Failure.UNUSABLE -> text.unusable(result.dropped)
+            Failure.TIMEOUT -> text.timeout()
         }
         is Result.Named ->
             if (unreachable > 0 || refused > 0) {
@@ -811,7 +822,7 @@ object ProfilesAsk {
                 if (unreachable > 0) parts += text.notReachable(named(unreachableNames, unreachable))
                 if (refused > 0) parts += text.refusedKey(named(refusedNames, refused))
                 parts.joinToString(" · ")
-            } else HostProfiles.line(HostProfiles.Answer.Advertised(result.served, result.default))
+            } else text.whole(result.served.size)
     }
 
     /**
@@ -848,8 +859,6 @@ object ProfilesAsk {
             Failure.TIMEOUT -> "timeout"
         }
     }
-
-    private fun count(n: Int, noun: String): String = if (n == 1) "1 $noun" else "$n ${noun}s"
 
     // ---- cache and refresh ----
 

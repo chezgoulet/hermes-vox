@@ -93,6 +93,15 @@ class ProfilePickerTest {
             ProfilesAsk.Probed("home", "gw.example", 200, "profile-route", "enc:home"),
             ProfileRefusals.Origin.REPROBE)
         assertFalse(fixed.isRefused(home))
+        // Silence is still not evidence: a timed-out or root-refused reprobe keeps the proof.
+        val timedOut = ProfileRefusals.withProbe(snapshot, snapshot.host, home,
+            ProfilesAsk.Probed("home", "gw.example", -1, "timeout", "enc:home"),
+            ProfileRefusals.Origin.REPROBE)
+        assertTrue("a timed-out reprobe keeps a proven refusal", timedOut.isRefused(home))
+        val rootRefused = ProfileRefusals.withProbe(snapshot, snapshot.host, home,
+            ProfilesAsk.Probed("home", "gw.example", 401, "root-status", "enc:home"),
+            ProfileRefusals.Origin.REPROBE)
+        assertTrue("a root-route refusal keeps a proven refusal", rootRefused.isRefused(home))
 
         // In memory only: nothing in Profiles or the prefs persists a refusal.
         val profiles = File(src, "Profiles.kt").readText()
@@ -104,10 +113,37 @@ class ProfilePickerTest {
             dialogs.contains("refusals = ProfileRefusals.forHost(refusals, base)"))
     }
 
-    /** The refused row: tap opens key entry (never switches), masked field, re-probe bypasses cache. */
+    private fun strings(locale: String): Map<String, String> {
+        val xml = File("src/main/res/$locale/strings.xml").readText()
+        return Regex("""<string name="([^"]+)">(.*?)</string>""", RegexOption.DOT_MATCHES_ALL)
+            .findAll(xml).associate { it.groupValues[1] to it.groupValues[2] }
+    }
+
+    /**
+     * The refused-row UI: the rendered status text comes from the string resource (not a
+     * literal), and a tap opens key entry instead of switching. The masked field and the
+     * re-probe wiring are pinned alongside.
+     */
     @Test fun a_refused_row_never_switches_and_offers_a_masked_key_and_reprobe() {
-        assertTrue(sheet.contains("if (r.refused) { onRefused(p); return@row }"))
-        assertTrue(sheet.contains("key refused"))
+        val home = Profiles.Profile("home", "https://gw.example/p/home", "enc:home")
+        val en = strings("values")
+        val res = mapOf(
+            R.string.hv_profile_key_refused to en.getValue("hv_profile_key_refused"),
+            R.string.hv_profile_unavailable to en.getValue("hv_profile_unavailable"),
+        )
+        val refused = ProfileSheet.Row(home, active = false, unavailable = true, refused = true)
+        assertEquals("key refused", ProfileSheet.statusText(refused) { res.getValue(it) })
+        assertEquals(ProfileSheet.RowTap.OPEN_KEY, ProfileSheet.tapAction(refused))
+        assertEquals("unavailable", ProfileSheet.statusText(
+            ProfileSheet.Row(home, active = false, unavailable = true)
+        ) { res.getValue(it) })
+        assertEquals("", ProfileSheet.statusText(ProfileSheet.Row(home, active = false)) { res.getValue(it) })
+        assertEquals(ProfileSheet.RowTap.SWITCH, ProfileSheet.tapAction(ProfileSheet.Row(home, active = false)))
+        assertEquals(ProfileSheet.RowTap.STAY, ProfileSheet.tapAction(ProfileSheet.Row(home, active = true)))
+        // The sheet wires the pure decision: OPEN_KEY calls onRefused, never onSwitch.
+        assertTrue(sheet.contains("val tap = tapAction(r)"))
+        assertTrue(sheet.contains("RowTap.OPEN_KEY -> onRefused(p)"))
+        assertTrue(sheet.contains("val status = statusText(r) { act.getString(it) }"))
         assertTrue(dialogs.contains("onRefused = { p -> promptRefusedKey(p) }"))
         assertTrue("the key field is a password field",
             dialogs.contains("InputType.TYPE_TEXT_VARIATION_PASSWORD"))
@@ -120,6 +156,7 @@ class ProfilePickerTest {
         assertTrue(reprobe.contains("probeOneProfile("))
         assertTrue("re-probe checks the current host", reprobe.contains("ProfileRefusals.hostOf(currentBase) != host"))
         assertTrue("re-probe checks the row is still saved", reprobe.contains("val stillSaved = saved != null"))
+        assertTrue("re-probe looks the row up by address", reprobe.contains("Profiles.findByAddress(list(), p.url)"))
     }
 
     /** A failed refresh keeps the last proven refusal snapshot; only a Named answer replaces it. */

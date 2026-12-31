@@ -668,4 +668,12 @@
     <string name="hv_profile_added_other">%1$d perfiles añadidos</string>
     <string name="hv_profile_not_reachable">No se pudo contactar con %1$s</string>
     <string name="hv_profile_refused_key">Clave rechazada para %1$s</string>
+    <string name="hv_profile_unavailable">no disponible</string>
+    <string name="hv_profile_whole_one">1 perfil de este host</string>
+    <string name="hv_profile_whole_other">%1$d perfiles de este host</string>
+    <string name="hv_profile_fallback_no_block">este host no respondió con una lista de perfiles</string>
+    <string name="hv_profile_fallback_empty_block">la respuesta del host tenía un bloque pero ningún nombre de perfil</string>
+    <string name="hv_profile_fallback_unusable_one">el host nombró 1 perfil, ninguno en una forma utilizable</string>
+    <string name="hv_profile_fallback_unusable_other">el host nombró %1$d perfiles, ninguno en una forma utilizable</string>
+    <string name="hv_profile_fallback_timeout">el host no respondió a tiempo</string>
 </resources>

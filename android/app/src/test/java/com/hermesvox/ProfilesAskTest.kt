@@ -32,6 +32,13 @@ class ProfilesAskTest {
             if (count == 1) "1 profile added" else "$count profiles added"
         override fun notReachable(names: String) = "$names not reachable"
         override fun refusedKey(names: String) = "$names refused the key"
+        override fun whole(count: Int) =
+            if (count == 1) "1 profile from this host" else "$count profiles from this host"
+        override fun noBlock() = ProfilesAsk.FALLBACK_NO_BLOCK
+        override fun emptyBlock() = ProfilesAsk.FALLBACK_EMPTY_BLOCK
+        override fun unusable(count: Int) =
+            "the host named $count ${if (count == 1) "profile" else "profiles"}, none in a usable form"
+        override fun timeout() = ProfilesAsk.FALLBACK_TIMEOUT
     }
 
     /** A chat-completions answer whose assistant text is [text]. */
@@ -812,6 +819,41 @@ class ProfilesAskTest {
             text = copyText,
         )
         assertEquals("enc:stale", Profiles.find(plain.merge.list, "work")!!.keyEnc)
+    }
+
+    @Test fun aRootFallbackSuccessIsNotPersistedAsTheProfilesProvedKey() {
+        val local = listOf(
+            Profiles.Profile("root", base, "enc:root"),
+            Profiles.Profile("work", "$base/p/work", "enc:own"),
+        )
+        val probe = ProfilesAsk.Probe(
+            "work", "$base/p/work/v1/models", false,
+            keyEnc = "enc:active", fallbackKeyEnc = "enc:own",
+        )
+        val calls = mutableListOf<Pair<String, String>>()
+        val verdict = ProfilesAsk.runProbe(
+            probe, local, { it.removePrefix("enc:") },
+            { url, key ->
+                calls += url to key
+                if (url == probe.url) 404 to "{\"detail\":\"Not Found\"}" else 200 to ""
+            },
+        )
+        assertEquals(listOf(probe.url to "active", probe.rootUrl to "root"), calls)
+        assertTrue(verdict.reachable)
+        assertEquals("root-fallback", verdict.reason)
+        // The 200 came from the root route with the root profile's key, not from this
+        // profile's attempt key: it must not prove or re-key this profile.
+        assertNull(verdict.provedKeyEnc)
+        val result = Result.Named(listOf(HostProfiles.Served("work")), "", ProfilesAsk.Source.CONVERSATION)
+        val saved = Profiles.Profile("work", "$base/p/work", "enc:stale")
+        val applied = ProfilesAsk.settle(
+            listOf(Profiles.Profile("root", base, "enc:root"), saved), base, "enc:active",
+            result, "",
+            probed = mapOf("work" to verdict.copy(keyEnc = "enc:active")),
+            text = copyText,
+        )
+        assertEquals(listOf("work"), applied.usable.map { it.name })
+        assertEquals("enc:stale", Profiles.find(applied.merge.list, "work")!!.keyEnc)
     }
 
     @Test fun aFailedProbeMarksASavedProfileUnavailableButNeverDeletesIt() {

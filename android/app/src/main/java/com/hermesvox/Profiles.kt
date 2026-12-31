@@ -110,6 +110,30 @@ object Profiles {
     fun find(list: List<Profile>, name: String): Profile? =
         list.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
+    /**
+     * Add [p], or replace the saved profile at [p]'s exact address. The address is the
+     * identity: a same-named profile on another host is a different connection and is
+     * never replaced by a repair meant for this one.
+     */
+    fun upsertByAddress(list: List<Profile>, p: Profile): List<Profile> {
+        val addr = HostProfiles.address(p.url).lowercase()
+        if (addr.isBlank()) return list
+        val i = list.indexOfFirst { HostProfiles.address(it.url).lowercase() == addr }
+        return if (i < 0) list + p else list.toMutableList().also { it[i] = p }
+    }
+
+    /** The saved profile at [url]'s address, whatever its label (never a same-named row elsewhere). */
+    fun findByAddress(list: List<Profile>, url: String): Profile? {
+        val addr = HostProfiles.address(url).lowercase()
+        if (addr.isBlank()) return null
+        return list.firstOrNull { HostProfiles.address(it.url).lowercase() == addr }
+    }
+
+    /** Whether [p] is the live connection: both the active label and the saved address match. */
+    fun isActiveConnection(active: String, activeUrl: String, p: Profile): Boolean =
+        p.name.equals(active.trim(), ignoreCase = true) &&
+            HostProfiles.address(activeUrl).lowercase() == HostProfiles.address(p.url).lowercase()
+
     /** Why a [rename] did not happen; null means it did. */
     enum class RenameError { UNKNOWN, UNCHANGED, BLANK, TOO_LONG, BAD_CHARS, DUPLICATE }
 

@@ -668,4 +668,12 @@
     <string name="hv_profile_added_other">%1$d profiles added</string>
     <string name="hv_profile_not_reachable">%1$s not reachable</string>
     <string name="hv_profile_refused_key">%1$s refused the key</string>
+    <string name="hv_profile_unavailable">unavailable</string>
+    <string name="hv_profile_whole_one">1 profile from this host</string>
+    <string name="hv_profile_whole_other">%1$d profiles from this host</string>
+    <string name="hv_profile_fallback_no_block">this host did not answer with a profile list</string>
+    <string name="hv_profile_fallback_empty_block">the host\'s reply had a block but no profile names</string>
+    <string name="hv_profile_fallback_unusable_one">the host named 1 profile, none in a usable form</string>
+    <string name="hv_profile_fallback_unusable_other">the host named %1$d profiles, none in a usable form</string>
+    <string name="hv_profile_fallback_timeout">the host did not answer in time</string>
 </resources>

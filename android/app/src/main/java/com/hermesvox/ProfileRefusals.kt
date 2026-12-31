@@ -120,7 +120,9 @@ object ProfileRefusals {
                 reason = outcome.reason,
                 origin = origin,
             )
-        } else {
+        } else if (outcome.reachable) {
+            // Only a reachable probe proves the saved key works; a timeout or a root-route
+            // refusal is silence about this credential and must not erase a proven refusal.
             entries.remove(k)
         }
         return base.copy(entries = entries)

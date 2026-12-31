@@ -126,13 +126,10 @@ class ProfileSheet(
 
     private fun profileRow(r: ProfileSheet.Row): View {
         val p = r.profile
-        val status = when {
-            r.refused -> act.getString(R.string.hv_profile_key_refused)
-            r.unavailable -> "unavailable"
-            else -> ""
-        }
+        val status = statusText(r) { act.getString(it) }
         val detail = listOf(ProfileScope.detail(p), status)
             .filter { it.isNotBlank() }.joinToString(" · ")
+        val tap = tapAction(r)
         return row(
             title = p.name,
             detail = detail,
@@ -140,10 +137,10 @@ class ProfileSheet(
             // One announcement per row, in reading order: the tab stops nowhere invisible.
             description = listOf(
                 p.name, detail, if (r.active) "in use" else null,
-                when {
-                    r.refused -> act.getString(R.string.hv_profile_key_refused_a11y)
-                    r.active -> "the profile you are talking to"
-                    else -> "switch to this profile"
+                when (tap) {
+                    RowTap.OPEN_KEY -> act.getString(R.string.hv_profile_key_refused_a11y)
+                    RowTap.STAY -> "the profile you are talking to"
+                    RowTap.SWITCH -> "switch to this profile"
                 },
                 "long press to rename",
             ).filterNotNull().joinToString(", "),
@@ -152,10 +149,11 @@ class ProfileSheet(
         ) {
             // A refused row never switches: the saved key was rejected, so switching would
             // only start a broken session. Tap opens key entry / a targeted re-probe.
-            if (r.refused) { onRefused(p); return@row }
-            if (r.active) { dismiss(); return@row }
-            dismiss()
-            onSwitch(p)
+            when (tap) {
+                RowTap.OPEN_KEY -> onRefused(p)
+                RowTap.STAY -> dismiss()
+                RowTap.SWITCH -> { dismiss(); onSwitch(p) }
+            }
         }
     }
 
@@ -211,7 +209,24 @@ class ProfileSheet(
         }
     }
 
+    /** What a tap on a row does: a refused row opens key entry, never switches. */
+    enum class RowTap { SWITCH, OPEN_KEY, STAY }
+
     companion object {
+        /** The row's status suffix, read from resources (refused wins over unavailable). */
+        fun statusText(row: Row, res: (Int) -> String): String = when {
+            row.refused -> res(R.string.hv_profile_key_refused)
+            row.unavailable -> res(R.string.hv_profile_unavailable)
+            else -> ""
+        }
+
+        /** The tap action for [row]; pure so the never-switch rule is proven off-device. */
+        fun tapAction(row: Row): RowTap = when {
+            row.refused -> RowTap.OPEN_KEY
+            row.active -> RowTap.STAY
+            else -> RowTap.SWITCH
+        }
+
         /** What the sheet says when the host has nothing to report. */
         const val DEFAULT_NOTE = "One at a time — switching starts a fresh conversation"
 

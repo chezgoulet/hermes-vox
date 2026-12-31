@@ -668,4 +668,12 @@
     <string name="hv_profile_added_other">%1$d profils ajoutés</string>
     <string name="hv_profile_not_reachable">Impossible de joindre %1$s</string>
     <string name="hv_profile_refused_key">Clé refusée pour %1$s</string>
+    <string name="hv_profile_unavailable">indisponible</string>
+    <string name="hv_profile_whole_one">1 profil de cet hôte</string>
+    <string name="hv_profile_whole_other">%1$d profils de cet hôte</string>
+    <string name="hv_profile_fallback_no_block">cet hôte n\'a pas répondu par une liste de profils</string>
+    <string name="hv_profile_fallback_empty_block">la réponse de l\'hôte contenait un bloc mais aucun nom de profil</string>
+    <string name="hv_profile_fallback_unusable_one">l\'hôte a nommé 1 profil, aucun sous une forme utilisable</string>
+    <string name="hv_profile_fallback_unusable_other">l\'hôte a nommé %1$d profils, aucun sous une forme utilisable</string>
+    <string name="hv_profile_fallback_timeout">l\'hôte n\'a pas répondu à temps</string>
 </resources>
