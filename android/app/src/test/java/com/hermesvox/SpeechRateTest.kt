@@ -135,4 +135,63 @@ class SpeechRateTest {
         assertEquals(2.0f * 1.06f * 1.25f,
             SpeechRate.effectiveSupertonic(2.0f, VoiceMood.LIVELY, base = 1.25f), 1e-5f)
     }
+
+    @Test fun piperComposesUserTimesBaseAndIgnoresMood() {
+        for (mood in VoiceMood.values()) {
+            assertEquals("$mood must not move Piper", 1.2f * 1.1f,
+                SpeechRate.effectivePiper(1.2f, base = 1.1f), 1e-5f)
+            assertEquals("$mood via effective", 1.2f * 1.1f,
+                SpeechRate.effective(SpeechRate.Engine.PIPER, 1.2f, mood, base = 1.1f), 1e-5f)
+        }
+    }
+
+    @Test fun engineEntryPointsUseTheOneAxisAndLegacyFallbackWithoutDoubleCounting() {
+        // The pre-0.11 register rates: Natural 1.0, Bright 1.12, Deep 0.88.
+        val legacy = mapOf("system" to 1.0f, "bright" to 1.12f, "deep" to 0.88f)
+        for ((voice, old) in legacy) {
+            val supertonic = SpeechRate.supertonicSpeed(null, voice, VoiceMood.WARM)
+            val piper = SpeechRate.piperSpeed(null, voice)
+            val system = SpeechRate.systemSpeechFor(null, voice)
+            assertTrue("Supertonic $voice: $supertonic vs $old", abs(supertonic - old) <= 0.02f + 1e-4f)
+            assertTrue("Piper $voice: $piper vs $old", abs(piper - old) <= 0.02f + 1e-4f)
+            assertTrue("System $voice: ${system.speed} vs $old", abs(system.speed - old) <= 0.02f + 1e-4f)
+            assertEquals(SpeechRate.pitch(voice), system.pitch)
+
+            // Once backfilled/materialised, the stored number IS the speed: no register
+            // multiplier may turn Bright into 1.232 or Deep into 0.792.
+            val stored = SpeechRate.store(SpeechRate.presetFor(voice))
+            assertEquals("Supertonic stored $voice", SpeechRate.presetFor(voice),
+                SpeechRate.supertonicSpeed(stored, voice, VoiceMood.WARM), 1e-5f)
+            assertEquals("Piper stored $voice", SpeechRate.presetFor(voice),
+                SpeechRate.piperSpeed(stored, voice), 1e-5f)
+            assertEquals("System stored $voice", SpeechRate.presetFor(voice),
+                SpeechRate.systemSpeechFor(stored, voice).speed, 1e-5f)
+        }
+        // Mood still reaches Supertonic only; a user axis value beats the register fallback.
+        assertEquals(1.1f * VoiceMood.TENSE.speed,
+            SpeechRate.supertonicSpeed(null, "bright", VoiceMood.TENSE), 1e-5f)
+        assertEquals(1.1f, SpeechRate.piperSpeed(null, "bright"), 1e-5f)
+        assertEquals(1.4f, SpeechRate.supertonicSpeed("1.4", "bright"), 1e-5f)
+        assertEquals(1.4f, SpeechRate.piperSpeed("1.4", "bright"), 1e-5f)
+        val explicitSystem = SpeechRate.systemSpeechFor("1.4", "bright")
+        assertEquals(1.4f, explicitSystem.speed, 1e-5f)
+        assertEquals(1.15f, explicitSystem.pitch, 1e-5f)
+        // Invalid present values are the default on every engine path, never the fallback.
+        assertEquals(1.0f, SpeechRate.supertonicSpeed("garbage", "deep"), 1e-5f)
+        assertEquals(1.0f, SpeechRate.piperSpeed("garbage", "deep"), 1e-5f)
+        assertEquals(1.0f, SpeechRate.systemSpeechFor("garbage", "deep").speed, 1e-5f)
+    }
+
+    @Test fun unifiedAliasesAgreeWithTheOnePolicy() {
+        assertEquals(SpeechRate.PREF, PREF_SPEECH_RATE)
+        val raws = listOf(0.1f, 0.74f, 1.15f, 1.26f, 2.0f, 9f, Float.NaN,
+            Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)
+        for (raw in raws) {
+            assertEquals("normalizeSpeechRate($raw)", SpeechRate.sanitize(raw), normalizeSpeechRate(raw), 0f)
+        }
+        assertEquals(1.2f, normalizeSpeechRate(1.15f), 0f)
+        for (voice in listOf("system", "bright", "deep", "DEEP", " bright ", "")) {
+            assertEquals(SpeechRate.presetFor(voice) to SpeechRate.pitch(voice), voiceRegister(voice))
+        }
+    }
 }

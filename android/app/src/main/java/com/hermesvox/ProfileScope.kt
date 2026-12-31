@@ -115,8 +115,12 @@ object ProfileScope {
     fun capture(read: (Scoped) -> String?): Map<String, String> {
         val out = LinkedHashMap<String, String>()
         for (k in KEYS) {
-            val v = read(k)?.trim().orEmpty()
-            if (v.isNotEmpty()) out[k.key] = v
+            val raw = read(k)?.trim().orEmpty()
+            if (raw.isEmpty()) continue
+            // #388: the speech-rate axis has one canonical stored form. A valid value is
+            // kept; a present-but-unreadable one becomes the default, like backfill.
+            val v = if (k.key == SpeechRate.PREF) SpeechRate.format(SpeechRate.parse(raw)) else raw
+            out[k.key] = v
         }
         return out
     }
@@ -130,7 +134,13 @@ object ProfileScope {
     fun adopt(p: Profiles.Profile, deviceWide: (Scoped) -> String?): Profiles.Profile {
         val own = LinkedHashMap(p.own)
         for (k in KEYS) {
-            if (!own[k.key].isNullOrBlank()) continue
+            val existing = own[k.key]?.trim().orEmpty()
+            if (existing.isNotEmpty()) {
+                // #388: normalise an already-owned speech_rate onto the one stored form;
+                // a present-but-unreadable value is the default (never left as garbage).
+                if (k.key == SpeechRate.PREF) own[k.key] = SpeechRate.format(SpeechRate.parse(existing))
+                continue
+            }
             val v = if (k.key == SpeechRate.PREF) {
                 // #388: an existing profile's own voice outranks the device-wide rate —
                 // backfill before adopting the device-wide default. If it has no voice of
@@ -187,7 +197,10 @@ object ProfileScope {
 
     /**
      * #388: the active profile's live `speech_rate` pref, when it is still unset. Null means
-     * the live pref already holds a value (never overwrite one made in Settings). An active
+     * the live pref already holds a finite value (never overwrite one made in Settings). A
+     * present-but-unreadable live value is canonicalised to the default 1.0 — the same rule
+     * as [backfillSpeechRate] and [SpeechRate.resolve], never silently replaced by the
+     * register fallback. Only a blank/absent live value derives the fallback: an active
      * profile's own rate wins; otherwise its own voice, then the live voice, decides the
      * legacy preset.
      */
@@ -198,8 +211,11 @@ object ProfileScope {
     ): String? {
         val rateKey = scoped(SpeechRate.PREF) ?: return null
         val live = deviceWide(rateKey)?.trim().orEmpty()
-        val validLive = live.toFloatOrNull()
-        if (validLive != null && validLive.isFinite()) return null
+        if (live.isNotEmpty()) {
+            val parsed = live.toFloatOrNull()
+            if (parsed != null && parsed.isFinite()) return null
+            return SpeechRate.format(SpeechRate.DEFAULT)
+        }
         val p = list.firstOrNull { it.name.equals(active.trim(), ignoreCase = true) }
         val ownRate = p?.own?.get(SpeechRate.PREF)?.trim().orEmpty()
         if (ownRate.isNotEmpty()) return SpeechRate.format(SpeechRate.parse(ownRate))

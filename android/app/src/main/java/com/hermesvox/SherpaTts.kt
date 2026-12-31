@@ -178,28 +178,35 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
         VoiceSpeakers.resolve(speakers, voice, eng.numSpeakers())
 
     /** One phrase through the engine, with the voice's own controls. */
-    private fun synth(eng: OfflineTts, text: String): GeneratedAudio = when {
-        voice.isSupertonic -> {
-            val m = mood
-            val p = profile ?: TtsProfiles.SUPERTONIC
-            eng.generateWithConfig(text, GenerationConfig().apply {
-                sid = speakerFor(eng)
-                // #388 speech_rate rides on top of Delivery × mood; #651 keeps the profile's
-                // base silenceScale with VoiceMood's relative pause change.
-                speed = voiceSpeed * m.speed * userSpeechRate
-                silenceScale = p.silenceScale * (m.silenceScale / VoiceMood.WARM.silenceScale)
-            })
-        }
-        // Every Piper voice — en-US and fr-FR alike — is a VITS model driven by
-        // espeak-ng phoneme codepoints; 2.0.4 has no built-in text frontend.
-        else -> {
-            val codepoints = PiperPhonemizer.phonemize(text, voice.espeakVoice)
-                ?: throw IllegalStateException("piper phonemizer unavailable")
-            eng.generateWithConfig(text, GenerationConfig().apply {
-                phonemeCodepoints = codepoints
-                sid = speakerFor(eng)
-                speed = voiceSpeed * userSpeechRate
-            })
+    private fun synth(eng: OfflineTts, text: String): GeneratedAudio {
+        val storedRate = storedSpeechRate(context)
+        val register = currentVoiceRegister(context)
+        return when {
+            voice.isSupertonic -> {
+                val m = mood
+                val p = profile ?: TtsProfiles.SUPERTONIC
+                eng.generateWithConfig(text, GenerationConfig().apply {
+                    sid = speakerFor(eng)
+                    // #388: one axis (user speech_rate, with the legacy register fallback
+                    // only when it is absent), then mood. The register is not a second
+                    // speed multiplier; #651 keeps the profile's base silenceScale with
+                    // VoiceMood's relative pause change.
+                    speed = SpeechRate.supertonicSpeed(storedRate, register, m)
+                    silenceScale = p.silenceScale * (m.silenceScale / VoiceMood.WARM.silenceScale)
+                })
+            }
+            // Every Piper voice — en-US and fr-FR alike — is a VITS model driven by
+            // espeak-ng phoneme codepoints; 2.0.4 has no built-in text frontend.
+            else -> {
+                val codepoints = PiperPhonemizer.phonemize(text, voice.espeakVoice)
+                    ?: throw IllegalStateException("piper phonemizer unavailable")
+                eng.generateWithConfig(text, GenerationConfig().apply {
+                    phonemeCodepoints = codepoints
+                    sid = speakerFor(eng)
+                    // #388: Piper composes the same one axis, with no mood or pitch term.
+                    speed = SpeechRate.piperSpeed(storedRate, register)
+                })
+            }
         }
     }
 
@@ -218,14 +225,6 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
         .setUsage(if (voiceUsage()) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
-
-    /** The synthesis register from the `voice` pref.
-     *  system=1.0 (shipped default) -> output identical when untouched. */
-    private val voiceSpeed: Float by lazy { voiceRegister(currentVoiceRegister(context)).first }
-
-    /** #388 user speech_rate, on the 0.7–2.0 / 0.1 grid (default 1.0). Read per synthesis so
-     *  a pref change applies without rebuilding the engine. */
-    private val userSpeechRate: Float get() = currentSpeechRate(context)
 
     /** The TTS thread count (VoxThreads): the Settings override, else a modest 2.
      *  This shortens the synthesis gap between streamed sentences. Baked in at
