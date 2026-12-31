@@ -44,8 +44,11 @@ Two long-lived branches:
   `main`, and the release is cut from `main`. `docs/RELEASE-PROCESS.md` is the
   step-by-step version of that cut.
 
-Every push to `testing` builds a **testing release**: the rolling pre-release of active
-development, tagged `nightly-<date>-<time>-<sha>` with the signed APK attached. It is
+Every push to `testing` builds a **rolling release** (formerly a testing/nightly release): the
+rolling pre-release of active development, tagged `nightly-<date>-<time>-<sha>` with the signed
+APK attached. A stable release is first published as a **candidate** and ships when three testers
+on different phones approve, or after seven days, whichever comes first; with no reports the note
+says *not independently tested*, and urgent fixes skip the wait. It is
 built unsigned by `.github/workflows/nightly-unsigned-build.yml` (no secrets in that
 job) and signed by `.github/workflows/nightly-sign.yml`, which runs from `main` so a
 push to `testing` cannot reach the signing key. It never becomes the repository's
@@ -234,7 +237,7 @@ read.
   the change.
 - Nothing else on your first pull request: `git commit -s` adds the trailer to your
   commit message and changes no file or configuration.
-- A testing release on `testing` after the merge, signed with the release key,
+- A rolling release on `testing` after the merge, signed with the release key,
   with the APK attached.
 - Local build output under `android/app/build/` and the fetched runtime under
   `android/app/libs/`. Both are gitignored.

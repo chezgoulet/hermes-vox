@@ -38,9 +38,9 @@ internal object UpdateBannerView {
         val note = ReleaseNotes.forVersion(currentVersion)
         if (!ReleaseNotes.shouldShow(seen, currentVersion, note != null) || note == null) return
 
-        root.findViewById<TextView>(R.id.update_title).text = note.title
+        root.findViewById<TextView>(R.id.update_title).text = note.resolvedTitle(activity.resources)
         root.findViewById<TextView>(R.id.update_body).text =
-            (listOf("What's new in ${note.versionName}:") + note.bullets.map { "• $it" }).joinToString("\n")
+            (listOf("What's new in ${note.versionName}:") + note.resolvedBullets(activity.resources).map { "• $it" }).joinToString("\n")
 
         val actions = root.findViewById<LinearLayout>(R.id.update_actions)
         actions.removeAllViews()

@@ -80,6 +80,15 @@ class ReleaseNotesTest {
     }
 
     @Test
+    fun `the 0_11_0 candidate entry is present`() {
+        val note = ReleaseNotes.forVersion(154)
+        assertNotNull("versionCode 154 must have a note", note)
+        assertEquals("0.11.0", note!!.versionName)
+        assertEquals(R.string.hv_release_0_11_0_title, note.titleRes)
+        assertEquals(8, note.bulletRes.size)
+    }
+
+    @Test
     fun `the 0_10_0 candidate entry is present and carries the required sentence`() {
         val note = ReleaseNotes.forVersion(152)
         assertNotNull("versionCode 152 must have a note", note)

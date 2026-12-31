@@ -2,9 +2,9 @@
 
 The APK is a thin voice client whose mind is your Hermes agent. The phone must be able
 to reach **your Hermes gateway** (tailnet or LAN, over HTTPS — see the README's
-troubleshooting) and, once, the model hosts for the in-app downloads. **Realtime works
-on-device** with the three required models; the on-device **Gemma model** is the
-optional Enhanced Realtime (alpha) layer.
+troubleshooting) and, once, the model hosts for the in-app downloads. **Hearing and speech
+run on-device** with the three required models; the on-device **Gemma model** is the
+optional Presence layer behind Alpha features.
 
 ## Install
 
@@ -15,22 +15,21 @@ optional Enhanced Realtime (alpha) layer.
   Kotlin core (#126) removes the gomobile payload: measured 40.3 MB smaller on the debug
   build (four ABIs), and roughly 18 MB on the release (two ABIs — an estimate until a
   release APK is measured). What remains is the on-device speech runtime. Nightly
-  pre-releases come from `testing`.
+  rolling pre-releases come from `testing`.
 - **Your own build** — `bash scripts/gate.sh`, then
   `adb install -r android/app/build/outputs/apk/debug/hermes-vox-*.apk`. That works when the
-  installed app is itself a debug build. Against a **release- or nightly-signed** install
+  installed app is itself a debug build. Against a **release- or rolling-signed** (legacy “nightly”) install
   (Obtainium, or a release APK) the debug APK is refused with
   `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: the signatures differ, and Android will not replace a
   package signed with another key. Install a build signed with the release key
   (`vox_build.sh`, which needs `keystore/keystore.properties`), or uninstall first — which
   takes the app's settings, downloaded models and stored gateway key with it.
 
-## Upgrading to 0.9 — HTTPS for entity endpoints
+## Upgrading — HTTPS for entity endpoints
 
-0.9 moves the turn traffic onto Android's own HTTP stack, which enforces the
+Since 0.9 the turn traffic uses Android's own HTTP stack, which enforces the
 network security policy the app has always declared: **plain HTTP is refused for
-every host except a tailnet MagicDNS name**. This is deliberate, and it is the
-one breaking change in 0.9.
+every host except a tailnet MagicDNS name**. This is deliberate.
 
 If your gateway was `http://192.168.x.x:8080` (or any bare IP), you have two ways
 to keep it working:
@@ -96,9 +95,8 @@ unaffected.
 ## First run (onboarding)
 
 A true first run opens on a **HOW THIS WORKS** step, not a form: it says what the
-being is, compares the voice modes (Realtime hands-free vs Enhanced Realtime
-alpha), and notes that Vox is hands-free everywhere — there is no push-to-talk
-button to hold. **GOT IT — CONNECT** continues. **SKIP FOR NOW** explains what it
+being is, describes Presence as a layer rather than a second mode, and notes that
+Vox is hands-free everywhere — there is no push-to-talk button to hold. **GOT IT — CONNECT** continues. **SKIP FOR NOW** explains what it
 skips and drops to the main screen with nothing configured, which is the state the
 "voice model not installed" banner exists for. A returning install with an endpoint
 already stored goes straight to the form below.
@@ -128,19 +126,23 @@ install. Required (about 291 MB):
 - **Piper en-US** — the recommended on-device voice (most consistent in the field).
 - **Whisper base.en** — on-device speech-to-text (int8).
 
-Optional: **Supertonic 3** (the default on-device voice when installed; experimental — ten
+Optional: **Supertonic 3** (the default on-device voice when installed while experimental — ten
 speakers, 44.1 kHz), the French **Piper** voices (Siwis, Tom, UPMC), Whisper tiny/small,
-**Parakeet-TDT 0.6B** (most accurate, 482 MB), and **Gemma 4 E2B (presence)** for
-Enhanced Realtime (2.5 GB).
+**Parakeet-TDT 0.6B** (most accurate, 482 MB), and **Gemma 4 E2B (presence)** for the
+Presence layer (2.5 GB). Piper and Supertonic 3 are both supported; the system voice is the
+fallback when no on-device voice is installed.
 
-## Which mode does what
+## What Presence adds
 
-- **Realtime** — a hands-free open line: talk, the being listens (VAD), barge-in to
-  interrupt, Hermes answers, Supertonic speaks. There is no push-to-talk.
-- **Enhanced Realtime (alpha)** — the same, plus the on-device Gemma 4 E2B soul: it
-  greets you, speaks the first beat of each turn while Hermes works, and answers small
-  talk itself. Without the presence model the call still opens and says what is missing,
-  with one tap to the download.
+There is one normal operation: a hands-free open line where you talk, the being listens
+(VAD), barge-in interrupts, Hermes answers and the chosen on-device voice speaks. There is
+no mode selector and no push-to-talk.
+
+**Presence** is an optional layer behind **Alpha features** (off on a fresh install).
+With Alpha features on, the Presence set selected and its model installed, the on-device
+Gemma 4 E2B soul greets you, speaks the opening beat of a turn while Hermes works, and
+adds its asides. Continuous listening and turn-taking are Presence's settings in Hearing.
+Without the model, Presence stays off and the call still opens.
 
 ## Verify on the device (the emulator is function-only; real mic and GPU here)
 
@@ -157,9 +159,9 @@ a second or two while the models warm, then the line opens and it goes.
    (log: `event=barge-carry`).
 3. **The being** — reacts to real tool calls: a command → the terminal, web → the radar,
    memory → the constellation, a long wait → the hourglass. It should hold 60 fps.
-4. **Gemma (Enhanced Realtime) on the GPU** — download Gemma 4 E2B, switch the mode, and
-   **read the log line `GemmaExpress loaded: … backend=gpu`.** `backend=cpu` means the
-   accelerator did not come up: the app still works (the CPU fallback is deliberate),
+4. **Gemma (Presence) on the GPU** — download Gemma 4 E2B, enable Alpha features and the
+   Presence set, and **read the log line `GemmaExpress loaded: … backend=gpu`.** `backend=cpu`
+   means the accelerator did not come up: the app still works (the CPU fallback is deliberate),
    but the fast path is not live. The Pixel 9's Tensor NPU is not usable (no model is
    compiled for it), and the x86_64 emulator cannot load the model at all.
 5. **The soul's numbers** — `express-probe … warm=`, `soul(beat= …)`, `hears=true`,
@@ -216,8 +218,8 @@ a second or two while the models warm, then the line opens and it goes.
    Android 12 the app starts the legacy SCO link, which the platform confirms later — the
    line rebuilds when the SCO device appears, so the first turn there is the one to doubt.
    **Field-confirmed on 0.8.1** with a Bluetooth headset (maintainer, 2026-10-19): the
-   headset became the route and carried the call. Keep the check in the pass — the 0.9
-   core changed underneath it — but it is no longer an unproven claim.
+   headset became the route and carried the call. Keep the check in the pass — the core
+   changed underneath it — but it is no longer an unproven claim.
 
 ## Troubleshooting
 
@@ -229,7 +231,7 @@ a second or two while the models warm, then the line opens and it goes.
   downloading (Settings → Voice models).
 - **A model download stalls** — it resumes by itself when the network returns; the
   notification has Pause and Resume.
-- **No natural voice** — Supertonic isn't installed, so the system TTS is speaking.
+- **No natural voice** — no on-device voice model is installed (Piper or Supertonic 3), so the system TTS is speaking.
 - **A headset is attached but the phone's own mic is used** — read `event=comm-route` at line
   open. `action=none` alongside the device list means the platform offered nothing routable
   (a headset connected for media only is not a microphone), and `action=set ok=false` means

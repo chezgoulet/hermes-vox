@@ -156,7 +156,7 @@ What it proves: the real gateway's policy, the real run, the real card, the real
 
 ```bash
 cd android && ./gradlew assembleDebug
-adb -s emulator-5560 install -r app/build/outputs/apk/debug/hermes-vox-0.9.1.apk
+adb -s emulator-5560 install -r app/build/outputs/apk/debug/hermes-vox-0.11.0.apk
 adb -s emulator-5560 logcat -c
 ```
 

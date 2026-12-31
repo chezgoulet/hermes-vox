@@ -740,4 +740,13 @@
     <string name="hv_server_cert_error_untrusted">This phone does not trust the server\'s certificate. If it comes from your own CA, or signs itself, set it under Server certificate.</string>
     <string name="hv_server_cert_row_summary">%1$s · own server certificate</string>
     <string name="hv_server_cert_row_summary_reason">%1$s · own server certificate (%2$s)</string>
+    <string name="hv_release_0_11_0_1">Phone tools is removed: the agent can no longer set timers, read contacts or a calendar, or act on the phone through Vox. An upgrade deletes the old token, choices, history and folder access and keeps notes it saved; file sharing and the agent\'s own approval cards still work.</string>
+    <string name="hv_release_0_11_0_2">The app says what it is: an independent app, not made by or affiliated with Nous Research, on the first screen, in About and in the store text.</string>
+    <string name="hv_release_0_11_0_3">Alpha features has one set, Presence. Continuous listening and turn-taking are now Presence\'s settings in Hearing, not separate alpha toggles.</string>
+    <string name="hv_release_0_11_0_4">English, French and Spanish: the app follows the phone\'s language by default or an explicit choice, and the interface text, speech intent lists, recognition and voice checks follow the same locale. This is preliminary coverage, not a completed native language review.</string>
+    <string name="hv_release_0_11_0_5">Piper and Supertonic 3 are both supported. Supertonic 3 is the default on-device voice while experimental and the default once out of experimental; Piper is selectable and a fallback, and the system voice is the fallback when no on-device voice model is installed.</string>
+    <string name="hv_release_0_11_0_6">Supertonic 3 replies are cut into sentence-aware chunks by a per-provider profile, while Piper stays on the legacy chunker. One per-profile speech-rate axis drives Natural 1.0, Bright 1.1 and Deep 0.9 across Supertonic, Piper and System TTS.</string>
+    <string name="hv_release_0_11_0_7">A private CA or server certificate can be trusted for one HTTPS origin with SHA-256 approval, and the approval clears when the address changes.</string>
+    <string name="hv_release_0_11_0_8">Presence stays default-off and experimental; continuous capture and provisional endpointing are wired behind it and wait for device evidence.</string>
+    <string name="hv_release_0_11_0_title">Smaller and honest</string>
 </resources>

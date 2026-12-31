@@ -148,4 +148,4 @@ working on upgrade.
 The way out is one command on the gateway host — `tailscale serve --bg 8080` —
 after which the endpoint is `https://<machine>.<tailnet>.ts.net`. Any HTTPS
 terminator works as well. The failure message in the app names this, and
-`DEVICE_VERIFY.md` has the step-by-step under "Upgrading to 0.9".
+`DEVICE_VERIFY.md` has the step-by-step under "Upgrading — HTTPS for entity endpoints".

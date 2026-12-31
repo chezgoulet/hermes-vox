@@ -1,7 +1,7 @@
 # Behaviour matrix — filled rows (#208)
 
 One device per row (D29 ruled one; a second device adds a column, not a table). The shape is
-`docs/templates/RELEASE-CUT.md` §2a: **connect** — mode × endpoint state — and **behaviour** on
+`docs/templates/RELEASE-CUT.md` §2a: **connect** — state × endpoint state — and **behaviour** on
 the working endpoint. Every cell is the log line that proves it, or `not run — <why>`.
 
 A cell is not a tick. `verdict=unreachable` is a *pass* for the unreachable column, because the
@@ -16,10 +16,10 @@ which writes `conn-test: verdict=… ping=… stream=…` — one line, naming t
 
 **Connect**
 
-| Mode | HTTPS gateway | cleartext refused | wrong key | unreachable |
+| State | HTTPS gateway | cleartext refused | wrong key | unreachable |
 |---|---|---|---|---|
-| Realtime | not run — the bench endpoint is cleartext on the tailnet; the working state is proved by `call-ready phase=green` below | `conn-test: verdict=unreachable live=unknown ping=0(IOException: Cleartext HTTP traffic to 100.64.0.1 not permitted)` | **pass**, owner's handset, 2026-11-13: an invalid key was refused and named as a key failure, not as a network failure; the real key restored and the test returned `ok` | `conn-test: verdict=unreachable live=unknown ping=0(UnknownHostException: Unable to resolve host "nothing.leopard-vibes.ts.net")` |
-| Enhanced Realtime | not run this pass | not run this pass | not run this pass | not run this pass |
+| Presence off | not run — the bench endpoint is cleartext on the tailnet; the working state is proved by `call-ready phase=green` below | `conn-test: verdict=unreachable live=unknown ping=0(IOException: Cleartext HTTP traffic to 100.64.0.1 not permitted)` | **pass**, owner's handset, 2026-11-13: an invalid key was refused and named as a key failure, not as a network failure; the real key restored and the test returned `ok` | `conn-test: verdict=unreachable live=unknown ping=0(UnknownHostException: Unable to resolve host "nothing.leopard-vibes.ts.net")` |
+| Presence on | not run this pass | not run this pass | not run this pass | not run this pass |
 
 Working endpoint, after restoring the address:
 `conn-test: verdict=ok live=unknown ping=200` and `event=call-ready phase=green ready=mind,hearing,voice pending=- failed=- legs=3 waitedMs=2053`.
@@ -55,5 +55,5 @@ the profile identity the switcher shows, or the row silently renames the device'
 ## What is owed
 
 - **wrong key** — one pass, owner's hand, because it needs the key that is already stored.
-- **HTTPS gateway** and **Enhanced Realtime** — a second endpoint that speaks TLS.
+- **HTTPS gateway** and **Presence on** — a second endpoint that speaks TLS.
 - **behaviour** — one sitting with a voice, which is the same sitting that gives paths 4, 5 and 8.

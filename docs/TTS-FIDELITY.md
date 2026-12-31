@@ -162,11 +162,12 @@ next piece of work is:
   14.5 chars/s against Piper's 20.5, so 30 characters is 2.1 s of its audio and 45 is 3.1 s. The
   playback track is 4 s, so 60 characters would be 4.1 s and would bring back the #515 class. That
   is a constraint for a future experiment, not a task;
-- **not a 0.9.2 blocker.** Nothing here moves the release; it removes the excuse for guessing.
+- **not a release blocker.** Nothing here moves a release; it removes the excuse for guessing.
 
 Piper was temporarily removed in 0.10.0 when sherpa-onnx 2.0.4 dropped its built-in espeak-ng
 frontend. 0.10.1 restores it with a side-by-side GPL-3.0 espeak-ng phonemizer; Supertonic 3 stays
-the default on-device voice while experimental, and the system voice remains the fallback.
+the default on-device voice while experimental and the default once out of experimental. Piper and
+Supertonic 3 are both supported, and the system voice remains the fallback.
 
 **Update 2026-12-30 (D63).** The owner has scheduled sentence-aware chunking and a per-provider
 chunk profile for **0.11**. That supersedes the "not needed and should not be built" disposition

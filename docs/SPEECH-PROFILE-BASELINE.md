@@ -105,7 +105,7 @@ the planned shaped-growth envelope; none is a shipped profile declaration:
 | Schedule | First target | Min | Max | Growth | Source |
 |---|---:|---:|---:|---:|---|
 | `live-0.10-flat` | 12 | 12 | 30 | 1.0 | live `StreamTextChunker`: earliest seam after 12, hard cap 30, no shaped growth |
-| `0.11-shaped-30` | 20 | 0 | 30 | 3.0 | PLAN-MVP §5 / REVIEW-KYLLENE 2c shape, keeping the live cap 30 (modeled candidate) |
+| `0.11-shaped-30` | 20 | 0 | 30 | 3.0 | archive/PLAN-MVP §5 / REVIEW-KYLLENE 2c shape, keeping the live cap 30 (modeled candidate) |
 | `0.11-shaped-45` | 20 | 0 | 45 | 3.0 | same shape at D48's 45-char default-speed ceiling (modeled candidate) |
 
 Worst-case predictions use the conservative chars/s for that language and the

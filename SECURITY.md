@@ -58,9 +58,8 @@ conversation and the key.
   A corrupt marked value reads as missing, which prompts you to enter the key again;
   it never reads as a wrong key.
 - **The key goes to one destination.** The app attaches it as
-  `Authorization: Bearer` to requests to the gateway origin you configured. The phone
-  tool server compares a presented credential against the key on the phone; it never
-  sends the key anywhere. A remote speech server, if you configure one, has its own
+  `Authorization: Bearer` to requests to the gateway origin you configured; it never
+  sends the key anywhere else. A remote speech server, if you configure one, has its own
   optional key, stored the same way.
 - **Android backup is off.** `allowBackup="false"` keeps the app's private storage out
   of Android's cloud backup. The manifest declares no device-transfer extraction rules,
@@ -193,8 +192,10 @@ present even when the gateway's list is malformed.
   hedge or thinking aloud is no answer: the card stays up and the app says "say
   approve or no" once. A positive answer takes the least privilege the gateway
   offered (`once`, then `session`, then `always`).
-- **A locked phone can still approve.** During a call, a spoken or tapped yes counts even when the
-  screen is locked. Refusing it is planned for 0.11 (`ROADMAP.md`).
+- **A locked phone can still approve in this tree.** During a call, a spoken or tapped yes counts
+  even when the screen is locked. The 0.11 roadmap rule refusing a yes while locked
+  (`ROADMAP.md`) is not implemented in this tree; the 0.11 release tracker lists it as
+  outstanding.
 - **Nothing else approves.** A dropped socket, a finished run, a hung-up call or a
   withdrawn request closes the card without answering it. There is no code path that
   turns silence into a yes.
@@ -247,19 +248,20 @@ the phone to overrule it.
   with `apksigner verify --print-certs`: the certificate is the release certificate,
   never `androiddebugkey`. A release-signed build does not install over a debug-signed one;
   that move is a fresh install.
-- **The testing channel is built and signed by two different jobs, in two workflows.**
-  `nightly-unsigned-build.yml` runs the pushed code with `permissions: contents: read`
-  and no secrets at all, and uploads an unsigned APK. `nightly-sign.yml` holds
-  `KEYSTORE_AGE_KEY` and runs on `workflow_run`, which GitHub resolves against the
-  **default branch**, so a push to `testing` cannot change what runs in the job that has
-  the key. It checks nothing out, restores no cache, executes nothing from the artifact,
-  and refuses to publish unless the APK is `com.hermesvox`, nightly-stamped, unsigned on
-  arrival, and signed with the release certificate *by SHA-256* (`8be7feed…bb19`), so a
-  swapped keystore fails the build instead of shipping. One signing identity is kept on
-  purpose: a second key would break moving between the testing and release tracks in
-  Obtainium, and break a downgrade. What this does not fix: a bad commit that lands on
-  `testing` is still built and still signed, because the channel publishes automatically
-  — the release note carries the commit list so the remaining risk is checkable by eye.
+- **The rolling channel is built and signed by two different jobs, in two workflows.**
+  The user-facing channel is **Rolling** (formerly nightlies/testing); the workflow files and
+  legacy tag prefix still carry the nightly names. `nightly-unsigned-build.yml` runs the pushed
+  code with `permissions: contents: read` and no secrets at all, and uploads an unsigned APK.
+  `nightly-sign.yml` holds `KEYSTORE_AGE_KEY` and runs on `workflow_run`, which GitHub resolves
+  against the **default branch**, so a push to `testing` cannot change what runs in the job that
+  has the key. It checks nothing out, restores no cache, executes nothing from the artifact, and
+  refuses to publish unless the APK is `com.hermesvox`, nightly-stamped, unsigned on arrival, and
+  signed with the release certificate *by SHA-256* (`8be7feed…bb19`), so a swapped keystore fails
+  the build instead of shipping. One signing identity is kept on purpose: a second key would break
+  moving between the rolling and stable tracks in Obtainium, and break a downgrade. What this
+  does not fix: a bad commit that lands on `testing` is still built and still signed, because the
+  rolling channel publishes automatically — the release note carries the commit list so the
+  remaining risk is checkable by eye.
 - **The real-gateway suite is manual.** It needs a live `API_SERVER_KEY` for an agent
   with tools — a credential that can be *used*, not just stolen — so it runs from
   `workflow_dispatch` (`live-gateway.yml`) against a throwaway profile, never from a job

@@ -27,9 +27,9 @@ it refuses, and how to check an answer — and carries the reference behind them
 
 | Section | The question it answers |
 |---|---|
-| 1. What this is | The app in four facts, plus a glossary: turn, profile, Presence, being, tailnet, MCP, session, command, approval |
-| 2. What a person can do with it | Every capability, how it is reached, and what it needs — conversation, sessions, files, phone actions, approvals, profiles, models, diagnostics |
-| 3. What it refuses | The absences stated as plainly as the capabilities: no cloud, no account, no listening wake word, no local mind, no unapproved phone action, no full duplex, no emotion, no session store |
+| 1. What this is | The app in four facts, plus a glossary: turn, profile, Presence, being, tailnet, session, command, approval |
+| 2. What a person can do with it | Every capability, how it is reached, and what it needs — conversation, sessions, files, approvals, profiles, models, diagnostics |
+| 3. What it refuses | The absences stated as plainly as the capabilities: no cloud, no account, no listening wake word, no local mind, no acting on the phone, no full duplex, no emotion, no session store |
 | 4. The pieces and where they run | The eight legs of a call, from the microphone to the avatar, and which of them leave the phone |
 | 5. The settings map | Every row a user can see, its pref key, its default, and what it changes — including the rows that have no screen |
 | 6. The log vocabulary | Every `event=` line a support question turns on, grouped by subsystem, with the values that are bad and what they mean |
@@ -65,9 +65,10 @@ On the machine running Hermes:
 hermes skills install https://raw.githubusercontent.com/chezgoulet/hermes-vox/v<version>/skills/hermes-vox-app/SKILL.md --yes
 ```
 
-- **Pick a ref that carries the file.** A release's own tag (`v0.9.1`), or `testing` for a
-  nightly; the app's own button derives the ref from its version name. `main` lags `testing` and
-  does not carry the skill, so a URL built on it 404s.
+- **Pick a ref that carries the file.** A release's own tag (for example `v0.10.1`), or
+  `testing` for a rolling build (its version name is stamped `-nightly-…`); the app's own button
+  derives the ref from its version name. `main` lags `testing`, so use the tag of the build you
+  are describing rather than a stale `main`.
 - `--yes` skips the confirmation prompt (`hermes_cli/subcommands/skills.py:63`); without a TTY the
   install would otherwise wait forever.
 - **A profile goes first, before the subcommand:** `hermes -p work skills install … --yes`.

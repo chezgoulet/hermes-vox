@@ -92,7 +92,7 @@ from the pinned espeak-ng and piper-phonemize archives (verified by SHA-256) whe
   profiles carry timestamps and tool versions that are not source.
 - The release build type is signed only when `-Phermesvox.unsigned` is absent. The check passes
   it, which leaves the signing config unset and produces an unsigned
-  `hermes-vox-<version>.apk`; a normal release or nightly build that omits the property still
+  `hermes-vox-<version>.apk`; a normal release or rolling build that omits the property still
   requires the keystore and fails loudly without one.
 
 `android/settings.gradle` has no toolchain resolver (`org.gradle.toolchains.foojay-resolver-convention`),

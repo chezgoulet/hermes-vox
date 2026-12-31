@@ -20,7 +20,7 @@ path F-Droid accepts; it is why the release and this recipe share a build.
 
 To read this, nothing. To submit the recipe:
 
-- A released tag — the recipe names `v0.9.1` and a published APK at that tag's asset URL.
+- A released tag — the recipe names `v0.10.1` and a published APK at that tag's asset URL.
 - A `gitlab.com` account and a fork of `f-droid/fdroiddata`; the submission is a merge request
   there.
 - The ability to check the rebuild, which means a machine that can compare the F-Droid-built APK
@@ -31,7 +31,7 @@ To read this, nothing. To submit the recipe:
 F-Droid builds an app from source and rejects a build that fetches a prebuilt native library at
 build time. The development path does exactly that: `scripts/fetch-runtime.sh` downloads the
 prebuilt `sherpa-onnx-2.0.4.aar` and checks its SHA-256. That artifact is fine for the gate, CI
-and nightlies, and F-Droid does not accept it in a recipe.
+and rolling builds, and F-Droid does not accept it in a recipe.
 
 Path B replaces them with pinned inputs:
 
@@ -73,7 +73,7 @@ from the unstripped output. The script then fails if the library still contains 
 `android/app/build.gradle` switches to that tree with `-Phermesvox.sherpaSource=<dir>`:
 the prebuilt AAR is not used, the staged JNI libraries and Kotlin sources are, and onnxruntime
 comes from the Gradle dependency. **Without the property nothing changes** — the gate, CI and
-nightlies keep the prebuilt AAR.
+rolling builds keep the prebuilt AAR.
 
 The recipe runs this build, unsigned because it has no maintainer keystore:
 
@@ -97,7 +97,7 @@ the prebuilt AAR could not be reproduced by the store.
 | `Categories` | `Connectivity` | The app connects to a gateway the user runs. |
 | `Repo`, `RepoType` | `git`, `https://github.com/chezgoulet/hermes-vox.git` | The source of every version. |
 | `Binaries` | `…/releases/download/v%v/hermes-vox-%v.apk` | The APK we publish; the reference file F-Droid compares its rebuild against. |
-| `Builds` | `0.9.1`, code `147`, commit `v0.9.1` | The cut this recipe was written for. The tag does not exist yet. |
+| `Builds` | `0.10.1`, code `153`, commit `v0.10.1` | The latest published release this draft recipe is written against. |
 | `subdir` | `android/app` | The application module. |
 | `submodules` | `true` | Checks out `third_party/sherpa-onnx` at the pinned commit. |
 | `ndk` | `r28c` | The compiler the library is pinned to. |
@@ -109,7 +109,7 @@ the prebuilt AAR could not be reproduced by the store.
 | `output` | `build/outputs/apk/release/hermes-vox-$$VERSION$$.apk` | The artifact name the app's Gradle config produces. |
 | `AllowedAPKSigningKeys` | `8be7feed8a6135d3d2df8fd51598517dabd4b14ea16a1a02b00c10ea4dcbbb19` | The certificate our APKs are signed with. |
 | `AutoUpdateMode`, `UpdateCheckMode` | `Version`, `Tags ^v[0-9.]+$` | New versions are found by tag. |
-| `CurrentVersion`, `CurrentVersionCode` | `0.9.1`, `147` | What the recipe is written against. |
+| `CurrentVersion`, `CurrentVersionCode` | `0.10.1`, `153` | What the recipe is written against. |
 
 `MaintainerNotes` carries the questions a reviewer asks, answered in the recipe itself: which
 dependencies CMake downloads at configure time and that each is hash-pinned in upstream's
@@ -133,7 +133,7 @@ published APK. Confirm it from the artifact rather than from this page:
 ```sh
 export PATH="$JAVA_HOME/bin:$PATH"   # apksigner runs java from PATH
 BT="$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -1)"
-"$BT/apksigner" verify --print-certs hermes-vox-0.9.0.3.apk
+"$BT/apksigner" verify --print-certs hermes-vox-0.10.1.apk
 ```
 
 With `Binaries:` naming our APK and `AllowedAPKSigningKeys` naming our certificate, F-Droid
@@ -154,9 +154,9 @@ ever changes, `AllowedAPKSigningKeys` must change with it in the same submission
 - `short_description.txt` — one line, `Voice client for your own Hermes agent`.
 - `full_description.txt` — a client for a gateway the user already runs; no account, no service
   of its own; recognition on the device; models downloaded on first use.
-- `changelogs/<versionCode>.txt` — the changelog for one version code. The tree carries `142.txt`
-  and `144.txt`; the current code `147` has none, so a listing of 0.9.1 would show no changelog
-  until `147.txt` exists.
+- `changelogs/<versionCode>.txt` — the changelog for one version code. The tree carries the
+  changelog for the current release code `153` (`153.txt`) and the earlier codes; the draft recipe
+  names 0.10.1 / 153.
 
 F-Droid's screenshot slot is `fastlane/metadata/android/en-US/images/phoneScreenshots/`. It does
 not exist in this tree. The images under `docs/screenshots/` are captures of the app and are not
@@ -183,11 +183,12 @@ code or assets. The recipe sets no `AntiFeatures:` key, because none apply. The 
 1. **The recipe is a draft, unsubmitted.** It lives in this tree so it is reviewed with the
    code, and it has never been through `fdroidserver`. When it is submitted it becomes
    `metadata/com.hermesvox.yml` in `fdroiddata`, through a merge request on `gitlab.com`.
-2. **The tag it names does not exist yet.** The recipe builds `v0.9.1` and compares against the
-   APK at `releases/download/v0.9.1/…`; `git tag -l 'v*'` stops at `v0.9.0.3`. The recipe cannot
-   be validated until that release is cut (`docs/RELEASE-PROCESS.md`).
+2. **The recipe names a published tag.** It points at `v0.10.1` and the APK at
+   `releases/download/v0.10.1/…`, which exists; the recipe itself has still never been run through
+   `fdroidserver`. The next release (`0.11.0`) is not tagged yet, so the recipe is updated when
+   that tag exists and is published (`docs/RELEASE-PROCESS.md`).
 3. **The release does not wait for the listing.** F-Droid reviews externally and on its own
-   schedule, so 0.9.1 is published to GitHub Releases and Obtainium first, and the submission
+   schedule, so releases are published to GitHub Releases and Obtainium first, and the submission
    follows. The store rail remains the intent, and it is not a condition on the cut.
 4. **What the submission still needs:** a released tag, the published APK at the `Binaries:` URL,
    a rebuild on a clean machine that matches it, and the merge request itself, which is an
@@ -209,8 +210,8 @@ D40 are the decisions behind the source build, the 1.0 gate and the release orde
   directory has not been tested.
 - It cannot prove the rebuild yet: no released tag has been compared with an F-Droid build, and
   no tool in this repository compares a signed APK with an unsigned rebuild.
-- It cannot show a full set of store metadata: no `phoneScreenshots`, and no changelog for the
-  current version code.
+- It cannot show a full set of store metadata: there is no `phoneScreenshots` directory; the
+  changelog for the current launch code is present.
 - It cannot cover the second ABI: `armeabi-v7a` is built but has not been compared across build
   directories the way `arm64-v8a` has.
 - It cannot replace the release process; a listing points at a release, it does not make one.

@@ -4,7 +4,7 @@ Everything here is **historical**. It is kept because it is the record of how th
 somewhere, and because deleting history is how a lesson gets learned twice. Nothing in this folder
 is a claim about the current build, and `scripts/check-doc-truth.py` does not check it.
 
-**129 files.** Each line names the file and what it was.
+**130 files.** Each line names the file and what it was.
 
 - `0.9.1-SCOPE.md` — 0.9.1 — everything we are building
 - `ACCESSIBILITY-TIER.md` — The accessibility tier: screen control for the agent (#429, Tier 3)
@@ -43,6 +43,7 @@ is a claim about the current build, and `scripts/check-doc-truth.py` does not ch
 - `PLAN-1.0.md` — Plan — 1.0, the horizon
 - `PLAN-2.0.md` — Plan — 2.0, "the presence that follows you"
 - `PLAN-FUTURE.md` — Plan — unnumbered work: what is on the table
+- `PLAN-MVP.md` — Plan of attack — MVP definition and measurement principle (superseded by ROADMAP, 2026-12-21)
 - `PLAN-barge-endpoint-modelreview.md` — PLAN — Barge-in single-capture fix + VAD-extended endpointing + model-switch review
 - `PLAN-c1-vpn-explicit.md` — SPEC — C1: VPN-explicit onboarding + version bump (0.4.0 polish, batch 2)
 - `PLAN-c2-walkie-strip.md` — SPEC — C2: strip walkie-talkie (PTT) mode (0.4.0 polish, batch 3)
