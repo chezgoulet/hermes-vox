@@ -1,0 +1,6 @@
+# synthetic legacy fixture: worker-break then a stray retire/reason=done must stay retirement
+10-20 14:20:51.480 [D] supertonic chunk 44100 smp @44100Hz (20 ch)
+10-20 14:20:51.500 [D] event=tts-stop gen=5 worker-break chunkIdx=2
+10-20 14:20:51.510 [D] event=reveal-freeze reason=stop chars=20 of=60
+10-20 14:20:51.520 [D] event=tts-retire gen=5 chunks=1 ms=900 queued=4 wrote=1 full=false
+10-20 14:20:51.530 [D] event=reply-end gen=5 reason=done

@@ -1,0 +1,5 @@
+# synthetic legacy fixture: the drain hit its timeout
+10-20 14:20:51.480 [D] supertonic chunk 88200 smp @44100Hz (30 ch)
+10-20 14:20:51.490 [D] event=tts-drain result=timeout forced=false writtenMs=2000 headMs=300 waitedMs=5000
+10-20 14:20:51.500 [D] event=tts-retire gen=8 chunks=1 ms=5100 queued=1 wrote=1 full=true
+10-20 14:20:51.510 [D] event=reply-end gen=8 reason=done

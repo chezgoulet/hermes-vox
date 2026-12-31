@@ -1,0 +1,5 @@
+# synthetic legacy fixture: explicit stream synth failure
+10-20 14:20:51.480 [D] supertonic chunk 88200 smp @44100Hz (30 ch)
+10-20 14:20:51.490 [W] event=tts-fail engine=supertonic reason=stream code=stream-synth
+10-20 14:20:51.500 [D] event=tts-retire gen=10 chunks=2 ms=2100 queued=2 wrote=1 full=false
+10-20 14:20:51.510 [D] event=reply-end gen=10 reason=done
