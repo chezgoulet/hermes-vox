@@ -80,6 +80,13 @@ object ServerTrust {
     @Volatile internal var logSink: ((String) -> Unit)? = null
     private val factories = ConcurrentHashMap<String, SSLSocketFactory>()
 
+    /**
+     * Origins whose stored approval is ignored on THIS thread only, for a probe that has not
+     * yet earned the right to commit an address edit's clearing. The stored value is untouched
+     * until the probe succeeds, but a stale approval cannot silently carry the probe either.
+     */
+    private val suppressedConnections = ThreadLocal<Set<String>?>()
+
     /** Installs the application context for localized refusal sentences (optional on the JVM). */
     fun init(context: Context) {
         appContext = context.applicationContext
@@ -101,6 +108,22 @@ object ServerTrust {
      */
     fun stored(prefs: SharedPreferences, origin: MtlsConfig.Origin): String? =
         prefs.getString(PREF_PREFIX + origin.key, null)
+
+    /** The value a connection may use: [stored], minus any probe-scoped suppression. */
+    internal fun storedForConnection(prefs: SharedPreferences, origin: MtlsConfig.Origin): String? =
+        if (suppressedConnections.get()?.contains(origin.key) == true) null else stored(prefs, origin)
+
+    /** Runs [block] while treating [origins] as unapproved for connections on this thread. */
+    internal fun <T> withSuppressed(origins: List<MtlsConfig.Origin>, block: () -> T): T {
+        if (origins.isEmpty()) return block()
+        val previous = suppressedConnections.get()
+        suppressedConnections.set(previous.orEmpty() + origins.map { it.key })
+        return try {
+            block()
+        } finally {
+            if (previous == null) suppressedConnections.remove() else suppressedConnections.set(previous)
+        }
+    }
 
     /** The approved certificates for [origin]; empty when there are none or they are damaged. */
     fun certificates(prefs: SharedPreferences, origin: MtlsConfig.Origin): List<X509Certificate> =
@@ -134,24 +157,21 @@ object ServerTrust {
      *    prior approval for the replacement;
      *  * an approval explicitly given for a different origin during the edit is cleared if it
      *    was abandoned before Save.
-     * An unchanged origin keeps its approval.
+     *  * a saved edit away from a valid origin to an http or invalid address clears the old
+     *    origin too, and arriving at a valid origin from an http/invalid address clears that
+     *    origin's stale approval unless it was approved during this edit.
+     * An unchanged valid origin keeps its approval.
      */
     fun addressEdit(
         initial: MtlsConfig.Origin?,
         approvedFor: MtlsConfig.Origin?,
         final: MtlsConfig.Origin?,
     ): AddressEdit {
-        if (initial == null || final == null) return AddressEdit.Leave
-        if (initial == final) {
-            return if (approvedFor != null && approvedFor != final) {
-                AddressEdit.Clear(listOf(approvedFor))
-            } else AddressEdit.Leave
-        }
         val clear = LinkedHashSet<MtlsConfig.Origin>()
-        clear += initial
-        if (final != approvedFor) clear += final
+        if (initial != null && (final == null || initial != final)) clear += initial
+        if (final != null && (initial == null || initial != final) && final != approvedFor) clear += final
         if (approvedFor != null && approvedFor != final) clear += approvedFor
-        return AddressEdit.Clear(clear.toList())
+        return if (clear.isEmpty()) AddressEdit.Leave else AddressEdit.Clear(clear.toList())
     }
 
     /**
@@ -366,7 +386,7 @@ object ServerTrust {
      */
     fun applyIfConfigured(conn: HttpsURLConnection, url: String, prefs: SharedPreferences) {
         val origin = MtlsConfig.originOf(url) ?: return
-        val stored = stored(prefs, origin) ?: return
+        val stored = storedForConnection(prefs, origin) ?: return
         conn.sslSocketFactory = factories.computeIfAbsent("${origin.key}|$stored") {
             SSLContext.getInstance("TLS")
                 .apply { init(null, arrayOf(trustManager(origin, stored)), null) }
@@ -405,14 +425,15 @@ object ServerTrust {
         private val anchors: List<X509Certificate>,
     ) : X509ExtendedTrustManager() {
 
-        private val platform: X509ExtendedTrustManager? = if (anchors.isEmpty()) null else {
+        private val platform: X509ExtendedTrustManager? by lazy {
+            if (anchors.isEmpty()) return@lazy null
             val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
                 load(null, null)
                 anchors.forEachIndexed { i, cert -> setCertificateEntry("trusted-$i", cert) }
             }
             TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
                 .apply { init(store) }
-                .trustManagers.filterIsInstance<X509ExtendedTrustManager>().first()
+                .trustManagers.filterIsInstance<X509ExtendedTrustManager>().firstOrNull()
         }
 
         override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?, socket: Socket?) =
@@ -435,9 +456,12 @@ object ServerTrust {
             session: SSLSession?,
             validate: (X509ExtendedTrustManager) -> Unit,
         ) {
-            val host = session?.peerHost?.let { MtlsConfig.normaliseHost(it) }
+            if (session == null) refuse(Reason.ORIGIN_MISMATCH, origin)
+            val host = session.peerHost?.let { MtlsConfig.normaliseHost(it) }
             if (host != origin.host || session.peerPort != origin.port) refuse(Reason.ORIGIN_MISMATCH, origin)
-            val tm = platform ?: refuse(Reason.STORE_UNREADABLE, origin)
+            val tm = try { platform } catch (e: Exception) {
+                refuse(Reason.STORE_UNREADABLE, origin, e)
+            } ?: refuse(Reason.STORE_UNREADABLE, origin)
             if (anchors.none { isCurrent(it) } || expiredAnchorUsed(chain.orEmpty())) {
                 refuse(Reason.EXPIRED, origin)
             }

@@ -355,6 +355,67 @@ class ServerTrustTest {
         assertNotNull(ServerTrust.stored(prefs, a))
     }
 
+    @Test fun nullAndInvalidAddressEditsClearOldAndStaleApprovals() {
+        val a = MtlsConfig.Origin("gateway-a.example", 443)
+        val b = MtlsConfig.Origin("gateway-b.example", 443)
+
+        // https -> http/invalid -> https: leaving a valid origin clears it even when the
+        // replacement is http/invalid; returning from a null initial clears the stale approval.
+        assertEquals(ServerTrust.AddressEdit.Clear(listOf(a)), ServerTrust.addressEdit(a, null, null))
+        assertEquals(ServerTrust.AddressEdit.Clear(listOf(a)), ServerTrust.addressEdit(null, null, a))
+        // valid -> invalid -> valid in one edit: only an origin approved during the edit stands.
+        assertEquals(ServerTrust.AddressEdit.Clear(listOf(a)), ServerTrust.addressEdit(a, a, null))
+        assertEquals(ServerTrust.AddressEdit.Leave, ServerTrust.addressEdit(null, a, a))
+        assertEquals(ServerTrust.AddressEdit.Clear(listOf(a)), ServerTrust.addressEdit(null, a, null))
+        assertEquals(ServerTrust.AddressEdit.Clear(listOf(a, b)), ServerTrust.addressEdit(null, b, a))
+
+        ServerTrust.save(prefs, a, listOf(cert("user-ca")))
+        assertEquals(listOf(a), ServerTrust.clearOnAddressEdit(prefs, a, null, null))
+        assertNull(ServerTrust.stored(prefs, a))
+        // Saving the original https address again from an invalid initial does not resurrect it.
+        ServerTrust.save(prefs, a, listOf(cert("user-ca")))
+        assertEquals(listOf(a), ServerTrust.clearOnAddressEdit(prefs, null, null, a))
+        assertNull(ServerTrust.stored(prefs, a))
+
+        // The live-saved STT field walks one origin transition at a time; both clear.
+        ServerTrust.save(prefs, a, listOf(cert("user-ca")))
+        assertEquals(listOf(a), ServerTrust.clearOnAddressEdit(prefs, a, null, null))
+        assertEquals(listOf(a), ServerTrust.clearOnAddressEdit(prefs, null, null, a))
+        assertNull(ServerTrust.stored(prefs, a))
+    }
+
+    @Test fun aProbeSuppressesPendingClearsWithoutDeletingStoredApprovals() {
+        val s = server("user", clientAuth = true)
+        val o = origin(s)
+        MtlsConfig.setAlias(prefs, o, "first")
+        trust(s, "user-ca")
+        val stored = ServerTrust.stored(prefs, o)
+        assertNotNull(stored)
+
+        // A pending address-edit clear is suppressed for the probe thread only: the stale
+        // approval cannot carry the probe (with or without a client certificate), yet the
+        // stored value survives a failed probe.
+        val e = ServerTrust.withSuppressed(listOf(o)) { failure(url(s)) }
+        assertNull(refusal(e))
+        assertTrue("no request may reach a server whose approval is pending clear", s.requests.isEmpty())
+        assertEquals(stored, ServerTrust.stored(prefs, o))
+        assertEquals(200, get(url(s)))
+        assertEquals("CN=first-client", s.client)
+        assertEquals(stored, ServerTrust.storedForConnection(prefs, o))
+    }
+
+    @Test fun aTrustCheckWithoutASocketFailsClosedAsAnOriginMismatch() {
+        val a = MtlsConfig.Origin("gateway-a.example", 443)
+        val tm = ServerTrust.trustManager(a, ServerTrust.encode(listOf(cert("user-ca"))))
+            as javax.net.ssl.X509ExtendedTrustManager
+        try {
+            tm.checkServerTrusted(arrayOf(cert("user")), "RSA")
+            fail("a trust check with no peer socket must be refused")
+        } catch (e: ServerTrust.Refusal) {
+            assertEquals(ServerTrust.Reason.ORIGIN_MISMATCH, e.reason)
+        }
+    }
+
     @Test fun theAddressFormsClearOnEdit() {
         val settings = File("src/main/java/com/hermesvox/SettingsActivity.kt").readText()
         val onboarding = File("src/main/java/com/hermesvox/OnboardingActivity.kt").readText()
@@ -364,6 +425,28 @@ class ServerTrustTest {
         assertTrue(row.contains("Address changed") || row.contains("hv_server_cert_changed"))
         assertTrue(File("src/main/java/com/hermesvox/VoiceController.kt").readText()
             .let { !it.contains("fun testConnection(): String") })
+        // The Settings Entity dialog defers Trust/Clear to Save; a Cancel leaves the stored
+        // approval alone. The live-saved remote STT row keeps its default immediate writes.
+        val saveTrust = "                    com.hermesvox.core.ServerTrust.clearOnAddressEdit(\n" +
+            "                        prefs, initialOrigin, approvedTrust, finalOrigin)"
+        assertTrue(settings.contains("deferWrites = true"))
+        val commitAt = settings.indexOf("serverTrustRow.commit()")
+        val clearAt = settings.indexOf(saveTrust)
+        assertTrue("dialog Save commits deferred approvals before the top-level address edit clear",
+            commitAt >= 0 && clearAt > commitAt)
+        assertTrue(row.contains("if (deferWrites) pending = Pending"))
+        assertTrue(row.contains("fun commit()"))
+        assertEquals("writes happen only in write() and commit()", 2,
+            Regex("ServerTrust\\.save\\(").findAll(row).count())
+        // Onboarding clears only on the success path, after the probe, and suppresses the
+        // pending clear during the probe so a stale approval cannot carry it.
+        val suppressedAt = onboarding.indexOf("ServerTrust.withSuppressed(pendingClear)")
+        val probeAt = onboarding.indexOf("HostEntity.answer(200, session.ping())")
+        val onboardClearAt = onboarding.indexOf("ServerTrust.clearOnAddressEdit(")
+        assertTrue(suppressedAt >= 0 && probeAt > suppressedAt)
+        assertTrue("onboarding persists the address-edit clear only after a successful probe",
+            onboardClearAt > probeAt)
+        assertTrue(settings.contains("if (oldOrigin != newOrigin)"))
     }
 
     // ---- fetching ----------------------------------------------------------------------------

@@ -60,6 +60,7 @@ class ServerTrustRow(
     private val address: EditText,
     private val prefs: SharedPreferences,
     private val picker: CertificateFilePicker,
+    private val deferWrites: Boolean = false,
     private val onChanged: () -> Unit = {},
 ) {
     private val value = root.findViewById<TextView>(R.id.server_cert_val)
@@ -67,6 +68,8 @@ class ServerTrustRow(
     private val clearButton = root.findViewById<Button>(R.id.server_cert_clear)
     private val initialOrigin: MtlsConfig.Origin? = MtlsConfig.originOf(address.text.toString())
     private var approvedFor: MtlsConfig.Origin? = null
+    private data class Pending(val origin: MtlsConfig.Origin, val certs: List<X509Certificate>)
+    private var pending: Pending? = null
 
     /** The origin the user explicitly approved (or cleared) during this edit, if any. */
     fun approvedOrigin(): MtlsConfig.Origin? = approvedFor
@@ -75,10 +78,7 @@ class ServerTrustRow(
         root.findViewById<Button>(R.id.server_cert_file).setOnClickListener { chooseFile() }
         fetchButton.setOnClickListener { fetch() }
         clearButton.setOnClickListener {
-            origin()?.let {
-                ServerTrust.save(prefs, it, emptyList())
-                approvedFor = it
-            }
+            origin()?.let { write(it, emptyList()) }
             changed()
         }
         address.addTextChangedListener(object : TextWatcher {
@@ -90,6 +90,32 @@ class ServerTrustRow(
     }
 
     private fun origin(): MtlsConfig.Origin? = MtlsConfig.originOf(address.text.toString())
+
+    private fun storedFor(origin: MtlsConfig.Origin): String? {
+        val p = pending
+        if (p != null && p.origin == origin) {
+            return if (p.certs.isEmpty()) null else ServerTrust.encode(p.certs)
+        }
+        return ServerTrust.stored(prefs, origin)
+    }
+
+    private fun certsFor(origin: MtlsConfig.Origin): List<X509Certificate> {
+        val p = pending
+        if (p != null && p.origin == origin) return p.certs
+        return ServerTrust.certificates(prefs, origin)
+    }
+
+    private fun write(origin: MtlsConfig.Origin, certs: List<X509Certificate>) {
+        if (deferWrites) pending = Pending(origin, certs) else ServerTrust.save(prefs, origin, certs)
+        approvedFor = origin
+    }
+
+    /** For a dialog host: apply a deferred Trust or Clear only when the dialog is Saved. */
+    fun commit() {
+        val p = pending ?: return
+        pending = null
+        ServerTrust.save(prefs, p.origin, p.certs)
+    }
 
     private fun reasonLabel(reason: ServerTrust.Reason): String = activity.getString(
         when (reason) {
@@ -129,8 +155,8 @@ class ServerTrustRow(
 
     fun refresh() {
         val origin = origin()
-        val stored = origin?.let { ServerTrust.stored(prefs, it) }
-        val initialHad = initialOrigin?.let { ServerTrust.stored(prefs, it) } != null
+        val stored = origin?.let { storedFor(it) }
+        val initialHad = initialOrigin?.let { storedFor(it) } != null
         val changedAddress = origin != initialOrigin && origin != null
         val explicitlyApproved = origin != null && approvedFor == origin
         val stale = changedAddress && !explicitlyApproved && (initialHad || stored != null)
@@ -140,7 +166,7 @@ class ServerTrustRow(
             stale -> activity.getString(R.string.hv_server_cert_changed)
             stored == null -> activity.getString(R.string.hv_ui_server_certificate_system)
             else -> {
-                val certs = ServerTrust.certificates(prefs, origin)
+                val certs = certsFor(origin)
                 val what = if (certs.isEmpty()) activity.getString(R.string.hv_server_cert_trusted_only)
                     else activity.getString(R.string.hv_server_cert_trusted_summary, summary(certs))
                 what + (ServerTrust.failureFor(origin)?.let {
@@ -226,8 +252,7 @@ class ServerTrustRow(
             .setTitle(activity.getString(R.string.hv_server_cert_approve_title, origin.key))
             .setMessage(message)
             .setPositiveButton(R.string.hv_ui_trust) { _, _ ->
-                ServerTrust.save(prefs, origin, certs)
-                approvedFor = origin
+                write(origin, certs)
                 changed()
             }
             .setNegativeButton(R.string.hv_cancel, null)

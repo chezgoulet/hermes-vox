@@ -478,7 +478,7 @@ class SettingsActivity : AppCompatActivity() {
             ekey.setText(SecureStore.decrypt(prefs.getString("key", "").orEmpty()).orEmpty())
             escope.setText(prefs.getString(SessionScope.PREF, "").orEmpty())
 
-            val serverTrustRow = ServerTrustRow(this, view.findViewById(R.id.server_cert_block), eurl, prefs, certificatePicker) {
+            val serverTrustRow = ServerTrustRow(this, view.findViewById(R.id.server_cert_block), eurl, prefs, certificatePicker, deferWrites = true) {
                 refreshEntityVal()
             }
             val initialOrigin = com.hermesvox.core.MtlsConfig.originOf(initialUrl)
@@ -639,17 +639,21 @@ class SettingsActivity : AppCompatActivity() {
                                 com.hermesvox.core.MtlsConfig.setAlias(prefs, finalOrigin, d.alias)
                             com.hermesvox.core.MtlsConfig.SaveAlias.Leave -> Unit
                         }
-                        // #629: a server-certificate approval obeys the same rule, but stricter:
-                        // editing the address clears the old origin's approval too, and clears
-                        // the new origin's unless the user approved it again in this edit.
-                        com.hermesvox.core.ServerTrust.clearOnAddressEdit(
-                            prefs, initialOrigin, serverTrustRow.approvedOrigin(), finalOrigin)
                         if (addressChanged && (dropped != null || !currentAlias.isNullOrBlank())) {
                             Toast.makeText(this,
                                 getString(R.string.hv_s_cert_changed_toast),
                                 Toast.LENGTH_LONG).show()
                         }
                     }
+                    // #629: a server-certificate approval obeys the same rule, but stricter:
+                    // editing the address clears the old origin's approval too, and clears
+                    // the new origin's unless the user approved it again in this edit. The
+                    // row's Trust/Clear are deferred until Save, so commit them first; Cancel
+                    // leaves both the dialog and the stored approvals untouched.
+                    val approvedTrust = serverTrustRow.approvedOrigin()
+                    serverTrustRow.commit()
+                    com.hermesvox.core.ServerTrust.clearOnAddressEdit(
+                        prefs, initialOrigin, approvedTrust, finalOrigin)
                     // The display is not a setting: Save writes the connection, never
                     // the host-derived name back into the request route (`model`).
                     // L6: never a silent plaintext fallback — the save says so (SecureStore.seal).

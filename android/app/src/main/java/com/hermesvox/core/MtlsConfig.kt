@@ -380,7 +380,7 @@ object MtlsConfig {
             unavailable(Reason.NO_ALIAS, origin.key)
             return Reason.NO_ALIAS
         }
-        val factory = getSocketFactory(origin, alias, serverTrust = ServerTrust.stored(prefs, origin))
+        val factory = getSocketFactory(origin, alias, serverTrust = ServerTrust.storedForConnection(prefs, origin))
         if (factory == null) {
             unavailable(Reason.NO_PROVIDER, origin.key)
             return Reason.NO_PROVIDER

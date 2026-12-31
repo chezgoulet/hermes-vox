@@ -47,8 +47,10 @@ file holding both root and intermediate. Sending the full chain is the better fi
   preferences. It is not per profile: every profile on that address uses it.
 - **Editing the address clears the approval.** The old origin's approval is cleared too — returning
   to it later requires approving again — and the replacement origin's old approval is cleared
-  unless you approved it again in the same edit. There is no retained-until-Clear approval for an
-  address you have left.
+  unless you approved it again in the same edit. This includes edits to a plain-HTTP or invalid
+  address and back. There is no retained-until-Clear approval for an address you have left. In
+  the Settings Entity dialog, **Trust** and **Clear** take effect only when the dialog is saved;
+  **Cancel** leaves stored approvals unchanged.
 - **Only the approved certificate counts there.** For that origin the system store and CAs
   installed in Android are not consulted, so neither can vouch for an impostor.
 - **The host name is still verified**, and so are the dates, even for an exact pin. Expired or

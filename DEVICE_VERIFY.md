@@ -73,7 +73,16 @@ unaffected.
 4. Change the gateway address in Settings → Entity (to the same host on another port, or another
    host), Save, and change it back: the old origin's approval is gone and the connection is refused
    until **Trust** is done again. The row says *Address changed — approve the certificate again*
-   while the old address is being edited.
+   while the old address is being edited. Repeat via an `http://` or invalid address and back to
+   the original `https://` address: saving the non-HTTPS address clears the `https` approval too,
+   and returning still refuses until **Trust** is done again. Also confirm:
+   - **Trust** and **Clear** in the Settings Entity dialog take effect only on **Save**; **Cancel**
+     leaves the previously stored approval untouched (the remote STT row still saves immediately).
+   - In onboarding, a failed probe (wrong key or gateway down) leaves the currently saved
+     gateway's approval intact, while a stale approval for a replacement origin cannot carry the
+     probe; a successful probe clears the pending address-edit approvals before saving the URL.
+   - The live-saved remote STT URL field clears its approval on a valid → invalid → valid edit
+     sequence as well.
 5. With a client certificate also configured, repeat step 2: both the server approval and the
    client certificate must apply (the gateway sees `CN=gateway-client`). Try a wrong host name in
    the address: it must refuse with a host-name error, not accept the certificate.

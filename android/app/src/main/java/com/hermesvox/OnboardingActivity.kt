@@ -175,20 +175,25 @@ class OnboardingActivity : AppCompatActivity() {
         val scopeIssue = SessionScope.validationError(sc)
         if (scopeIssue != null) { Toast.makeText(this, scopeIssue, Toast.LENGTH_LONG).show(); return }
         // #629: editing the address clears its server-certificate approval (and the new
-        // origin's old approval unless it was approved again in this edit) before probing.
+        // origin's old approval unless it was approved again in this edit) on the success
+        // path, before saving the new URL. A failed probe must not destroy the saved gateway's
+        // approval, but the stale approval for the replacement origin must not carry the probe.
         val initialOrigin = com.hermesvox.core.MtlsConfig.originOf(prefs.getString("url", "").orEmpty())
         val finalOrigin = com.hermesvox.core.MtlsConfig.originOf(u)
-        com.hermesvox.core.ServerTrust.clearOnAddressEdit(
-            prefs, initialOrigin, serverTrust.approvedOrigin(), finalOrigin)
+        val approvedFor = serverTrust.approvedOrigin()
+        val pendingClear = (com.hermesvox.core.ServerTrust.addressEdit(initialOrigin, approvedFor, finalOrigin)
+            as? com.hermesvox.core.ServerTrust.AddressEdit.Clear)?.origins.orEmpty()
         val btn = findViewById<Button>(R.id.connect); btn.isEnabled = false; btn.text = getString(R.string.hv_onboard_verifying)
         thread {
             val session = HermesSession(u, k, route)
             var certificateProblem: String? = null
-            val probe = try {
-                HostEntity.answer(200, session.ping())
-            } catch (e: Throwable) {
-                certificateProblem = com.hermesvox.core.ServerTrust.explain(e)
-                HostEntity.Answer.Refused(-1, e.message.orEmpty())
+            val probe = com.hermesvox.core.ServerTrust.withSuppressed(pendingClear) {
+                try {
+                    HostEntity.answer(200, session.ping())
+                } catch (e: Throwable) {
+                    certificateProblem = com.hermesvox.core.ServerTrust.explain(e)
+                    HostEntity.Answer.Refused(-1, e.message.orEmpty())
+                }
             }
             runOnUiThread {
                 btn.isEnabled = true; btn.text = getString(R.string.hv_connect_verify)
@@ -199,6 +204,7 @@ class OnboardingActivity : AppCompatActivity() {
                     Toast.makeText(this, R.string.hv_onboard_unreachable, Toast.LENGTH_LONG).show()
                     return@runOnUiThread
                 }
+                com.hermesvox.core.ServerTrust.clearOnAddressEdit(prefs, initialOrigin, approvedFor, finalOrigin)
                 val name = HostEntity.name(probe, fallback).orEmpty()
                 // L6: a refused encryption is said, never silent (SecureStore.seal).
                 val sealed = SecureStore.seal(k)
