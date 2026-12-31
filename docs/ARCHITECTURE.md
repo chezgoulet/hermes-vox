@@ -61,8 +61,11 @@ it becomes a turn. The words that were sent appear briefly as the dim "heard" li
 
 Optional **continuous listening** keeps the microphone and recogniser live for the whole call.
 Partials are read every 100 ms and the opt-in `SemanticEndpoint` switch — off by default — judges
-the end of the turn from silence, partial stability and whether the words can end a sentence. With
-continuous listening or semantic endpointing off, the normal 800 ms silence endpoint runs.
+the end of the turn from silence, partial stability and whether the words can end a sentence. A
+`PROVISIONAL` verdict keeps an internal snapshot and prefetches a bounded tail decode on a copy
+(≤4 s, one in flight); resumed speech discards it, and only `FINAL`/ceiling or the fixed
+`EndpointRule` ceiling commits once under the segment id. With continuous listening or semantic
+endpointing off, the normal 800 ms silence endpoint runs.
 
 The optional **remote recognition** backend (`RemoteStt`) sends the utterance to an
 OpenAI-compatible transcription URL you configure instead of using the on-device model.

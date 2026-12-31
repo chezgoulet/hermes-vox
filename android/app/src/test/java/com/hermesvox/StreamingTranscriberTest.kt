@@ -172,4 +172,29 @@ class StreamingTranscriberTest {
         assertEquals("w w w", u.finish(9, voiced(4800), 16000))
         assertEquals(4800L, u.lastFinishedFed)
     }
+
+    /** The 3/10/30 s tail capture procedure's off-device counterpart (docs/evidence/
+     *  228-229-presence-bundle.md): each utterance is fed live, then ends with the bounded
+     *  500 ms tail; no sample is lost or decoded twice at any of the three lengths. */
+    @Test fun tail_capture_covers_three_ten_and_thirty_second_utterances() {
+        val sr = 16000
+        val tail = sr * StreamingTranscriber.TAIL_MS / 1000
+        for (sec in listOf(3, 10, 30)) {
+            val opened = mutableListOf<FakeDecoder>()
+            val u = LiveUtterance(StreamingTranscriber { FakeDecoder().also { opened += it } })
+            val total = sr * sec
+            var fed = 0
+            while (fed < total) {
+                val n = minOf(sr, total - fed)
+                u.feed(100L + sec, voiced(n), sr)
+                fed += n
+            }
+            val text = u.finish(100L + sec, FloatArray(0), sr)
+            assertEquals("three/ten/thirty opens one stream", 1, opened.size)
+            assertEquals(total.toLong(), u.lastFinishedFed)
+            assertEquals(total + tail, opened[0].fed.size)
+            assertTrue(opened[0].released)
+            assertEquals(List(10 * sec) { "w" }.joinToString(" "), text)
+        }
+    }
 }

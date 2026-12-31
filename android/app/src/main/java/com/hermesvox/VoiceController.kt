@@ -946,6 +946,21 @@ class VoiceController(private val context: Context, private val session: HermesS
             val minSpeechMs = micInt("vad_min_speech_ms", 300)
             val sourceName = if (source == MediaRecorder.AudioSource.VOICE_COMMUNICATION) "VOICE_COMMUNICATION(AEC/NS)" else "MIC"
             VoxLog.d("mic: source=$sourceName threshold=${VoxLog.num(micFloat("vad_threshold", 0.5f))} silence=${silenceMs}ms minSpeech=${minSpeechMs}ms max=${maxMs}ms hard=${hardMs}ms")
+            // #228: one AudioRecord for the call, logged with its logical session so a field
+            // log can prove continuous capture did not stop/restart it between turns.
+            val micSession = MicSession(r.audioSessionId)
+            VoxLog.d("event=capture-mic action=open session=${micSession.sessionId} source=$sourceName")
+            fun stopRecorder(reason: String) {
+                // The loop-end also runs after a legacy turn-end stop: only a stop that
+                // actually stopped a recording recorder is a stop in the session summary.
+                if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                    VoxLog.d("event=capture-mic action=stop-skip reason=$reason ${micSession.summary()}")
+                    return
+                }
+                val stopped = try { r.stop(); true } catch (_: Throwable) { false }
+                if (stopped) micSession.onStop(reason)
+                VoxLog.d("event=capture-mic action=stop reason=$reason stopped=$stopped ${micSession.summary()}")
+            }
             // 0.5.0.1 / H3: route the capture-loop submit through the guard. It re-checks
             // stopped/isShutdown AND catches the RejectedExecutionException from the check-
             // then-act race, so a start() racing teardown bails to `false` (don't open the
@@ -983,12 +998,14 @@ class VoiceController(private val context: Context, private val session: HermesS
                         prefString(SemanticEndpoint.KEY_EAGERNESS, SemanticEndpoint.Eagerness.BALANCED.key)),
                         AppLocale.current(context))
                 else null
+                // #229 A′: internal segId -> provisional snapshot. PROVISIONAL starts a tail
+                // decode on a copy; resumed speech discards it; only FINAL/ceiling commits.
+                val provisional = ProvisionalEndpoint()
                 if (continuousOn && liveStt == null)
                     VoxLog.w("event=capture-continuous skip reason=no-live-stream")
                 if (semanticOn && semantic == null)
                     VoxLog.w("event=endpoint-semantic skip reason=no-continuous-capture")
-                VoxLog.d("event=capture-continuous on=$continuous partialMs=${ContinuousCapture.cadenceMs(continuous)} " +
-                    "semantic=${semantic?.eagerness?.key ?: "off"}")
+                VoxLog.d("event=capture-continuous on=$continuous partialMs=${ContinuousCapture.cadenceMs(continuous)} semantic=${semantic?.eagerness?.key ?: "off"} session=${micSession.sessionId}")
                 // #245 — acknowledgements while the caller talks. A Presence setting, and only
                 // on continuous capture: a pause inside an utterance is not observable at 900 ms.
                 val turnTaking = AlphaGate.allows(context, AlphaGate.FeatureSet.PRESENCE)
@@ -1015,9 +1032,14 @@ class VoiceController(private val context: Context, private val session: HermesS
                     // #228: with continuous capture the recorder is opened once for the call
                     // and left recording across turns — no stop/start seam, no re-negotiated
                     // AEC/NS session between turns. Without it, unchanged: start per turn.
-                    if (!continuous || r.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                    val startReason = micSession.startReason(
+                        continuous, r.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+                    if (startReason != null) {
                         try { r.startRecording() } catch (_: Throwable) { break }
-                        coldMarks.first("mic", "stage=mic-recording state=${r.recordingState}")
+                        micSession.onStart(startReason)
+                        if (micSession.starts == 1)
+                            coldMarks.first("mic", "stage=mic-recording state=${r.recordingState}")
+                        VoxLog.d("event=capture-mic action=start reason=$startReason ${micSession.summary()}")
                     }
                     // The eye goes up on this segment's FIRST SAMPLES, not here: a freshly
                     // started recorder is not audible yet, and the caller speaks on the eye.
@@ -1043,6 +1065,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                     seed = null
                     // EndpointRule.utteranceMs: when this segment's SPEECH began (0 = not yet).
                     var speechStartAt = 0L
+                    var provisionalBudgetLogged = false
                     if (seeded != null) {
                         // #12: the barge's words open this segment — in speech, with their
                         // onset pre-roll, so the utterance is transcribed whole as the turn.
@@ -1134,6 +1157,12 @@ class VoiceController(private val context: Context, private val session: HermesS
                         val ackMuted = spoke && Backchannel.vadMuted(android.os.SystemClock.uptimeMillis(), ackLedger)
                         if (spoke && !ackMuted) { inSpeech = true; silentMs = 0; callerVoiceAt = android.os.SystemClock.uptimeMillis() } else if (inSpeech) silentMs += n * 1000 / sr
                         if (inSpeech && speechStartAt == 0L) speechStartAt = android.os.SystemClock.uptimeMillis()
+                        // #229 A′: ANY VAD-speech frame after a PROVISIONAL snapshot discards it
+                        // (including inside a backchannel mute window: snapshot validity is about
+                        // audio content, not the silence clock). The segment stays open and the
+                        // final text must cover the full utterance.
+                        if (semantic != null && provisional.onSpeechFrame(spoke, segId))
+                            VoxLog.d("event=endpoint-provisional action=discard reason=resumed-speech seg=$segId")
                         if (inSpeech) {
                             if (seg.isEmpty() && preBuf.size > 0) preBuf.drainInto(seg)
                             for (f in frames) seg.add(f)
@@ -1147,12 +1176,66 @@ class VoiceController(private val context: Context, private val session: HermesS
                             if (inSpeech) semantic.onSpeech(android.os.SystemClock.uptimeMillis())
                             if (inSpeech && !turnInFlight) {
                                 val at = android.os.SystemClock.uptimeMillis()
-                                if (semantic.verdict(silentMs.toLong(), at) == SemanticEndpoint.Verdict.FINAL) {
-                                    VoxLog.d("event=endpoint-semantic verdict=final eagerness=${semantic.eagerness.key} " +
-                                        "silenceMs=$silentMs stableMs=${semantic.stableMs(at)} " +
-                                        "elapsedMs=${EndpointRule.utteranceMs(at, speechStartAt)} " +
-                                        "text=${if (logTranscripts()) semantic.text().take(60) else "<hidden>"}")
-                                    break
+                                when (semantic.verdict(silentMs.toLong(), at)) {
+                                    SemanticEndpoint.Verdict.FINAL -> {
+                                        VoxLog.d("event=endpoint-semantic verdict=final eagerness=${semantic.eagerness.key} " +
+                                            "ceiling=${silentMs >= semantic.eagerness.ceilingMs} " +
+                                            "silenceMs=$silentMs stableMs=${semantic.stableMs(at)} " +
+                                            "elapsedMs=${EndpointRule.utteranceMs(at, speechStartAt)} " +
+                                            "text=${if (logTranscripts()) semantic.text().take(60) else "<hidden>"}")
+                                        break
+                                    }
+                                    SemanticEndpoint.Verdict.PROVISIONAL -> {
+                                        // A′: snapshot the segment and start its tail decode on a
+                                        // copy (never on the live stream). Only the first one per
+                                        // segment starts a decode; resumed speech discards it.
+                                        if (!ProvisionalEndpoint.withinCopyBudget(seg.size, sr)) {
+                                            // Bound: long segments skip the full-copy decode and
+                                            // use the ordinary live finish, so it cannot starve
+                                            // partials or delay long turns (device RTF pending).
+                                            if (!provisionalBudgetLogged) {
+                                                provisionalBudgetLogged = true
+                                                VoxLog.d("event=endpoint-provisional action=skip seg=$segId reason=copy-budget audioMs=${seg.size * 1000L / sr}")
+                                            }
+                                        } else {
+                                            val snap = provisional.onProvisional(
+                                                segId, seg.size, semantic.text(), silentMs.toLong(), semantic.stableMs(at))
+                                            if (snap != null) {
+                                                if (!provisional.beginCopyDecode(segId)) {
+                                                    // One full-copy decode in flight at a time:
+                                                    // repeated snapshots after resumed speech must
+                                                    // not queue work that starves the live stream.
+                                                    provisional.discard(segId)
+                                                    VoxLog.w("event=endpoint-provisional action=skip seg=$segId reason=decode-busy")
+                                                } else {
+                                                    val copy = seg.subList(0, snap.audioEndSample).toFloatArray()
+                                                    VoxLog.d("event=endpoint-provisional action=snapshot seg=$segId audioEndSample=${snap.audioEndSample} silenceMs=${snap.silenceMs} stableMs=${snap.stableMs} textChars=${snap.text.length}")
+                                                    val submitted = execSubmit {
+                                                        try {
+                                                            val t0 = android.os.SystemClock.uptimeMillis()
+                                                            val decoded = try {
+                                                                stt?.transcribeWhole(copy, sr)?.trim()
+                                                            } catch (e: Throwable) {
+                                                                VoxLog.e("transcribe:" + " " + e.message); null
+                                                            }
+                                                            val took = android.os.SystemClock.uptimeMillis() - t0
+                                                            val accepted = provisional.onDecoded(
+                                                                snap.segId, snap.audioEndSample, decoded, took)
+                                                            VoxLog.d("event=stt-provisional seg=${snap.segId} accepted=$accepted decodeMs=$took textChars=${decoded?.length ?: 0}")
+                                                        } finally {
+                                                            provisional.endCopyDecode()
+                                                        }
+                                                    }
+                                                    if (!submitted) {
+                                                        provisional.discard(segId)
+                                                        provisional.endCopyDecode()
+                                                        VoxLog.w("event=endpoint-provisional action=skip seg=$segId reason=executor-stopped")
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    SemanticEndpoint.Verdict.CONTINUE -> {}
                                 }
                             }
                         } else if (inSpeech && silentMs > silenceMs) break      // pause -> utterance complete
@@ -1223,7 +1306,11 @@ class VoiceController(private val context: Context, private val session: HermesS
                                         // #229: the endpointer's stability clock runs on the live
                                         // hypothesis, so it must see every tick that changed it.
                                         if (live != null) semantic?.onPartial(t, android.os.SystemClock.uptimeMillis())
-                                        if (voiceState.mayStart(t, sm, now)) {
+                                        // #229: when semantic endpointing is on it owns the end
+                                        // of the segment — the legacy partial trigger must not
+                                        // close it before FINAL/ceiling (and before a PROVISIONAL
+                                        // snapshot can be discarded by resumed speech).
+                                        if (semantic == null && voiceState.mayStart(t, sm, now)) {
                                             main.post {
                                                 if (!turnInFlight && !commitRequested && segCounter == segId) {
                                                     listener?.onLog(if (logTranscripts()) "// partial → ${t.take(120)}" else "// (partial)")
@@ -1240,7 +1327,8 @@ class VoiceController(private val context: Context, private val session: HermesS
                     // C3: a focus loss that lands mid-capture closes the mic NOW (no
                     // transcribe delay) and parks the loop at the pause guard above.
                     if (focusPause) {
-                        try { r.stop() } catch (_: Throwable) {}
+                        provisional.discard(segId)
+                        stopRecorder("focus-loss")
                         continue
                     }
                     // B1 single-capture: r STAYS recording through the transcribe + the
@@ -1264,12 +1352,20 @@ class VoiceController(private val context: Context, private val session: HermesS
                     echoGuardUntil = 0L   // one guarded segment per reply
                     if (seeded == null && inSpeech && EchoTailRule.isEchoTail(speechEndAt, speechSamples * 1000L / sr, guardUntil)) {
                         VoxLog.d("event=echo-tail-drop speechMs=${speechSamples * 1000L / sr} endedMsAfterGuard=${speechEndAt - guardUntil}")
+                        provisional.discard(segId)
                         continue
                     }
                     val speechOk = inSpeech && seg.size >= (sr * minSpeechMs / 1000)
                     val partial = latestPartial.get()?.takeIf { it.segId == segId }
                     val reused = speechOk && partial != null &&
                         EarlyStartRule.mayReusePartial(partial.start, partial.end, lastSpeechEnd)
+                    // #229 A′: a snapshot that survived (no speech after its audio end) is
+                    // consumed here on FINAL/ceiling/max-hard break. If its copy decode finished,
+                    // use it; otherwise fall through to the ordinary full-segment decode.
+                    val provisionalText = if (semantic != null)
+                        provisional.resolveFinalFor(segId, lastSpeechEnd, 2_000L)?.takeIf { it.isNotBlank() }
+                    else null
+                    val provisionalMs = if (provisionalText != null) provisional.decodeMs(segId) else -1L
                     var finishAt = 0L
                     // Phase 1: the recogniser's OWN time for this segment — feeds that ran
                     // during speech plus the tail decode here. The `stt=` field above can never
@@ -1277,6 +1373,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                     var decodeMs = -1L
                     val text = when {
                         !speechOk -> null
+                        provisionalText != null -> { decodeMs = provisionalMs; provisionalText }
                         reused -> { decodeMs = liveFeedDecodeMs.get(); partial!!.text }
                         live != null -> {
                             finishAt = android.os.SystemClock.uptimeMillis()
@@ -1291,6 +1388,9 @@ class VoiceController(private val context: Context, private val session: HermesS
                                 .also { decodeMs = android.os.SystemClock.uptimeMillis() - d0 }
                         }
                     }
+                    if (semantic != null && speechOk)
+                        VoxLog.d("event=stt-provisional-result seg=$segId used=${provisionalText != null} " +
+                            "decodeMs=$provisionalMs")
                     if (text != null) {
                         LatencyStats.pushStt(android.os.SystemClock.uptimeMillis() - segStart)   // #40 speech->text
                         // The turn this segment is about to start is measured from the end of
@@ -1331,9 +1431,10 @@ class VoiceController(private val context: Context, private val session: HermesS
                         VoxLog.d("event=stt-collapse reason=repetition text=${if (logTranscripts()) cleaned.take(80) else "<hidden>"}")
                     if (focusPause || cleaned.isBlank()) {
                         VoxLog.dd("realtime: noise-refuse raw=${if (logTranscripts()) t.take(60) else "<hidden>"}")
+                        provisional.discard(segId)
                         // #228: with continuous capture the recorder never stops between turns
                         // — re-opening it is exactly the seam the switch removes.
-                        if (!continuous) try { r.stop() } catch (_: Throwable) {}
+                        if (!continuous) stopRecorder("turn-end")
                         continue
                     }
                     // The wait card is answered on the same mic as an approval, but it is
@@ -1342,7 +1443,8 @@ class VoiceController(private val context: Context, private val session: HermesS
                         val consumed = waitUtterance(cleaned)
                         VoxLog.d("event=wait-prompt-voice capture=segment consumed=$consumed " +
                             "text=${if (logTranscripts()) cleaned.take(80) else "<hidden>"}")
-                        if (!continuous) try { r.stop() } catch (_: Throwable) {}
+                        provisional.discard(segId)
+                        if (!continuous) stopRecorder("turn-end")
                         continue
                     }
                     // #282: a phrase heard while a request is up answers the request; it
@@ -1351,7 +1453,8 @@ class VoiceController(private val context: Context, private val session: HermesS
                         val matched = approvalVoice(cleaned)
                         VoxLog.d("event=approval-voice capture=segment matched=$matched " +
                             "text=${if (logTranscripts()) cleaned.take(80) else "<hidden>"}")
-                        if (!continuous) try { r.stop() } catch (_: Throwable) {}
+                        provisional.discard(segId)
+                        if (!continuous) stopRecorder("turn-end")
                         continue
                     }
                     // #242: a segment opened by a barge carries the interrupting words. With
@@ -1374,10 +1477,21 @@ class VoiceController(private val context: Context, private val session: HermesS
                                 listener?.onState("listening")
                                 listener?.onLog(if (kind == Overlap.Kind.BARGE) "// you cut in — listening" else "// (listening)")
                             }
-                            if (!continuous) try { r.stop() } catch (_: Throwable) {}
+                            provisional.discard(segId)
+                            if (!continuous) stopRecorder("turn-end")
                             continue
                         }
                     }
+                    // #229: only FINAL/ceiling commits, once per segId (a provisional snapshot
+                    // never reaches the mind). The guard also pins exactly-one-commit by id.
+                    val commit = provisional.commit(segId, cleaned)
+                    if (commit == null) {
+                        VoxLog.w("event=endpoint-commit skip reason=duplicate seg=$segId")
+                        provisional.discard(segId)
+                        if (!continuous) stopRecorder("turn-end")
+                        continue
+                    }
+                    VoxLog.d("event=endpoint-commit seg=$segId chars=${cleaned.length} source=${if (provisionalText != null) "provisional" else if (reused) "partial" else "whole"}")
                     // HARD SPEAK-GATE: block until the reply AND its speech finish.
                     turnDone = java.util.concurrent.CountDownLatch(1)
                     val latch = turnDone
@@ -1637,7 +1751,9 @@ class VoiceController(private val context: Context, private val session: HermesS
                 // #19: the natural loop exit never runs stop() (the caller's terminal
                 // path), so release the native AudioRecord here — otherwise the next
                 // start() overwrites `record` and leaks one audio session per listen.
-                try { record?.stop(); record?.release() } catch (_: Throwable) {}
+                stopRecorder("loop-end")
+                try { r.release() } catch (_: Throwable) {}
+                VoxLog.d("event=capture-mic action=close ${micSession.summary()}")
                 record = null
                 main.post { listener?.onState("idle") }
             }) return false   // 0.5.0.1 / H3: executor stopped/shutdown (or the submit raced teardown) — don't open the mic
@@ -1688,6 +1804,7 @@ class VoiceController(private val context: Context, private val session: HermesS
             android.os.SystemClock.sleep(20L); waited = android.os.SystemClock.uptimeMillis() - drainStart
         }
         try { record?.stop(); record?.release() } catch (_: Exception) {}
+        if (record != null) VoxLog.d("event=capture-mic action=close reason=call-stop session=${record?.audioSessionId}")
         record = null
         try { ns?.release() } catch (_: Exception) {}; ns = null
         ttsHost?.release()   // #373: shuts the engine down and drops it — a released engine is never reused

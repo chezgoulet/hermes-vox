@@ -60,6 +60,9 @@ for the whole call (`ContinuousCapture`). Two things change from the ordinary tu
    utterance's first sample, instead of once per 900 ms.
 2. The recorder is opened once per call and left recording across turns, so the first word after a
    reply is not lost to a stop/start seam and the microphone is not re-negotiated between turns.
+   The call logs one `event=capture-mic action=open`, one `action=start reason=open`, and no
+   `reason=turn` restarts while continuous capture runs; only a deliberate focus-loss pause
+   stops and re-acquires the same recorder (`reason=reacquire`).
 
 It is not one endless recogniser stream: each utterance gets its own cheap reset, which keeps the
 decoding state bounded and the turn's text its own. It only engages on a recogniser that keeps a
@@ -71,17 +74,32 @@ skip reason=no-live-stream` and behaves as before. The measured cost stated in t
 
 **Semantic endpointing** decides that you have finished speaking from evidence rather than a fixed
 silence. It has three inputs: how long you have been silent, whether the words so far read as a
-finished English sentence, and how long the recogniser's hypothesis has held still. A partial that
-ends on "and", "the", "because" or "um" needs a long pause; one that reads finished and has stopped
-changing commits after a short one; every turn commits at the preset's 2.2 s ceiling.
+finished sentence, and how long the recogniser's hypothesis has held still. A partial that
+ends on "and", "the", "because" or "um" — or a French dangling word in the bench list — needs a
+long pause; one that reads finished and has stopped changing commits after a short one; every turn
+commits at the preset's 2.2 s ceiling.
 
 The presets are PATIENT, BALANCED and EAGER, differing only in how long the hypothesis must hold
-still (400, 300 and 200 ms); BALANCED ships. Only the `FINAL` verdict commits the turn;
-`PROVISIONAL` is a latency hint and is not acted on. The thresholds are a first fit to a 22-clip
-English corpus, replayed on every build — a hypothesis, not a field measurement. Semantic
-endpointing needs the 100 ms partials, so it does not engage without continuous listening; the app
-logs `event=endpoint-semantic skip reason=no-continuous-capture` once and falls back to the fixed
-pause.
+still (400, 300 and 200 ms); BALANCED ships. The turn stays open on `PROVISIONAL`: it captures an
+internal `segId` → snapshot (segment id, audio-end sample, text, silence and stability clocks) and
+starts a tail decode on a copy of the audio, bounded to short segments (≤4 s) and at most one
+copy decode in flight. That snapshot is internal, not a visible provisional caller block — there
+is nothing to clamp at 4,000 characters and nothing provisional is ever submitted to the mind.
+Resumed speech — any VAD speech frame, including one inside a backchannel mute window — discards
+the snapshot and refuses any result from a decode already started on its copy, and FINAL also
+refuses a snapshot whose audio end is before the last speech sample. Only `FINAL`, the semantic
+2.2 s ceiling, or the fixed `EndpointRule` max/hard break closes the segment and commits to the
+mind, once, under the same `segId`. The thresholds are a first fit to a 22-clip English corpus,
+replayed on every build — a hypothesis, not a field measurement. The French/Unicode bench
+(`FrenchEndpointBenchTest`, a constructed trace fixture with accents, a typographic apostrophe
+and a resumed-speech pause) checks that the closed-class rule and Unicode tokens do not commit
+early there; it is not a recorded French field corpus. Semantic endpointing needs the 100 ms
+partials, so it does not engage without continuous listening; the app logs `event=endpoint-semantic
+skip reason=no-continuous-capture` once and falls back to the fixed pause. Whether the provisional
+copy decode reduces tail latency (its `used=true` rate, and speech-to-commit on long utterances)
+is not assumed — it is part of the device battery, thermal, RTF and 3/10/30 s tail-capture
+checklist in `docs/evidence/228-229-presence-bundle.md`; the bundle stays default-off until that
+evidence exists (D68).
 
 ### The beat: what the being says while the mind starts
 
@@ -258,6 +276,10 @@ is the release's measure of Presence; it gates nothing by itself.
 - It cannot hear live partials without continuous listening, and cannot judge a semantic endpoint
   without those partials. Without them, the fixed pause ends the turn and no acknowledgement can
   fire; an acknowledgement also needs the turn-taking set.
+- It cannot commit a provisional snapshot to the mind: `PROVISIONAL` only starts an internal
+  bounded tail decode on a copy, and resumed speech discards it. It also cannot make a semantic
+  endpoint without continuous listening; the English/French word list is a heuristic, not a field
+  model.
 - It cannot classify an interruption without the turn-taking set; without it, anything carried
   into the next segment becomes a turn.
 - It cannot resume after two minutes, across a process death, or more than once: there is one

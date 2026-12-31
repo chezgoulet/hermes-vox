@@ -1,5 +1,8 @@
 package com.hermesvox
 
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
 /**
  * ContinuousCapture — the mic and the streaming recogniser stay live for the whole call (#228).
  *
@@ -64,6 +67,244 @@ object ContinuousCapture {
 }
 
 /**
+ * #228: the logical recorder session for one call. The capture loop opens ONE [AudioRecord]
+ * and, with continuous capture on, starts it once and leaves it running across turns — the
+ * whole point of the switch is that the first word after a reply never meets a stop/start
+ * seam. The only in-call stop is the deliberate C3 focus-loss pause, after which the same
+ * recorder object is re-acquired; the pure transitions below make that behaviour testable
+ * without a microphone.
+ */
+class MicSession(val sessionId: Int) {
+    var starts: Int = 0
+        private set
+    var stops: Int = 0
+        private set
+    var lastStartReason: String = "-"
+        private set
+    var lastStopReason: String = "-"
+        private set
+
+    /** What the loop should do now: null = leave the running recorder alone. "open" is the
+     *  call's first start; "turn" is the legacy per-turn start; "reacquire" is a continuous
+     *  call starting again after focus loss stopped it deliberately. */
+    fun startReason(continuous: Boolean, recording: Boolean): String? = when {
+        starts == 0 -> "open"
+        continuous && recording -> null
+        continuous -> "reacquire"
+        else -> "turn"
+    }
+
+    fun onStart(reason: String) {
+        starts++
+        lastStartReason = reason
+    }
+
+    fun onStop(reason: String) {
+        stops++
+        lastStopReason = reason
+    }
+
+    fun summary(): String = listOf(
+        "session=$sessionId", "starts=$starts", "stops=$stops",
+        "lastStart=$lastStartReason", "lastStop=$lastStopReason",
+    ).joinToString(" ")
+}
+
+/**
+ * #229 A′ — the provisional endpoint snapshot, internal to the capture loop by [segId].
+ *
+ * The choice between the two shapes the brief names is **internal segId -> snapshot**, not a
+ * visible provisional caller block: the caller's transcript stays the ordinary whole-utterance
+ * text, there is no provisional block to clamp at 4,000 characters, and a provisional decode
+ * can never reach the mind. The mind sees only the commit on FINAL (or the ceiling).
+ *
+ * A PROVISIONAL verdict captures a [Snapshot] — segment id, audio-end sample, hypothesis text,
+ * silence and stability clocks — and the capture loop starts a tail decode on a copy of the
+ * audio up to [Snapshot.audioEndSample]. Resumed speech calls [onResumedSpeech], which drops
+ * both the snapshot and any late decode result for it (a stale result is refused by segment
+ * id and audio-end sample). Only [commit] delivers a turn, at most once per segment id; the
+ * snapshot is consumed by [resolveFinal] when the segment closes on FINAL or the ceiling.
+ */
+class ProvisionalEndpoint {
+
+    data class Snapshot(
+        val segId: Long,
+        val audioEndSample: Int,
+        val text: String,
+        val silenceMs: Long,
+        val stableMs: Long,
+    )
+
+    data class Commit(val segId: Long, val text: String)
+
+    private val snapshots = LinkedHashMap<Long, Snapshot>()
+    private val decoded = HashMap<Long, String>()
+    private val decodeMs = HashMap<Long, Long>()
+    private val finished = HashSet<Long>()
+    private val latches = HashMap<Long, CountDownLatch>()
+    private val committed = HashSet<Long>()
+    private var copyDecoding = false
+
+    @Synchronized fun snapshot(segId: Long): Snapshot? = snapshots[segId]
+
+    @Synchronized fun decoded(segId: Long): String? = decoded[segId]
+
+    @Synchronized fun decodeMs(segId: Long): Long = decodeMs[segId] ?: -1L
+
+    /** A PROVISIONAL verdict for [segId]. Returns the snapshot only the first time for a live
+     *  segment, which is the caller's cue to start the copy's decode; null means already
+     *  captured (or the segment is already committed). */
+    @Synchronized fun onProvisional(
+        segId: Long,
+        audioEndSample: Int,
+        text: String,
+        silenceMs: Long,
+        stableMs: Long,
+    ): Snapshot? {
+        if (segId in committed || snapshots.containsKey(segId)) return null
+        val s = Snapshot(segId, audioEndSample, text, silenceMs, stableMs)
+        snapshots[segId] = s
+        latches[segId] = CountDownLatch(1)
+        return s
+    }
+
+    /** The copy's decode finished. A result for a discarded snapshot, or one from a different
+     *  audio-end sample, is refused; the snapshot stays live for the caller to discard/consume. */
+    @Synchronized fun onDecoded(segId: Long, audioEndSample: Int, text: String?, tookMs: Long = 0L): Boolean {
+        val s = snapshots[segId] ?: return false
+        if (s.audioEndSample != audioEndSample) return false
+        if (text != null) decoded[segId] = text
+        decodeMs[segId] = tookMs
+        finished.add(segId)
+        latches.remove(segId)?.countDown()
+        return true
+    }
+
+    /** Capture-loop wiring for one read: ANY VAD-speech frame invalidates the snapshot,
+     *  including one inside a backchannel mute window. Snapshot validity is about audio
+     *  content, never about the silence clock. */
+    @Synchronized fun onSpeechFrame(spoke: Boolean, segId: Long): Boolean {
+        if (!spoke) return false
+        return onResumedSpeech(segId)
+    }
+
+    /** Resumed speech invalidates the snapshot and any tail decode already started for it. */
+    @Synchronized fun onResumedSpeech(segId: Long): Boolean {
+        val had = snapshots.remove(segId) != null
+        if (had) {
+            decoded.remove(segId)
+            decodeMs.remove(segId)
+            finished.remove(segId)
+            latches.remove(segId)?.countDown()
+        }
+        return had
+    }
+
+    /** Drop everything held for [segId] (closed without a commit, or the call ended). */
+    @Synchronized fun discard(segId: Long) {
+        snapshots.remove(segId)
+        decoded.remove(segId)
+        decodeMs.remove(segId)
+        finished.remove(segId)
+        latches.remove(segId)?.countDown()
+    }
+
+    /**
+     * Close the segment on FINAL/ceiling/max-hard break: consume the snapshot only when no
+     * speech arrived after its [Snapshot.audioEndSample] ([lastSpeechEnd] is the segment end
+     * sample of the last VAD speech frame). A stale snapshot is discarded and the caller falls
+     * back to the whole-segment decode, so resumed words can never be dropped.
+     */
+    fun resolveFinalFor(segId: Long, lastSpeechEnd: Int, timeoutMs: Long): String? {
+        val stale = synchronized(this) {
+            val s = snapshots[segId]
+            s != null && lastSpeechEnd > s.audioEndSample
+        }
+        if (stale) {
+            discard(segId)
+            return null
+        }
+        return resolveFinal(segId, timeoutMs)
+    }
+
+    /** Start the one in-flight snapshot copy decode, if none is running. Rejecting a second
+     *  decode prevents repeated PROVISIONAL ticks after resumed speech from queueing full-copy
+     *  decodes that starve the live partials. */
+    @Synchronized fun beginCopyDecode(segId: Long): Boolean {
+        if (copyDecoding || !snapshots.containsKey(segId)) return false
+        copyDecoding = true
+        return true
+    }
+
+    /** The copy worker finished (decoded or failed); the next snapshot may decode. */
+    @Synchronized fun endCopyDecode() { copyDecoding = false }
+
+    /**
+     * Close the segment on FINAL/ceiling: wait up to [timeoutMs] for an in-flight snapshot
+     * decode and consume the snapshot. Returns the decoded text when a valid copy finished, or
+     * null when no snapshot exists / it was discarded / it failed or timed out (the caller then
+     * decodes the full segment through the ordinary path).
+     */
+    fun resolveFinal(segId: Long, timeoutMs: Long): String? {
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+        while (true) {
+            var latch: CountDownLatch? = null
+            synchronized(this) {
+                if (!snapshots.containsKey(segId)) return null
+                if (segId in finished) {
+                    val t = decoded.remove(segId)
+                    snapshots.remove(segId)
+                    finished.remove(segId)
+                    latches.remove(segId)
+                    return t
+                }
+                latch = latches[segId]
+            }
+            val waitOn = latch ?: return consumeQuietly(segId)
+            val left = deadline - System.nanoTime()
+            if (left <= 0L) break
+            try {
+                if (!waitOn.await(left, TimeUnit.NANOSECONDS)) break
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                break
+            }
+        }
+        return consumeQuietly(segId)
+    }
+
+    private fun consumeQuietly(segId: Long): String? = synchronized(this) {
+        val had = snapshots.remove(segId)
+        val t = if (had != null && segId in finished) decoded.remove(segId) else null
+        decoded.remove(segId)
+        finished.remove(segId)
+        latches.remove(segId)?.countDown()
+        t
+    }
+
+    companion object {
+        /** Bound on the provisional copy decode: segments longer than this are not copied at
+         *  all (they use the ordinary live finish path). Until device RTF evidence exists this
+         *  keeps the extra work, and any lock contention it causes, bounded. */
+        const val MAX_COPY_MS = 4_000L
+
+        fun withinCopyBudget(audioEndSample: Int, sampleRate: Int): Boolean =
+            sampleRate > 0 && audioEndSample.toLong() * 1000L <= sampleRate.toLong() * MAX_COPY_MS
+    }
+
+    /** The one delivery path to the mind: a second commit for the same segment returns null. */
+    @Synchronized fun commit(segId: Long, text: String): Commit? {
+        if (!committed.add(segId)) return null
+        snapshots.remove(segId)
+        decoded.remove(segId)
+        decodeMs.remove(segId)
+        finished.remove(segId)
+        latches.remove(segId)?.countDown()
+        return Commit(segId, text)
+    }
+}
+
+/**
  * When the next partial is due, on a fixed cadence that does not drift with how long a decode
  * took. [intervalMs] comes from the switches ([ContinuousCapture.cadenceMs]); [startMs] is the
  * segment's own clock, so the first tick is one interval after the utterance opened rather than
@@ -94,9 +335,9 @@ class PartialCadence(
  * a word gap). This keeps that clock: one partial per tick, the time it last changed, and the
  * silence the caller has accumulated, and asks the endpointer for a verdict.
  *
- * Only [SemanticEndpoint.Verdict.FINAL] is acted on and it is irreversible (the turn is
- * committed); PROVISIONAL is the latency hint the frame protocol reserves and this loop does not
- * yet use. Called from the capture thread and from the partial worker, hence synchronized.
+ * Only [SemanticEndpoint.Verdict.FINAL] commits (or the ceiling, which is also FINAL);
+ * PROVISIONAL captures a [ProvisionalEndpoint] snapshot and starts a tail decode on a copy,
+ * never a turn. Called from the capture thread and from the partial worker, hence synchronized.
  */
 class EndpointWatch(
     val eagerness: SemanticEndpoint.Eagerness = SemanticEndpoint.Eagerness.BALANCED,
