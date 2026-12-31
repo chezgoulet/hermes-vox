@@ -73,7 +73,7 @@ object SpeechRate {
     }
 
     /** The canonical displayed/stored string for a rate (`1.0`, `1.1`, …). */
-    fun format(rate: Float): String = String.format(Locale.US, "%.1f", sanitize(rate))
+    fun format(rate: Float): String = String.format(Locale.ROOT, "%.1f", sanitize(rate))
 
     /** Alias for [format], from the storage point of view. */
     fun store(rate: Float): String = format(rate)
