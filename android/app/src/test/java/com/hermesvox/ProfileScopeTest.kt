@@ -241,6 +241,29 @@ class ProfileScopeTest {
         assertEquals("1.6", writes[SpeechRate.PREF])
     }
 
+    @Test fun invalidSpeechRatesUseTheSameDefaultRuleInProfilesLivePrefsAndCapture() {
+        // A present-but-unreadable value is the default 1.0 everywhere — it never silently
+        // becomes the legacy voice fallback (the old live-pref backfill did).
+        val device = live + mapOf("voice" to "bright")
+        val reader: (ProfileScope.Scoped) -> String? = { k -> device[k.key] }
+        val work = legacy("work").copy(own = mapOf("voice" to "deep", SpeechRate.PREF to "garbage"))
+
+        val backfilled = ProfileScope.backfillSpeechRate(listOf(work), reader)
+        assertEquals("garbage profile value -> default", "1.0", backfilled[0].own[SpeechRate.PREF])
+        val adopted = ProfileScope.adopt(work, reader)
+        assertEquals("garbage own value normalises on adopt", "1.0", adopted.own[SpeechRate.PREF])
+
+        val garbageLive: (ProfileScope.Scoped) -> String? = { k ->
+            if (k.key == SpeechRate.PREF) "garbage" else device[k.key]
+        }
+        assertEquals("garbage live value -> default, not the Deep fallback",
+            "1.0", ProfileScope.backfillActiveSpeechRate(backfilled, "work", garbageLive))
+        assertEquals("blank live value still uses the register fallback",
+            "1.1", ProfileScope.backfillActiveSpeechRate(listOf(legacy("work")), "work", reader))
+        assertEquals("capture canonicalises the stored axis", "1.0",
+            ProfileScope.capture { k -> if (k.key == SpeechRate.PREF) "garbage" else null }[SpeechRate.PREF])
+    }
+
     @Test fun theSwitcherLineSaysWhoItIsWhatItThinksWithAndHowItSpeaks() {
         val p = legacy("work", url = "https://gw.example/p/work").copy(
             model = "deepseek-v4-flash", agentName = "Hermes",

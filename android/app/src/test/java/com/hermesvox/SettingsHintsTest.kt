@@ -335,6 +335,8 @@ class SettingsHintsTest {
             "SemanticEndpoint.KEY_EAGERNESS",
             "SessionScope.PREF",
             "SoulAudio.PREF",
+            // #388: the Delivery picker and its restore move the one speech_rate axis.
+            "SpeechRate.PREF",
             "VisualStyle.KEY_CATEGORY",
             "VisualStyle.KEY_CYCLE_ALL",
             "VisualStyle.KEY_DENSITY",

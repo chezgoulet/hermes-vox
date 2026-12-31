@@ -1245,20 +1245,19 @@ class SettingsActivity : AppCompatActivity() {
                 arrayOf("supertonic", "piper", "piper-siwis", "piper-tom", "piper-upmc", "system"),
                 "tts", R.id.set_tts_val) { syncSpeakerRow(); previewVoice(); warnVoiceLanguageMismatch() }
         }
-        // Voice = the SYNTHESIS REGISTER (system/bright/deep). The old "warm"
-        // option was removed — WarmTts is a no-op stub, so it never produced
-        // audio (never offer an option that doesn't work). The engines now honor
-        // this pref (see voiceRegister), so the picker really affects output.
+        // Voice = the Delivery register (system/bright/deep). The old "warm" option
+        // was removed — WarmTts is a no-op stub, so it never produced audio (never
+        // offer an option that doesn't work). #388: Delivery presets move the one
+        // speech_rate axis (Natural 1.0, Bright 1.1, Deep 0.9) and the register owns
+        // only the System voice's pitch; picking one writes both prefs together so a
+        // stale speech_rate can never mute the register change.
         // The engine's built-in voice. The row follows the ENGINE selected by the
         // `tts` pref: Supertonic's ten measured voices (0-4 female F1-F5, 5-9 male
         // M1-M5) or Piper's curated eight plus a numeric id for the rest (LibriTTS-R
         // medium has hundreds — not a list anyone scrolls). Either way a choice
         // previews immediately and is stored per engine (VoiceSpeakers).
         findViewById<LinearLayout>(R.id.row_tts_speaker).setOnClickListener { pickSpeaker() }
-        findViewById<LinearLayout>(R.id.row_voice).setOnClickListener {
-            pick(getString(R.string.hv_ui_delivery), arrayOf(getString(R.string.hv_s_delivery_natural), getString(R.string.hv_s_delivery_bright), getString(R.string.hv_s_delivery_deep)),
-                arrayOf("system", "bright", "deep"), "voice", R.id.set_voice_val) { previewVoice() }
-        }
+        findViewById<LinearLayout>(R.id.row_voice).setOnClickListener { pickDelivery() }
 
         // Per sub-menu RESTORE DEFAULTS (via the central restoreDefaults helper).
         // #112 reset scopes: every setting belongs to exactly ONE group. Presence
@@ -2629,6 +2628,34 @@ class SettingsActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    /**
+     * #388: Delivery is one axis, not a second multiplier. Choosing Natural/Bright/Deep
+     * writes the `voice` register (System pitch) and the `speech_rate` preset together.
+     */
+    private fun pickDelivery() {
+        val labels = arrayOf(
+            getString(R.string.hv_s_delivery_natural),
+            getString(R.string.hv_s_delivery_bright),
+            getString(R.string.hv_s_delivery_deep),
+        )
+        val tokens = arrayOf("system", "bright", "deep")
+        val cur = prefs.getString("voice", "system") ?: "system"
+        val idx = tokens.indexOfFirst { it == cur }.coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.hv_ui_delivery)
+            .setSingleChoiceItems(labels, idx) { d, which ->
+                val token = tokens[which]
+                prefs.edit()
+                    .putString("voice", token)
+                    .putFloat(SpeechRate.PREF, SpeechRate.presetFor(token))
+                    .apply()
+                findViewById<TextView>(R.id.set_voice_val).text = labels[which]
+                d.dismiss()
+                previewVoice()
+            }
+            .show()
+    }
+
     /** The `voice` pref is the delivery register; its "system" token reads as "Natural" here so
      *  it is never confused with the System TTS engine one row up. */
     private fun deliveryLabel(): String = when (prefs.getString("voice", "system")) {
@@ -2853,6 +2880,9 @@ class SettingsActivity : AppCompatActivity() {
                 VoiceSpeakers.allKeys().forEach { e.remove(it) }
                 e.remove("tts")   // unset = the best installed voice (ModelCatalog.defaultTts), not a forced System
                     .putString("voice", "system")   // #112: voice register folds into TTS (GROUP_VOICE branch removed)
+                    // #388: restore delivery to Natural on the one speed axis too, so a
+                    // previous Bright/Deep preset cannot stay sticky after the reset.
+                    .putFloat(SpeechRate.PREF, SpeechRate.NATURAL)
                     .putBoolean("speak_responses", true)   // 0.6.5: the reply-speech toggle belongs to the TTS group's restore scope
                 // UI/UX pass: the cues live in "Voice & sounds" now, and their restore scope with them.
                 e.putBoolean(CuePolicy.PREF_ENABLED, CuePolicy.DEFAULT_ENABLED)

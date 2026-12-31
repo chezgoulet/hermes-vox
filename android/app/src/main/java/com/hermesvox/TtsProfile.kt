@@ -163,9 +163,5 @@ object TtsProfiles {
     fun chunkProfileFor(tts: VoxTts?): TtsProfile? = tts?.profile?.takeIf { it.chunked }
 }
 
-/** Interpret a stored `speech_rate` preference (#388): 0.7–2.0, 0.1 grid, default 1.0. */
-fun normalizeSpeechRate(raw: Float): Float {
-    if (!raw.isFinite()) return 1f
-    val clamped = raw.coerceIn(0.7f, 2.0f)
-    return Math.round(clamped * 10f) / 10f
-}
+/** Interpret a stored `speech_rate` preference (#388): one policy, [SpeechRate.sanitize]. */
+fun normalizeSpeechRate(raw: Float): Float = SpeechRate.sanitize(raw)

@@ -19,14 +19,19 @@ import kotlin.math.roundToInt
  * ## Composition and the #651 seam
  *
  *  * Supertonic: `user × mood × base`.
+ *  * Piper: `user × base`; mood and the Delivery register have no term.
  *  * System TTS: `user × base`, with the pitch from the `voice` register; mood has no
  *    term and cannot move system output.
+ *
+ * The shipped engines call [supertonicSpeed], [piperSpeed] and [systemSpeechFor] with the
+ * raw persisted pref and the `voice` register, so [resolve] is the one legacy-fallback
+ * rule and the axis is never multiplied by the register a second time. The Settings
+ * Delivery picker moves this same axis (Natural 1.0, Bright 1.1, Deep 0.9).
  *
  * `base` is the provider's base factor. Provider-specific defaults and min/max limits
  * belong to #651's future provider-profile seam; this object owns only the global user
  * axis and the arithmetic, so that seam can pass its own base without redefining the
- * policy. No Settings control or engine wiring lives here yet — that is the speed-control
- * lane.
+ * policy.
  */
 object SpeechRate {
 
@@ -94,7 +99,9 @@ object SpeechRate {
 
     /**
      * Resolve a persisted `speech_rate` with the legacy fallback: a blank/absent value
-     * takes the rate implied by [legacyVoice]; a present value is sanitized.
+     * takes the rate implied by [legacyVoice]; a present value is sanitized. A present
+     * but unreadable value is [DEFAULT], never the legacy fallback — profile backfill,
+     * the live-pref backfill and the engines all share this rule.
      */
     fun resolve(stored: String?, legacyVoice: String?): Float {
         val raw = stored?.trim().orEmpty()
@@ -119,6 +126,13 @@ object SpeechRate {
     ): Float = sanitize(user) * mood.speed * base
 
     /**
+     * Piper effective speed: user axis × provider base. Deliberately has no mood input:
+     * Piper is a VITS phrase engine and the Delivery register lives in the user axis now,
+     * so there is no second register rate and no mood term to compose.
+     */
+    fun effectivePiper(user: Float, base: Float = 1f): Float = sanitize(user) * base
+
+    /**
      * System TTS effective speed: user axis × provider base. Deliberately has no mood
      * input: the mood path belongs to the on-device neural voice, never the system voice.
      */
@@ -131,12 +145,34 @@ object SpeechRate {
     fun systemSpeech(user: Float, voice: String?, base: Float = 1f): SystemSpeech =
         SystemSpeech(effectiveSystem(user, base), pitch(voice))
 
-    /** The two voice families the policy composes for. */
-    enum class Engine { SUPERTONIC, SYSTEM }
+    /**
+     * Supertonic from the raw persisted pref: the engine's single entry point, including
+     * the legacy voice fallback when the axis has never been materialised.
+     */
+    fun supertonicSpeed(
+        stored: String?,
+        voice: String?,
+        mood: VoiceMood = VoiceMood.WARM,
+        base: Float = 1f,
+    ): Float = effectiveSupertonic(resolve(stored, voice), mood, base)
+
+    /** Piper from the raw persisted pref: one axis, no mood and no register multiplier. */
+    fun piperSpeed(stored: String?, voice: String?, base: Float = 1f): Float =
+        effectivePiper(resolve(stored, voice), base)
 
     /**
-     * One composition entry point for callers/tests: Supertonic includes the mood term,
-     * System ignores it.
+     * System TTS from the raw persisted pref: speed is the resolved axis times the provider
+     * base, and the pitch comes from the `voice` register. Mood has no input here.
+     */
+    fun systemSpeechFor(stored: String?, voice: String?, base: Float = 1f): SystemSpeech =
+        systemSpeech(resolve(stored, voice), voice, base)
+
+    /** The three shipped voice families the policy composes for. */
+    enum class Engine { SUPERTONIC, PIPER, SYSTEM }
+
+    /**
+     * One composition entry point for callers/tests: Supertonic includes the mood term;
+     * Piper and System ignore it.
      */
     fun effective(
         engine: Engine,
@@ -145,6 +181,7 @@ object SpeechRate {
         base: Float = 1f,
     ): Float = when (engine) {
         Engine.SUPERTONIC -> effectiveSupertonic(user, mood, base)
+        Engine.PIPER -> effectivePiper(user, base)
         Engine.SYSTEM -> effectiveSystem(user, base)
     }
 }
