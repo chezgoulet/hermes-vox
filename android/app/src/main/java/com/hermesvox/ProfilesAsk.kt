@@ -694,7 +694,9 @@ object ProfilesAsk {
             }
             break
         }
-        return if (!last.reachable && !last.keyRefused && !last.rootRefused && refusedVerdict != null)
+        // Any non-reachable fallback outcome (timeout, 404, or a root-route refusal) is silence
+        // about an own key that was already proven refused; never let it discard that proof.
+        return if (!last.reachable && !last.keyRefused && refusedVerdict != null)
             refusedVerdict else last
     }
 

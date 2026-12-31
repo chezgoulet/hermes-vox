@@ -173,7 +173,17 @@ class ProfilePickerTest {
 
     /** The one row grammar is unchanged: title, one line, an IN USE chip, and a tap that switches. */
     @Test fun the_picker_is_the_list_the_one_in_use_and_the_switch() {
-        assertTrue(sheet.contains("chip = if (r.active) \"in use\" else null"))
+        assertTrue(sheet.contains("val inUse = act.getString(R.string.hv_profile_in_use)"))
+        assertTrue(sheet.contains("chip = if (r.active) inUse else null"))
+        assertTrue(sheet.contains("act.getString(R.string.hv_profile_a11y_stay)"))
+        assertTrue(sheet.contains("act.getString(R.string.hv_profile_a11y_switch)"))
+        assertTrue(sheet.contains("act.getString(R.string.hv_profile_rename_a11y)"))
+        for (literal in listOf(
+            "\"in use\"", "\"the profile you are talking to\"",
+            "\"switch to this profile\"", "\"long press to rename\"",
+        )) {
+            assertFalse("row copy must come from resources, not $literal", sheet.contains(literal))
+        }
         assertTrue(sheet.contains("onSwitch(p)"))
         assertTrue("the switch is the tap", sheet.contains("private val onSwitch: (Profiles.Profile) -> Unit"))
         // The list arrives from the host and can be asked again, in place.

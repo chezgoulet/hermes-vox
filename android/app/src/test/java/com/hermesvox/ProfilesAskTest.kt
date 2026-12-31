@@ -740,6 +740,41 @@ class ProfilesAskTest {
         assertEquals("enc:own", verdict.keyEnc)
     }
 
+    @Test fun anOwnKeyRefusalSurvivesARootRefusedFallbackAttempt() {
+        val local = listOf(
+            Profiles.Profile("root", base, "enc:root"),
+            Profiles.Profile("work", "$base/p/work", "enc:own"),
+        )
+        val probe = ProfilesAsk.Probe(
+            "work", "$base/p/work/v1/models", false,
+            keyEnc = "enc:own", fallbackKeyEnc = "enc:active",
+        )
+        val calls = mutableListOf<Pair<String, String>>()
+        val verdict = ProfilesAsk.runProbe(
+            probe, local, { it.removePrefix("enc:") },
+            { url, key ->
+                calls += url to key
+                when {
+                    url == probe.url && key == "own" -> 401 to ""
+                    url == probe.url && key == "active" ->
+                        404 to "{\"detail\":\"Not Found\"}"
+                    url == probe.rootUrl && key == "root" -> 401 to ""
+                    else -> 500 to ""
+                }
+            },
+        )
+        assertEquals(listOf(
+            probe.url to "own",
+            probe.url to "active",
+            probe.rootUrl to "root",
+        ), calls)
+        assertTrue("the proven own-key refusal is not lost to a root refusal", verdict.keyRefused)
+        assertFalse(verdict.rootRefused)
+        assertEquals(401, verdict.status)
+        assertEquals("status", verdict.reason)
+        assertEquals("enc:own", verdict.keyEnc)
+    }
+
     @Test fun theRootFallbackUsesTheRootProfilesKeyAndARootRefusalDoesNotStopTheTrial() {
         val local = listOf(
             Profiles.Profile("root", base, "enc:root"),

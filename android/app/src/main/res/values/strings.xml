@@ -658,6 +658,10 @@
     <string name="hv_dl_starting">Starting…</string>
     <string name="hv_profile_key_refused">key refused</string>
     <string name="hv_profile_key_refused_a11y">key refused, tap to enter a key</string>
+    <string name="hv_profile_in_use">in use</string>
+    <string name="hv_profile_a11y_stay">the profile you are talking to</string>
+    <string name="hv_profile_a11y_switch">switch to this profile</string>
+    <string name="hv_profile_rename_a11y">long press to rename</string>
     <string name="hv_profile_key_hint">API key for %1$s</string>
     <string name="hv_profile_key_refused_title">Key refused for %1$s</string>
     <string name="hv_profile_key_refused_message">The host refused this profile\'s saved key. Enter the key for %1$s to try it again.</string>

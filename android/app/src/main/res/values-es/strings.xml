@@ -658,6 +658,10 @@
     <string name="hv_dl_starting">Iniciando…</string>
     <string name="hv_profile_key_refused">clave rechazada</string>
     <string name="hv_profile_key_refused_a11y">clave rechazada, toca para introducir una clave</string>
+    <string name="hv_profile_in_use">en uso</string>
+    <string name="hv_profile_a11y_stay">el perfil con el que estás hablando</string>
+    <string name="hv_profile_a11y_switch">cambiar a este perfil</string>
+    <string name="hv_profile_rename_a11y">mantén pulsado para renombrar</string>
     <string name="hv_profile_key_hint">Clave API para %1$s</string>
     <string name="hv_profile_key_refused_title">Clave rechazada para %1$s</string>
     <string name="hv_profile_key_refused_message">El host rechazó la clave guardada de este perfil. Introduce la clave para %1$s para intentarlo de nuevo.</string>

@@ -130,19 +130,20 @@ class ProfileSheet(
         val detail = listOf(ProfileScope.detail(p), status)
             .filter { it.isNotBlank() }.joinToString(" · ")
         val tap = tapAction(r)
+        val inUse = act.getString(R.string.hv_profile_in_use)
         return row(
             title = p.name,
             detail = detail,
-            chip = if (r.active) "in use" else null,
+            chip = if (r.active) inUse else null,
             // One announcement per row, in reading order: the tab stops nowhere invisible.
             description = listOf(
-                p.name, detail, if (r.active) "in use" else null,
+                p.name, detail, if (r.active) inUse else null,
                 when (tap) {
                     RowTap.OPEN_KEY -> act.getString(R.string.hv_profile_key_refused_a11y)
-                    RowTap.STAY -> "the profile you are talking to"
-                    RowTap.SWITCH -> "switch to this profile"
+                    RowTap.STAY -> act.getString(R.string.hv_profile_a11y_stay)
+                    RowTap.SWITCH -> act.getString(R.string.hv_profile_a11y_switch)
                 },
-                "long press to rename",
+                act.getString(R.string.hv_profile_rename_a11y),
             ).filterNotNull().joinToString(", "),
             dim = r.unavailable || r.refused,
             onLongPress = { onRename(p) },

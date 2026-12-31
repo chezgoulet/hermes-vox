@@ -322,10 +322,10 @@ class ProfileDialogs(
      * Re-probe one refused row. This deliberately bypasses [ProfilesAsk.decide]: it is not
      * an ask turn, so the 60 s refresh guard and the 15 min cache do not apply, and it must
      * not stamp `askedAt` (the ask cache's clock). A 200 clears the row's refusal; a
-     * 401/403 from the profile's own route keeps it; any other failure clears the
-     * key-refusal claim because it is no longer proof of a refused key. Runs off the UI
-     * thread, and its completion is ignored if the host changed or the row was removed or
-     * re-keyed while the probe was in flight.
+     * 401/403 from the profile's own route keeps it; a timeout or root-route refusal is
+     * silence about this credential, so it leaves the row's refusal as it was. Runs off the
+     * UI thread, and its completion is ignored if the host changed or the row was removed
+     * or re-keyed while the probe was in flight.
      */
     private fun reprobe(p: Profiles.Profile) {
         val activeEnc = prefs.getString(Profiles.K_KEY, "").orEmpty()
