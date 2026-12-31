@@ -232,3 +232,13 @@ commands and the pending owner listening pass are recorded in
   (`--report`, `--json`), selftest and `--check` CLI; it runs in `scripts/gate.sh`.
 - `bash scripts/gate.sh` remains the full gate, including the Kotlin unit suite
   (`SpeechChunkerTest`, `TtsProfileTest`) and `speech_profile_bench.py --check`.
+
+## 0.11 speech evidence handoff — #202/#635 (2026-12-31)
+
+`scripts/speech_rms_bench.py` consumes the chunk schedule exported by Kotlin from the real
+`SpeechChunker` (`testdata/speech/chunk-schedule.json`, checked by
+`SpeechScheduleExportTest`) and records the Supertonic profile's schedule/duration numbers
+plus speech-active RMS/gain when rendered PCM/WAV is supplied. The checked-in numeric record
+is `results/speech/0.11-profile-rms.json`; no device PCM was available, so RMS/gain is
+recorded as missing-device-audio and the owner listening pass remains pending (D7/D69).
+Evidence and missing-device checks are in `docs/evidence/0.11-speech-evidence.md`.

@@ -683,6 +683,15 @@ class VoiceController(private val context: Context, private val session: HermesS
             onChange = { st -> onTtsState(st) },
             warn = { VoxLog.w(it) },
             debug = { VoxLog.d(it) },
+            environment = { _token, engineImpl ->
+                SpeechEnvCollect.capture(
+                    context = context,
+                    profile = engineImpl.profile,
+                    engine = engineImpl.speechEngine,
+                    voice = engineImpl.speechVoice,
+                    mood = (engineImpl as? SherpaTts)?.mood ?: VoiceMood.WARM,
+                )
+            },
         )
         ttsHost = host
         host.ensure()
@@ -3291,6 +3300,19 @@ class VoiceController(private val context: Context, private val session: HermesS
     // `replyGen` happens to be when the worker gets to it. That is what lets a frame that
     // was already on the wire be rejected by id instead of playing into the next turn.
     @Volatile private var streamReplyGen = -1L
+    @Volatile private var streamUtteranceId = "u0"
+    private fun speechEnv(utterance: String, chunkIdx: Int = 0): SpeechEnv {
+        val cur = tts
+        val hostEngine = ttsHost?.state?.engine?.ifBlank { null }
+        val engine = cur?.speechEngine ?: hostEngine ?: "none"
+        val voice = cur?.speechVoice ?: engine
+        val mood = (cur as? SherpaTts)?.mood ?: VoiceMood.WARM
+        return SpeechEnvCollect.capture(
+            context = context, profile = cur?.profile, engine = engine, voice = voice, mood = mood,
+            utteranceId = utterance, chunkIdx = chunkIdx,
+            chunkId = if (chunkIdx > 0) "$utterance-c$chunkIdx" else "",
+        )
+    }
     private fun streamBegin(gen: Long = replyGen) {
         // #240 rule 3: an id that is already dead may not start a stream, even if a frame
         // for it is still on the wire. This is the "late frame cannot reopen it" gate.
@@ -3311,6 +3333,9 @@ class VoiceController(private val context: Context, private val session: HermesS
         streamed = true
         sDone = java.util.concurrent.CountDownLatch(1)
         resetSegmentTrackClock()
+        streamUtteranceId = "gen$gen"
+        try { tts?.setUtteranceId(streamUtteranceId) } catch (_: Throwable) {}
+        try { VoxLog.d(speechEnv(streamUtteranceId).envLine()) } catch (_: Throwable) {}
         try { (tts as? SherpaTts)?.startStreaming() } catch (_: Throwable) {}
         if (!sRunning) {
             sRunning = true
@@ -3343,7 +3368,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                         // cut in on (that still-running loop used to resurrect playback after
                         // every stop). The SherpaTts fence is the backstop for a stop that
                         // lands mid-chunk.
-                        if (genCancelled || sClosed) { VoxLog.d("event=tts-stop gen=$turnGen worker-break chunkIdx=$chunkIdx"); break }
+                        if (genCancelled || sClosed) { VoxLog.d("event=tts-stop gen=$turnGen worker-break chunkIdx=$chunkIdx" + speechEnv("gen$turnGen", chunkIdx).fields()); break }
                         val chunk = synchronized(sLock) {
                             var c = sQueue.poll()
                             while (c == null && StreamRetirementState.decide(sFinal, sClosed, queueEmpty = true) == Retirement.WAIT) {
@@ -3357,7 +3382,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                         if (!replies.accepts(chunk.gen)) { VoxLog.d("event=tts-drop reason=reply-ended gen=${chunk.gen} source=queue current=$replyGen"); continue }
                         // Race rule: a barge/hush/stop that landed while the previous chunk
                         // was synthesizing still wins BEFORE the next chunk starts.
-                        if (genCancelled || sClosed) { VoxLog.d("event=tts-stop gen=$turnGen worker-break chunkIdx=$chunkIdx"); break }
+                        if (genCancelled || sClosed) { VoxLog.d("event=tts-stop gen=$turnGen worker-break chunkIdx=$chunkIdx" + speechEnv("gen$turnGen", chunkIdx).fields()); break }
                         chunkIdx++
                         lastActivityAt = android.os.SystemClock.uptimeMillis()   // T2: a dequeued TTS chunk is turn activity
                         // Play EVERY chunk: gate on the engine, NOT on !speaking. (The earlier
@@ -3384,9 +3409,11 @@ class VoiceController(private val context: Context, private val session: HermesS
                                 }
                                 val cut = glueSpeaking
                                 if (cut) { stopTts(); glueSpeaking = false }
-                                if (genCancelled || sClosed) { VoxLog.d("event=tts-stop gen=$turnGen worker-break chunkIdx=$chunkIdx"); break }
+                                if (genCancelled || sClosed) { VoxLog.d("event=tts-stop gen=$turnGen worker-break chunkIdx=$chunkIdx" + speechEnv("gen$turnGen", chunkIdx).fields()); break }
                                 resetSegmentTrackClock()
                                 try { (tts as? SherpaTts)?.startStreaming() } catch (_: Throwable) {}
+                                streamUtteranceId = "gen$turnGen"
+                                try { tts?.setUtteranceId(streamUtteranceId) } catch (_: Throwable) {}
                                 VoxLog.er("event=er-audio-handoff gen=$turnGen waitedMs=${android.os.SystemClock.uptimeMillis() - t0h} cut=$cut heard=$heard chunkIdx=$chunkIdx")
                             }
                             replyOwnsTrack = true   // from here a glue's late reopen must not reset the track
@@ -3413,9 +3440,12 @@ class VoiceController(private val context: Context, private val session: HermesS
                             // a failure and one bad phrase spent the whole voice budget. The
                             // stream adopts the new engine and the phrase is tried once on it.
                             if (StreamSynthResult.adopt(result, genCancelled, sClosed)) {
-                                VoxLog.w("event=tts-stream-adopt engine=${ttsHost?.state?.engine ?: "-"} gen=$turnGen chunkIdx=$chunkIdx")
+                                VoxLog.w("event=tts-stream-adopt engine=${ttsHost?.state?.engine ?: "-"} gen=$turnGen chunkIdx=$chunkIdx" + speechEnv("gen$turnGen", chunkIdx).fields())
                                 resetSegmentTrackClock()
                                 try { (tts as? SherpaTts)?.startStreaming() } catch (_: Throwable) {}
+                                streamUtteranceId = "gen$turnGen"
+                                try { tts?.setUtteranceId(streamUtteranceId) } catch (_: Throwable) {}
+                                VoxLog.d(speechEnv(streamUtteranceId).envLine())
                                 // #651 engine adoption resets the chunker schedule (short first piece again).
                                 synchronized(sLock) {
                                     val chunkProfile = TtsProfiles.chunkProfileFor(tts)
@@ -3475,7 +3505,8 @@ class VoiceController(private val context: Context, private val session: HermesS
                 if (retiring) {
                     val queued = synchronized(sLock) { sQueued }
                     VoxLog.d("event=tts-retire gen=$turnGen chunks=$chunkIdx ms=${android.os.SystemClock.uptimeMillis() - start} " +
-                        RetireWitness.fields(chunkIdx, queued, wroteCount))
+                        RetireWitness.fields(chunkIdx, queued, wroteCount) +
+                        speechEnv("gen$turnGen", chunkIdx).fields())
                     val rg = streamReplyGen
                     endReply(rg, ReplyLedger.End.DONE)
                     // Re-check sClosed AFTER finishStreaming so a late barge that landed

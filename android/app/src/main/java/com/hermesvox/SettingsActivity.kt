@@ -1960,9 +1960,24 @@ class SettingsActivity : AppCompatActivity() {
             val full = mergedRuntimeLog()
             val runtime = full.takeLast(60000).ifEmpty { getString(R.string.hv_s_no_runtime_log) }
             val log = "=== Hermes Vox DEBUG — version $ver ===\n\n=== CRASH LOG ===\n$crash\n\n=== RUNTIME LOG (full) ===\n$runtime"
+            // #202: a bounded, copyable speech report with version/build/device header lives
+            // in this Debug dialog beside Copy all; it filters the logs to speech evidence.
+            val content = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                val pad = (16 * resources.displayMetrics.density).toInt()
+                setPadding(pad, pad / 2, pad, pad / 2)
+            }
+            val body = TextView(this).apply { text = log; setTextIsSelectable(true) }
+            content.addView(body)
+            val copySpeech = android.widget.Button(this).apply {
+                setText(R.string.hv_s_copy_speech_report)
+                setOnClickListener { SpeechReportClipboard.copy(this@SettingsActivity, prefs) }
+            }
+            content.addView(copySpeech)
+            val scroll = android.widget.ScrollView(this).apply { addView(content) }
             androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle(R.string.hv_s_debug_logs)
-                .setMessage(log)
+                .setView(scroll)
                 .setPositiveButton(R.string.hv_s_copy_all) { _, _ ->
                     val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                     cm.setPrimaryClip(android.content.ClipData.newPlainText("vox-debug", log))
@@ -2646,10 +2661,12 @@ class SettingsActivity : AppCompatActivity() {
      *  choosing between ten voices is a listening decision, not a guess from a label. The engine
      *  loads for this line only and is released when it finishes (or the next preview starts). */
     private var preview: VoxTts? = null
+    private var previewSeq = 0
     private fun previewVoice() {
         preview?.let { try { it.stop(); it.shutdown() } catch (_: Throwable) {} }
         val t = buildTts(this, prefs.getString("tts", null) ?: ModelCatalog.defaultTts(this))
         preview = t
+        val uid = "preview-" + (++previewSeq)
         t.init { ok ->
             if (!ok || preview !== t) return@init
             val t0 = android.os.SystemClock.uptimeMillis()
@@ -2659,8 +2676,14 @@ class SettingsActivity : AppCompatActivity() {
                 "Bonjour — voici ma voix lorsque nous parlerons."
             else
                 "Hi — this is how I'll sound when we talk."
+            val env = SpeechEnvCollect.capture(
+                context = this, profile = t.profile, engine = t.speechEngine, voice = t.speechVoice,
+                mood = VoiceMood.WARM, utteranceId = uid, chunkIdx = 1, chunkId = "$uid-c1",
+            )
+            VoxLog.d(env.envLine())
+            t.setUtteranceId(uid)
             t.speak(phrase) {
-                VoxLog.d("event=voice-preview engine=${t.name} ms=${android.os.SystemClock.uptimeMillis() - t0}")
+                VoxLog.d("event=voice-preview engine=${t.name} ms=${android.os.SystemClock.uptimeMillis() - t0}" + env.fields())
                 if (preview === t) { try { t.shutdown() } catch (_: Throwable) {}; preview = null }
             }
         }

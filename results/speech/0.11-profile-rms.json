@@ -1,0 +1,167 @@
+{
+  "schema": 1,
+  "title": "0.11 speech profile RMS/gain handoff (#202/#635)",
+  "schedule_source": "testdata/speech/chunk-schedule.json",
+  "schedule_source_note": "chunks exported by SpeechChunker.chunkAll (Kotlin #651); no Python chunker",
+  "schedule_fixture": "synthetic",
+  "profile": {
+    "id": "supertonic",
+    "provider": "SUPERTONIC",
+    "chunked": true,
+    "wholeUtterance": false,
+    "measuredCharsPerSecond": 12,
+    "multilingualCharsPerSecond": 9.6,
+    "firstChunkTarget": 24,
+    "minChunkChars": 12,
+    "maxChunkChars": 60,
+    "growth": 3,
+    "silenceScale": 0.2,
+    "audioTrackSeconds": 17,
+    "minHeadroomRatio": 1.5,
+    "worstEffectiveSpeed": 0.56672,
+    "fragmentFloorSeconds": 1.1
+  },
+  "formula": {
+    "expected_audio_s": "max(1.1, chars / (conservative_chars_per_second * effective_speed))",
+    "effective_speed": 0.56672,
+    "default_speed": 1.0,
+    "speech_active_rms": "RMS over 20 ms frames >= max(0.003, 0.1 * peak frame RMS)",
+    "gain_db": "20 * log10(speech_active_rms / 0.10)",
+    "numeric_is_gate": false
+  },
+  "numeric_results": {
+    "utterances": 3,
+    "chunks": 12,
+    "min_chunk_chars": 13,
+    "max_chunk_chars": 59,
+    "total_expected_worst_s": 81.279,
+    "total_expected_default_s": 46.062,
+    "audio_measured_utterances": 0,
+    "audio_missing_utterances": 3,
+    "per_utterance": [
+      {
+        "id": "en-synthetic",
+        "language": "en",
+        "utterance_chars": 169,
+        "chunk_count": 4,
+        "chunks": [
+          {
+            "index": 0,
+            "chars": 22,
+            "expected_worst_s": 3.235,
+            "expected_default_s": 1.833
+          },
+          {
+            "index": 1,
+            "chars": 32,
+            "expected_worst_s": 4.705,
+            "expected_default_s": 2.667
+          },
+          {
+            "index": 2,
+            "chars": 57,
+            "expected_worst_s": 8.382,
+            "expected_default_s": 4.75
+          },
+          {
+            "index": 3,
+            "chars": 58,
+            "expected_worst_s": 8.529,
+            "expected_default_s": 4.833
+          }
+        ],
+        "expected_worst_s": 24.851,
+        "expected_default_s": 14.083,
+        "audio": {
+          "status": "missing-device-audio"
+        }
+      },
+      {
+        "id": "fr-synthetic",
+        "language": "fr",
+        "utterance_chars": 170,
+        "chunk_count": 4,
+        "chunks": [
+          {
+            "index": 0,
+            "chars": 22,
+            "expected_worst_s": 4.044,
+            "expected_default_s": 2.292
+          },
+          {
+            "index": 1,
+            "chars": 42,
+            "expected_worst_s": 7.72,
+            "expected_default_s": 4.375
+          },
+          {
+            "index": 2,
+            "chars": 59,
+            "expected_worst_s": 10.845,
+            "expected_default_s": 6.146
+          },
+          {
+            "index": 3,
+            "chars": 47,
+            "expected_worst_s": 8.639,
+            "expected_default_s": 4.896
+          }
+        ],
+        "expected_worst_s": 31.247,
+        "expected_default_s": 17.708,
+        "audio": {
+          "status": "missing-device-audio"
+        }
+      },
+      {
+        "id": "es-synthetic",
+        "language": "es",
+        "utterance_chars": 137,
+        "chunk_count": 4,
+        "chunks": [
+          {
+            "index": 0,
+            "chars": 13,
+            "expected_worst_s": 2.389,
+            "expected_default_s": 1.354
+          },
+          {
+            "index": 1,
+            "chars": 35,
+            "expected_worst_s": 6.433,
+            "expected_default_s": 3.646
+          },
+          {
+            "index": 2,
+            "chars": 56,
+            "expected_worst_s": 10.293,
+            "expected_default_s": 5.833
+          },
+          {
+            "index": 3,
+            "chars": 33,
+            "expected_worst_s": 6.066,
+            "expected_default_s": 3.438
+          }
+        ],
+        "expected_worst_s": 25.181,
+        "expected_default_s": 14.271,
+        "audio": {
+          "status": "missing-device-audio"
+        }
+      }
+    ]
+  },
+  "missing_device_checks": [
+    "no phone speech render in this worktree: speech-active RMS/gain not measured",
+    "S24 #635 chunk-cap pacing / loudness report needs reporter device evidence",
+    "Piper measurement and acceptance are owned by the piper-restore lane (#653)"
+  ],
+  "acceptance": {
+    "decision": "pending-owner-listening",
+    "decided_by": "pending",
+    "numeric_is_gate": false,
+    "owner_listening_required": true,
+    "note": "D7/D69: numeric values are evidence; owner listening is the acceptance"
+  }
+}

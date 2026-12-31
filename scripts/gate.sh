@@ -122,6 +122,9 @@ python3 scripts/test_tts_fidelity.py 2>&1 | tail -3
 # worst-case duration, headroom, schedules and the JSON/Markdown report hooks.
 python3 scripts/test_speech_profile_bench.py 2>&1 | tail -3
 python3 scripts/speech_profile_bench.py --check 2>&1 | tail -2
+# #202/#635: truncation verdict precedence/fixtures and the speech-evidence RMS/gain handoff.
+python3 scripts/test_truncation_triage.py 2>&1 | tail -3
+python3 scripts/test_speech_rms_bench.py 2>&1 | tail -3
 # DCO: the checker's own self-test pins signed-pass, unsigned-fail and merge-skip.
 python3 scripts/check-dco.py --self-test
 

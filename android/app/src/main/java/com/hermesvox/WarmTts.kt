@@ -42,6 +42,10 @@ interface VoxTts {
     val warmReason: String         // why warm audio is/in't available ("", "model missing", …)
     /** #651: the compiled speech profile for this engine; null until its provider lane adds one. */
     val profile: TtsProfile? get() = null
+    /** #202: stable engine/voice tokens for speech evidence lines. */
+    val speechEngine: String get() = name.lowercase()
+    val speechVoice: String get() = name
+    fun setUtteranceId(id: String) {}
     fun init(onReady: (Boolean) -> Unit)
     fun speak(text: String, onDone: () -> Unit)
 
@@ -90,6 +94,10 @@ class SystemTts(private val context: Context) : VoxTts {
     override val isWarm get() = false
     override val warmReason get() = reason.ifBlank { lastError }
     override val profile: TtsProfile get() = TtsProfiles.SYSTEM
+    override val speechEngine get() = "system"
+    override val speechVoice get() = "system"
+    @Volatile private var utteranceId: String = "u0"
+    override fun setUtteranceId(id: String) { utteranceId = id.ifBlank { "u0" } }
     override fun init(onReady: (Boolean) -> Unit) {
         try {
             currentFinish = null
