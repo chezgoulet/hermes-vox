@@ -40,6 +40,21 @@ class ProfilesTest {
         assertEquals(listOf(home), Profiles.decode(Profiles.encode(listOf(home)).replace("]", ",{\"name\":\"\"}]")))
     }
 
+    @Test fun aRefusedKeySaveSelectsTheExactAddressNotTheFirstNameMatch() {
+        val other = Profiles.Profile("work", "https://other.example/p/work", "enc:other")
+        val here = Profiles.Profile("work", "https://gw.example/p/work", "enc:stale")
+        val saved = Profiles.upsertByAddress(listOf(other, here), here.copy(keyEnc = "enc:new"))
+        assertEquals(2, saved.size)
+        assertEquals("enc:other", saved.first { it.url == other.url }.keyEnc)
+        assertEquals("enc:new", saved.first { it.url == here.url }.keyEnc)
+        assertEquals(here.copy(keyEnc = "enc:new"), Profiles.findByAddress(saved, here.url))
+        assertEquals(other, Profiles.findByAddress(saved, other.url))
+        // The live key follows the active connection only on the active address.
+        assertTrue(Profiles.isActiveConnection("work", "https://gw.example/p/work", here))
+        assertFalse(Profiles.isActiveConnection("work", "https://gw.example/p/work", other))
+        assertFalse(Profiles.isActiveConnection("other", "https://gw.example/p/work", here))
+    }
+
     @Test fun upsertReplacesByName() {
         var list = Profiles.upsert(emptyList(), home)
         list = Profiles.upsert(list, work)

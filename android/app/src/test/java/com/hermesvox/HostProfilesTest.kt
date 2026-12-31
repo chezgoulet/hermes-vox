@@ -204,6 +204,36 @@ class HostProfilesTest {
         assertFalse(m.changed && m.added.contains("work"))
     }
 
+    @Test fun aKeyAProbeProvedReplacesAStaleSavedKey() {
+        // Without provedKeys the saved key is untouched (the #382 rule, pinned above).
+        val stale = Profiles.Profile("work", "$base/p/work", "enc:stale")
+        val untouched = HostProfiles.merge(listOf(stale), base, "enc:aaa", advertised())
+        assertEquals("enc:stale", Profiles.find(untouched.list, "work")!!.keyEnc)
+        // With the key the probe proved, the stale key heals; a newly added profile uses its
+        // own proving key rather than the active connection's.
+        val m = HostProfiles.merge(
+            listOf(stale), base, "enc:aaa", advertised(),
+            provedKeys = mapOf("work" to "enc:proved", "lab" to "enc:lab"),
+        )
+        assertEquals("enc:proved", Profiles.find(m.list, "work")!!.keyEnc)
+        assertEquals("enc:lab", Profiles.find(m.list, "lab")!!.keyEnc)
+        assertEquals("enc:aaa", Profiles.find(m.list, "home")!!.keyEnc)
+    }
+
+    @Test fun aProvedKeyIsNotWrittenOntoASameNamedProfileOnAnotherHost() {
+        val other = Profiles.Profile("work", "https://other.example/p/work", "enc:other")
+        val m = HostProfiles.merge(
+            listOf(other), base, "enc:aaa", advertised(),
+            provedKeys = mapOf("work" to "enc:proved"),
+        )
+        // The other gateway's profile keeps its own key; this host's work is added anew.
+        assertEquals("enc:other", m.list.first { it.url == other.url }.keyEnc)
+        val here = m.list.first { HostProfiles.sameOrigin(it.url, base) && it.name == "work" }
+        assertEquals("$base/p/work", here.url)
+        assertEquals("enc:proved", here.keyEnc)
+        assertEquals(listOf("home", "work", "lab"), m.added)
+    }
+
     @Test fun aConnectionSavedUnderAnotherNameIsNotDuplicated() {
         // The seeded first profile is named after the agent, and addresses the host root —
         // exactly where the host's default profile answers.

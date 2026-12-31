@@ -51,7 +51,8 @@ import com.hermesvox.core.Json
  *    describe — a new entry is saved with both blank, so nothing is declared on the user's
  *    behalf;
  *  * rewrite an existing profile's endpoint or key — auto-population adds, it never repoints
- *    a saved credential at another host;
+ *    a saved credential at another host. The one narrow exception is [merge]'s `provedKeys`:
+ *    a probe that proved a profile with a different key may persist that proving key;
  *  * switch profiles. Adding is not switching: a switch ends any live call, and a background
  *    list refresh must never hang up on the user.
  *
@@ -221,9 +222,11 @@ object HostProfiles {
         )
 
     /**
-     * Fold a served list into [local]. Existing entries are never repointed or re-keyed; only
-     * a blank display name is filled. Nothing is ever removed — a local profile this host no
-     * longer serves stays, and [Merge.unavailable] names it for the switcher.
+     * Fold a served list into [local]. Existing entries are never repointed; only a blank
+     * display name is filled, and a key is replaced only when [provedKeys] carries the key a
+     * probe just proved for that profile (the stale-key repair). Nothing is ever removed — a
+     * local profile this host no longer serves stays, and [Merge.unavailable] names it for
+     * the switcher.
      *
      * [base] is the connection that was asked. Only profiles on the same host are judged: a
      * second gateway's profiles are none of this answer's business. [keyEnc] is the stored
@@ -236,25 +239,46 @@ object HostProfiles {
         keyEnc: String,
         a: Answer,
         model: String = "",
+        /**
+         * Per-profile keys that a probe proved, keyed by served name. A name absent here is
+         * never re-keyed (the #382 rule); a name present here is the one exception, because
+         * the key it carries is the credential the host just accepted for that profile.
+         */
+        provedKeys: Map<String, String> = emptyMap(),
     ): Merge {
         val listed = a as? Answer.Advertised ?: return Merge(local)
         if (base.isBlank() || keyEnc.isBlank()) return Merge(local)
+        fun proved(name: String): String =
+            provedKeys[name].orEmpty().ifBlank {
+                provedKeys.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value.orEmpty()
+            }
         val out = local.toMutableList()
         val added = mutableListOf<String>()
         for (s in listed.served) {
             val name = s.name.trim()
             if (name.isEmpty() || name.length > Profiles.NAME_MAX) continue   // cannot be saved
-            val i = out.indexOfFirst { it.name.equals(name, ignoreCase = true) }
+            val proving = proved(name)
+            // A same-named profile on another host is not this host's profile and must
+            // neither receive this host's proved key nor block the address match below.
+            val i = out.indexOfFirst {
+                it.name.equals(name, ignoreCase = true) && sameOrigin(it.url, base)
+            }
             if (i >= 0) {
                 val e = out[i]
-                if (e.agentName.isBlank()) out[i] = e.copy(agentName = name)
+                val rekeyed = if (proving.isNotBlank() && proving != e.keyEnc) e.copy(keyEnc = proving) else e
+                out[i] = if (rekeyed.agentName.isBlank()) rekeyed.copy(agentName = name) else rekeyed
                 continue
             }
             val url = urlFor(base, name, s.isDefault)
             // The same connection may already be saved under a name the user chose. Adding a
             // second entry would be two names for one key, and one of them would be wrong.
-            if (out.any { normUrl(it.url) == normUrl(url) }) continue
-            out += entry(base, keyEnc, s.copy(name = name), model)
+            val j = out.indexOfFirst { normUrl(it.url) == normUrl(url) }
+            if (j >= 0) {
+                val e = out[j]
+                if (proving.isNotBlank() && proving != e.keyEnc) out[j] = e.copy(keyEnc = proving)
+                continue
+            }
+            out += entry(base, proving.ifBlank { keyEnc }, s.copy(name = name), model)
             added += name
         }
         return Merge(out, added, unavailable(out, base, a), changed = out != local)

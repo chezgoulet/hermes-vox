@@ -683,7 +683,7 @@ model, nothing is uploaded to the gateway, and the transcript shows only the met
 
 **Profiles, said plainly.** Profiles are made on the host; Vox only picks among them, so the
 sheet has no add and no connection edit. Its one write is the **local display label**:
-long-press a row to open **Rename profile** (android/app/src/main/java/com/hermesvox/ProfileSheet.kt `long press to rename`). A name the host lists is used only after
+long-press a row to open **Rename profile** (android/app/src/main/java/com/hermesvox/ProfileSheet.kt `R.string.hv_profile_rename_a11y`). A name the host lists is used only after
 `/v1/models` answers 200 with the key the app already holds — the list is a hint, the probe is
 the proof (android/app/src/main/java/com/hermesvox/ProfilesAsk.kt `probeSucceeded(status: Int): Boolean = status == 200`).
 The list is asked in conversation, not from a route: the app sends one

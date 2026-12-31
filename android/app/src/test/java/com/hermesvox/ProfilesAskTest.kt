@@ -26,6 +26,21 @@ class ProfilesAskTest {
     private val base = "https://gw.example"
     private val now = 1_793_650_000_000L
 
+    /** The UI's resource-backed wording, supplied here so the pure layer stays Context-free. */
+    private val copyText = object : ProfilesAsk.LineText {
+        override fun added(count: Int) =
+            if (count == 1) "1 profile added" else "$count profiles added"
+        override fun notReachable(names: String) = "$names not reachable"
+        override fun refusedKey(names: String) = "$names refused the key"
+        override fun whole(count: Int) =
+            if (count == 1) "1 profile from this host" else "$count profiles from this host"
+        override fun noBlock() = ProfilesAsk.FALLBACK_NO_BLOCK
+        override fun emptyBlock() = ProfilesAsk.FALLBACK_EMPTY_BLOCK
+        override fun unusable(count: Int) =
+            "the host named $count ${if (count == 1) "profile" else "profiles"}, none in a usable form"
+        override fun timeout() = ProfilesAsk.FALLBACK_TIMEOUT
+    }
+
     /** A chat-completions answer whose assistant text is [text]. */
     /** A reply written on Windows is the same reply; the fence regex must not reject CRLF. */
     @Test fun aWindowsLineEndedReplyIsStillABlock() {
@@ -133,7 +148,7 @@ class ProfilesAskTest {
         ))
         assertEquals(Failure.UNUSABLE, (none as Result.Failed).failure)
         assertEquals(4, none.dropped)
-        assertEquals("the host named 4 profiles, none in a usable form", ProfilesAsk.line(none))
+        assertEquals("the host named 4 profiles, none in a usable form", ProfilesAsk.line(none, text = copyText))
     }
 
     @Test fun theCharsetBoundariesAreTheSpecs() {
@@ -151,6 +166,7 @@ class ProfilesAskTest {
             emptyList(), base, "enc:aaa",
             Result.Named(listOf(HostProfiles.Served(longest)), "", ProfilesAsk.Source.CONVERSATION),
             "", mapOf(longest to true),
+            text = copyText,
         )
         assertEquals(listOf(longest), applied.merge.added)
     }
@@ -180,7 +196,7 @@ class ProfilesAskTest {
         assertEquals(0, p.seen)
         val r = ProfilesAsk.fromChat(200, chat("```vox-profiles\n```")) as Result.Failed
         assertEquals(Failure.EMPTY_BLOCK, r.failure)
-        assertEquals(ProfilesAsk.FALLBACK_EMPTY_BLOCK, ProfilesAsk.line(r))
+        assertEquals(ProfilesAsk.FALLBACK_EMPTY_BLOCK, ProfilesAsk.line(r, text = copyText))
     }
 
     /** A one-profile host may answer with only its default line. */
@@ -202,7 +218,7 @@ class ProfilesAskTest {
         assertTrue(b.served.single().isDefault)
 
         val r = ProfilesAsk.fromChat(200, chat("```vox-profiles\ndefault=default\n```")) as Result.Named
-        assertEquals("1 profile from this host", ProfilesAsk.line(r))
+        assertEquals("1 profile from this host", ProfilesAsk.line(r, text = copyText))
     }
 
     /** When no `profile=`/`default=` line exists, a bare line that matches the rule is a name. */
@@ -263,9 +279,9 @@ class ProfilesAskTest {
         assertEquals(2, (p as Parsed.Echoed).dropped)
         val r = ProfilesAsk.fromChat(200, chat("```vox-profiles\nprofile=a/b\nprofile=.hidden\n```")) as Result.Failed
         assertEquals(Failure.UNUSABLE, r.failure)
-        assertEquals("the host named 2 profiles, none in a usable form", ProfilesAsk.line(r))
+        assertEquals("the host named 2 profiles, none in a usable form", ProfilesAsk.line(r, text = copyText))
         assertEquals("the host named 1 profile, none in a usable form",
-            ProfilesAsk.line(Result.Failed(Failure.UNUSABLE, 200, dropped = 1)))
+            ProfilesAsk.line(Result.Failed(Failure.UNUSABLE, 200, dropped = 1), text = copyText))
     }
 
     /** The log can distinguish an empty block from a block of rejected names. */
@@ -306,11 +322,11 @@ class ProfilesAskTest {
             val r = ProfilesAsk.fromChat(code, body) as Result.Failed
             assertEquals("$code", Failure.NO_BLOCK, r.failure)
             assertEquals(code, r.code)
-            assertEquals(ProfilesAsk.FALLBACK_NO_BLOCK, ProfilesAsk.line(r))
+            assertEquals(ProfilesAsk.FALLBACK_NO_BLOCK, ProfilesAsk.line(r, text = copyText))
         }
         val timedOut = ProfilesAsk.fromChat(-1, "", timedOut = true) as Result.Failed
         assertEquals(Failure.TIMEOUT, timedOut.failure)
-        assertEquals(ProfilesAsk.FALLBACK_TIMEOUT, ProfilesAsk.line(timedOut))
+        assertEquals(ProfilesAsk.FALLBACK_TIMEOUT, ProfilesAsk.line(timedOut, text = copyText))
         // A transport failure that is not the 45 s budget is still silence, not "slow".
         val noAnswer = ProfilesAsk.fromChat(-1, "") as Result.Failed
         assertEquals(Failure.NO_BLOCK, noAnswer.failure)
@@ -359,7 +375,7 @@ class ProfilesAskTest {
         assertEquals(listOf("home", "work"), r.served.map { it.name })
         assertEquals("home", r.default)
         assertEquals(ProfilesAsk.Source.CONVERSATION, r.source)
-        assertEquals("2 profiles from this host", ProfilesAsk.line(r))
+        assertEquals("2 profiles from this host", ProfilesAsk.line(r, text = copyText))
     }
 
     // ---- the fast path: opportunistic, and never the only way ----
@@ -457,35 +473,64 @@ class ProfilesAskTest {
         val applied = ProfilesAsk.settle(
             emptyList(), base, "enc:aaa", result, "",
             mapOf("home" to true, "work" to true, "lab" to false),
+            text = copyText,
         )
         assertEquals(listOf("home", "work"), applied.usable.map { it.name })
         assertEquals(listOf("lab"), applied.unreachable)
+        assertEquals(emptyList<String>(), applied.refused)
         assertEquals(listOf("home", "work"), applied.merge.list.map { it.name })
         assertNull(Profiles.find(applied.merge.list, "lab"))   // a failed probe never adds
         // #579: the line names the profile, not just how many. "1 not reachable" sent the
         // owner looking; "lab not reachable" sends him to the profile.
         assertEquals("2 profiles added · lab not reachable", applied.line)
         assertEquals("2 profiles added · lab not reachable",
-            ProfilesAsk.line(result, added = 2, unreachable = 1, unreachableNames = listOf("lab")))
+            ProfilesAsk.line(result, added = 2, unreachable = 1, unreachableNames = listOf("lab"), text = copyText))
         // With only a count to hand, the count is what it says — never an invented name.
         assertEquals("2 profiles added · 1 not reachable",
-            ProfilesAsk.line(result, added = 2, unreachable = 1))
+            ProfilesAsk.line(result, added = 2, unreachable = 1, text = copyText))
 
-        // Every name refused: nothing added, and still one honest line, never an empty list.
+        // Every name failed: nothing added, and still one honest line, never an empty list.
         val none = ProfilesAsk.settle(emptyList(), base, "enc:aaa", result, "", 
-            mapOf("home" to false, "work" to false, "lab" to false))
+            mapOf("home" to false, "work" to false, "lab" to false), text = copyText)
         assertEquals(emptyList<String>(), none.merge.added)
         assertEquals("0 profiles added · home, work and lab not reachable", none.line)
+
+        // A 401/403 is a key refusal, not "not reachable": the line names it as such, and a
+        // mixed pass names both groups in that order.
+        val refused = ProfilesAsk.Probed("lab", "gw.example", 401, "status")
+        val mixed = ProfilesAsk.settle(
+            emptyList(), base, "enc:aaa", result, "",
+            probed = mapOf(
+                "home" to ProfilesAsk.Probed("home", "gw.example", 200, "profile-route"),
+                "work" to ProfilesAsk.Probed("work", "gw.example", 401, "status"),
+                "lab" to ProfilesAsk.Probed("lab", "gw.example", -1, "timeout"),
+            ),
+            text = copyText,
+        )
+        assertEquals(listOf("home"), mixed.usable.map { it.name })
+        assertEquals(listOf("work"), mixed.refused)
+        assertEquals(listOf("lab"), mixed.unreachable)
+        assertEquals("1 profile added · lab not reachable · work refused the key", mixed.line)
+        assertEquals("0 profiles added · lab refused the key",
+            ProfilesAsk.line(result, 0, 0, emptyList(), 1, listOf("lab"), text = copyText))
+        assertEquals("0 profiles added · 1 refused the key",
+            ProfilesAsk.line(result, 0, 0, emptyList(), 1, text = copyText))
+        assertEquals(refused.keyRefused, true)
     }
 
     @Test fun aLongUnreachableListStaysOneReadableLine() {
         val names = listOf("home", "work", "lab", "attic", "cellar")
         assertEquals("1 profile added · lab not reachable",
-            ProfilesAsk.line(served(listOf("lab")), 1, 1, listOf("lab")))
+            ProfilesAsk.line(served(listOf("lab")), 1, 1, listOf("lab"), text = copyText))
         assertEquals("0 profiles added · lab and attic not reachable",
-            ProfilesAsk.line(served(listOf("lab", "attic")), 0, 2, listOf("lab", "attic")))
+            ProfilesAsk.line(served(listOf("lab", "attic")), 0, 2, listOf("lab", "attic"), text = copyText))
         assertEquals("0 profiles added · home, work, lab and 2 more not reachable",
-            ProfilesAsk.line(served(names), 0, 5, names))
+            ProfilesAsk.line(served(names), 0, 5, names, text = copyText))
+        // Mixed truncation: each group keeps its own three-name cap and "and N more".
+        assertEquals("0 profiles added · attic, cellar, den and 1 more not reachable · " +
+                "home, work, lab and 2 more refused the key",
+            ProfilesAsk.line(served(names), 0, 4, listOf("attic", "cellar", "den", "eve"),
+                5, names, text = copyText))
     }
 
     private fun served(names: List<String>) = Result.Named(
@@ -548,16 +593,323 @@ class ProfilesAskTest {
         val whole = served(listOf("home"))
         assertEquals("whole", ProfilesAsk.reasonOf(whole))
         assertEquals("partial", ProfilesAsk.reasonOf(whole, unreachable = 1))
+        assertEquals("refused", ProfilesAsk.reasonOf(whole, refused = 1))
+        assertEquals("mixed", ProfilesAsk.reasonOf(whole, unreachable = 1, refused = 1))
         assertEquals("no-block", ProfilesAsk.reasonOf(Result.Failed(Failure.NO_BLOCK, 200)))
         assertEquals("timeout", ProfilesAsk.reasonOf(Result.Failed(Failure.TIMEOUT, -1)))
         assertEquals("unusable", ProfilesAsk.reasonOf(Result.Failed(Failure.UNUSABLE, 200, dropped = 2)))
+    }
+
+    // ---- root fallback URL/credential, per-probe keys, and the stale-key repair ----
+
+    @Test fun theRootFallbackUrlIsTheHostRootNeverTheProfileUrlAgain() {
+        // The bug: modelsUrl(p.url) == p.url for a probe URL, so the "root fallback" asked
+        // the same profile route again and a 404 was called a root answer.
+        assertEquals("$base/v1/models",
+            ProfilesAsk.rootModelsUrl("$base/p/work/v1/models"))
+        assertEquals("$base/v1/models", ProfilesAsk.rootModelsUrl("$base/p/work"))
+        assertEquals("$base/v1/models", ProfilesAsk.rootModelsUrl("$base/v1/models"))
+        assertEquals("$base/v1/models", ProfilesAsk.rootModelsUrl("$base"))
+        assertEquals("$base/v1/models",
+            ProfilesAsk.rootModelsUrl("$base/p/v1/v1/models"))
+        // The probe exposes the computed root URL beside its own route.
+        val p = ProfilesAsk.probes(base, listOf(HostProfiles.Served("work"))).single()
+        assertEquals("$base/p/work/v1/models", p.url)
+        assertEquals("$base/v1/models", p.rootUrl)
+    }
+
+    @Test fun probesUseEachSavedProfilesKeyAndRootKeyIsTheRootProfilesKey() {
+        val local = listOf(
+            Profiles.Profile("root", base, "enc:root"),
+            Profiles.Profile("work", "$base/p/work", "enc:work"),
+        )
+        val ps = ProfilesAsk.probes(
+            base,
+            listOf(HostProfiles.Served("work"), HostProfiles.Served("lab")),
+            local,
+            activeKeyEnc = "enc:active",
+        )
+        // A saved profile tries its own key first and keeps the active key as the trial fallback.
+        assertEquals("enc:work", ps[0].keyEnc)
+        assertEquals("enc:active", ps[0].fallbackKeyEnc)
+        // A name with no saved profile uses the active key directly (no duplicate trial).
+        assertEquals("enc:active", ps[1].keyEnc)
+        assertEquals("", ps[1].fallbackKeyEnc)
+        // A saved key identical to the active key needs no second attempt.
+        val same = ProfilesAsk.probes(base, listOf(HostProfiles.Served("work")),
+            listOf(Profiles.Profile("work", "$base/p/work", "enc:active")), "enc:active").single()
+        assertEquals("enc:active", same.keyEnc)
+        assertEquals("", same.fallbackKeyEnc)
+        // The root fallback carries the root profile's key, never the active named profile's.
+        assertEquals("enc:root", ProfilesAsk.rootKeyEnc(local, "$base/p/work"))
+        assertEquals("", ProfilesAsk.rootKeyEnc(
+            listOf(Profiles.Profile("work", "$base/p/work", "enc:work")), "$base/p/work"))
+    }
+
+    @Test fun rootStatus401TakesPrecedenceOverARootRescueAndAProfile401IsNeverRescued() {
+        val root401 = ProfilesAsk.probeVerdict("work", "gw.example", 404, "not found", rootStatus = 401)
+        assertEquals(401, root401.status)
+        assertEquals("root-status", root401.reason)
+        assertFalse(root401.reachable)
+        // That 401 is the root profile's credential being refused, not the named profile's
+        // saved key: it must not mark this row `key refused`.
+        assertFalse(root401.keyRefused)
+        assertTrue(root401.rootRefused)
+        assertFalse(root401.refused)
+        // The profile's own 401/403 beats any root 200 a caller might hand in.
+        val own401 = ProfilesAsk.probeVerdict("work", "gw.example", 401, "", rootStatus = 200)
+        assertEquals(401, own401.status)
+        assertEquals("status", own401.reason)
+        assertFalse(own401.reachable)
+        assertTrue(own401.keyRefused)
+        assertFalse(own401.rootRefused)
+        val own403 = ProfilesAsk.probeVerdict("work", "gw.example", 403, "", rootStatus = 200)
+        assertEquals(403, own403.status)
+        assertEquals("status", own403.reason)
+        assertTrue(own403.keyRefused)
+        // A 404 with the host's missing-profile marker still wins over the root.
+        val missing = ProfilesAsk.probeVerdict("work", "gw.example", 404,
+            "Unknown or unconfigured profile", rootStatus = 200)
+        assertEquals("unknown-profile", missing.reason)
+        assertFalse(missing.reachable)
+    }
+
+    @Test fun probesUseSavedKeysByAddressNeverByNameAcrossHosts() {
+        val other = Profiles.Profile("work", "https://other.example/p/work", "enc:other")
+        val renamed = Profiles.Profile("Work Label", "$base/p/work", "enc:work")
+        val ps = ProfilesAsk.probes(
+            base,
+            listOf(HostProfiles.Served("work"), HostProfiles.Served("lab")),
+            listOf(other, renamed),
+            activeKeyEnc = "enc:active",
+        )
+        // The saved profile on this address still supplies its own key, whatever its label.
+        assertEquals("enc:work", ps[0].keyEnc)
+        assertEquals("enc:active", ps[0].fallbackKeyEnc)
+        // The same-named profile on another host does not supply a key to this host.
+        assertEquals("enc:active", ps[1].keyEnc)
+        assertEquals("", ps[1].fallbackKeyEnc)
+        val onlyOther = ProfilesAsk.probes(
+            base, listOf(HostProfiles.Served("work")), listOf(other), "enc:active",
+        ).single()
+        assertEquals("enc:active", onlyOther.keyEnc)
+        assertFalse(onlyOther.keyEnc == "enc:other")
+    }
+
+    @Test fun aProbeBudgetCoversEveryAttemptAndRootFallbackLeg() {
+        val two = ProfilesAsk.Probe(
+            "work", "$base/p/work/v1/models", false,
+            keyEnc = "enc:own", fallbackKeyEnc = "enc:active",
+        )
+        assertEquals(4, ProfilesAsk.probeLegs(two, rootKeyPresent = true))
+        assertEquals(
+            4L * ProfilesAsk.PROBE_TIMEOUT_MS + ProfilesAsk.PROBE_TIMEOUT_SLACK_MS,
+            ProfilesAsk.probeBudgetMs(two, rootKeyPresent = true),
+        )
+        // The old fixed 22 s (two-leg) budget would drop a completed 401-then-fallback
+        // refusal on a slow gateway and report the profile as merely unreachable.
+        assertTrue(
+            ProfilesAsk.probeBudgetMs(two, rootKeyPresent = true) >
+                ProfilesAsk.PROBE_TIMEOUT_MS * 2L + 2_000L,
+        )
+        assertEquals(2, ProfilesAsk.probeLegs(two, rootKeyPresent = false))
+        val one = ProfilesAsk.Probe("work", "$base/p/work/v1/models", false, keyEnc = "enc:own")
+        assertEquals(2, ProfilesAsk.probeLegs(one, rootKeyPresent = true))
+        // A probe at the host root never adds a root-fallback leg onto itself.
+        val root = ProfilesAsk.Probe("default", "$base/v1/models", true, keyEnc = "enc:own")
+        assertEquals(1, ProfilesAsk.probeLegs(root, rootKeyPresent = true))
+    }
+
+    @Test fun anOwnKeyRefusalSurvivesASlowFallbackAttempt() {
+        val probe = ProfilesAsk.Probe(
+            "work", "$base/p/work/v1/models", false,
+            keyEnc = "enc:own", fallbackKeyEnc = "enc:active",
+        )
+        val keys = mutableListOf<String>()
+        val verdict = ProfilesAsk.runProbe(
+            probe, emptyList(), { it.removePrefix("enc:") },
+            { _, key ->
+                keys += key
+                if (key == "own") 401 to "" else -1 to ""
+            },
+        )
+        assertEquals(listOf("own", "active"), keys)
+        assertTrue(verdict.keyRefused)
+        assertEquals(401, verdict.status)
+        assertEquals("status", verdict.reason)
+        assertEquals("enc:own", verdict.keyEnc)
+    }
+
+    @Test fun anOwnKeyRefusalSurvivesAFallbackKeyRefusalToo() {
+        val probe = ProfilesAsk.Probe(
+            "work", "$base/p/work/v1/models", false,
+            keyEnc = "enc:own", fallbackKeyEnc = "enc:active",
+        )
+        val verdict = ProfilesAsk.runProbe(
+            probe, emptyList(), { it.removePrefix("enc:") },
+            { _, _ -> 401 to "" },
+        )
+        assertTrue(verdict.keyRefused)
+        assertEquals("the verdict names the own key that was refused, not the fallback",
+            "enc:own", verdict.keyEnc)
+    }
+
+    @Test fun anOwnKeyRefusalSurvivesARootRefusedFallbackAttempt() {
+        val local = listOf(
+            Profiles.Profile("root", base, "enc:root"),
+            Profiles.Profile("work", "$base/p/work", "enc:own"),
+        )
+        val probe = ProfilesAsk.Probe(
+            "work", "$base/p/work/v1/models", false,
+            keyEnc = "enc:own", fallbackKeyEnc = "enc:active",
+        )
+        val calls = mutableListOf<Pair<String, String>>()
+        val verdict = ProfilesAsk.runProbe(
+            probe, local, { it.removePrefix("enc:") },
+            { url, key ->
+                calls += url to key
+                when {
+                    url == probe.url && key == "own" -> 401 to ""
+                    url == probe.url && key == "active" ->
+                        404 to "{\"detail\":\"Not Found\"}"
+                    url == probe.rootUrl && key == "root" -> 401 to ""
+                    else -> 500 to ""
+                }
+            },
+        )
+        assertEquals(listOf(
+            probe.url to "own",
+            probe.url to "active",
+            probe.rootUrl to "root",
+        ), calls)
+        assertTrue("the proven own-key refusal is not lost to a root refusal", verdict.keyRefused)
+        assertFalse(verdict.rootRefused)
+        assertEquals(401, verdict.status)
+        assertEquals("status", verdict.reason)
+        assertEquals("enc:own", verdict.keyEnc)
+    }
+
+    @Test fun theRootFallbackUsesTheRootProfilesKeyAndARootRefusalDoesNotStopTheTrial() {
+        val local = listOf(
+            Profiles.Profile("root", base, "enc:root"),
+            Profiles.Profile("work", "$base/p/work", "enc:own"),
+        )
+        val probe = ProfilesAsk.Probe(
+            "work", "$base/p/work/v1/models", false,
+            keyEnc = "enc:own", fallbackKeyEnc = "enc:active",
+        )
+        val calls = mutableListOf<Pair<String, String>>()
+        val verdict = ProfilesAsk.runProbe(
+            probe, local, { it.removePrefix("enc:") },
+            { url, key ->
+                calls += url to key
+                when {
+                    url == probe.url && key == "own" -> 404 to "{\"detail\":\"Not Found\"}"
+                    url == probe.rootUrl && key == "root" -> 401 to ""
+                    url == probe.url && key == "active" -> 200 to ""
+                    else -> 500 to ""
+                }
+            },
+        )
+        assertEquals(listOf(
+            probe.url to "own",
+            probe.rootUrl to "root",
+            probe.url to "active",
+        ), calls)
+        assertTrue(verdict.reachable)
+        assertEquals("profile-route", verdict.reason)
+        assertEquals("enc:active", verdict.keyEnc)
+        assertFalse(calls.any { it.first == probe.rootUrl && it.second == "active" })
+    }
+
+    @Test fun aRootRefusalAloneIsNotRecordedAsThisProfilesRefusedKey() {
+        val local = listOf(
+            Profiles.Profile("root", base, "enc:root"),
+            Profiles.Profile("work", "$base/p/work", "enc:own"),
+        )
+        val probe = ProfilesAsk.Probe("work", "$base/p/work/v1/models", false, keyEnc = "enc:own")
+        val verdict = ProfilesAsk.runProbe(
+            probe, local, { it.removePrefix("enc:") },
+            { url, _ -> if (url == probe.url) 404 to "{\"detail\":\"Not Found\"}" else 401 to "" },
+        )
+        assertEquals("root-status", verdict.reason)
+        assertEquals(401, verdict.status)
+        assertFalse(verdict.keyRefused)
+        assertTrue(verdict.rootRefused)
+        val snapshot = ProfileRefusals.fromProbes(
+            ProfileRefusals.hostOf(base), local, mapOf("work" to verdict),
+            ProfileRefusals.Origin.REFRESH, listOf(probe),
+        )
+        assertFalse(snapshot.isRefused(local.last()))
+        assertTrue(snapshot.entries.isEmpty())
+    }
+
+    @Test fun aStaleSavedKeyIsRepairedByTheActiveKeyThatProvesTheProfile() {
+        // The saved key is stale (401); the active key proves the profile (200). The key
+        // that proved it must be persisted on the existing profile, not thrown away.
+        val saved = Profiles.Profile("work", "$base/p/work", "enc:stale")
+        val result = Result.Named(listOf(HostProfiles.Served("work")), "", ProfilesAsk.Source.CONVERSATION)
+        val applied = ProfilesAsk.settle(
+            listOf(saved), base, "enc:active", result, "",
+            probed = mapOf("work" to ProfilesAsk.Probed(
+                "work", "gw.example", 200, "profile-route", keyEnc = "enc:active")),
+            text = copyText,
+        )
+        assertEquals(listOf("work"), applied.usable.map { it.name })
+        assertTrue(applied.merge.changed)
+        val kept = Profiles.find(applied.merge.list, "work")!!
+        assertEquals("$base/p/work", kept.url)
+        assertEquals("enc:active", kept.keyEnc)
+        assertEquals("enc:active", applied.merge.list.single().keyEnc)
+        // The same probe without a proving key never re-keys (the #382 rule).
+        val plain = ProfilesAsk.settle(
+            listOf(saved), base, "enc:active", result, "",
+            mapOf("work" to true),
+            text = copyText,
+        )
+        assertEquals("enc:stale", Profiles.find(plain.merge.list, "work")!!.keyEnc)
+    }
+
+    @Test fun aRootFallbackSuccessIsNotPersistedAsTheProfilesProvedKey() {
+        val local = listOf(
+            Profiles.Profile("root", base, "enc:root"),
+            Profiles.Profile("work", "$base/p/work", "enc:own"),
+        )
+        val probe = ProfilesAsk.Probe(
+            "work", "$base/p/work/v1/models", false,
+            keyEnc = "enc:active", fallbackKeyEnc = "enc:own",
+        )
+        val calls = mutableListOf<Pair<String, String>>()
+        val verdict = ProfilesAsk.runProbe(
+            probe, local, { it.removePrefix("enc:") },
+            { url, key ->
+                calls += url to key
+                if (url == probe.url) 404 to "{\"detail\":\"Not Found\"}" else 200 to ""
+            },
+        )
+        assertEquals(listOf(probe.url to "active", probe.rootUrl to "root"), calls)
+        assertTrue(verdict.reachable)
+        assertEquals("root-fallback", verdict.reason)
+        // The 200 came from the root route with the root profile's key, not from this
+        // profile's attempt key: it must not prove or re-key this profile.
+        assertNull(verdict.provedKeyEnc)
+        val result = Result.Named(listOf(HostProfiles.Served("work")), "", ProfilesAsk.Source.CONVERSATION)
+        val saved = Profiles.Profile("work", "$base/p/work", "enc:stale")
+        val applied = ProfilesAsk.settle(
+            listOf(Profiles.Profile("root", base, "enc:root"), saved), base, "enc:active",
+            result, "",
+            probed = mapOf("work" to verdict.copy(keyEnc = "enc:active")),
+            text = copyText,
+        )
+        assertEquals(listOf("work"), applied.usable.map { it.name })
+        assertEquals("enc:stale", Profiles.find(applied.merge.list, "work")!!.keyEnc)
     }
 
     @Test fun aFailedProbeMarksASavedProfileUnavailableButNeverDeletesIt() {
         val gone = Profiles.Profile("work", "$base/p/work", "enc:bbb", scope = "phone", provider = "openrouter")
         val result = Result.Named(listOf(HostProfiles.Served("work")), "", ProfilesAsk.Source.CONVERSATION)
         val applied = ProfilesAsk.settle(listOf(gone), base, "enc:aaa", result, "",
-            mapOf("work" to false))
+            mapOf("work" to false), text = copyText)
         val kept = Profiles.find(applied.merge.list, "work")!!
         assertEquals(listOf("work"), applied.merge.unavailable)
         assertEquals("$base/p/work", kept.url)     // never repointed
@@ -570,7 +922,7 @@ class ProfilesAskTest {
         val served = listOf(HostProfiles.Served("default", true), HostProfiles.Served("work"))
         val applied = ProfilesAsk.settle(emptyList(), base, "enc:aaa",
             Result.Named(served, "home", ProfilesAsk.Source.CONVERSATION), "",
-            mapOf("home" to false, "work" to true))
+            mapOf("home" to false, "work" to true), text = copyText)
         assertEquals(listOf("work"), applied.usable.map { it.name })
         assertEquals("$base/p/work", Profiles.find(applied.merge.list, "work")!!.url)
         assertNull(Profiles.find(applied.merge.list, "home"))
@@ -787,6 +1139,7 @@ class ProfilesAskTest {
             emptyList(), base, "enc:aaa",
             Result.Named(listOf(HostProfiles.Served("work")), "", ProfilesAsk.Source.CONVERSATION),
             "", mapOf("work" to true),
+            text = copyText,
         )
         val hostProfile = Profiles.find(applied.merge.list, "work")!!
         for (live in listOf(true, false)) {
@@ -799,6 +1152,7 @@ class ProfilesAskTest {
             listOf(hostProfile), base, "enc:aaa",
             Result.Named(listOf(HostProfiles.Served("work")), "", ProfilesAsk.Source.CONVERSATION),
             "", mapOf("work" to true),
+            text = copyText,
         )
         assertFalse(refresh.merge.changed)
         assertEquals(hostProfile, refresh.merge.list.single())

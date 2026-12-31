@@ -27,8 +27,11 @@ import com.hermesvox.core.JsonException
  * [ProfileScope]. Those live in the same prefs the rest of the app reads, so a switch is one
  * write and the being, the next utterance and the next turn all follow.
  *
- * Keys are stored exactly as the single connection's key is: encrypted by [SecureStore]
- * before they reach this list. Nothing here logs, shows or decrypts one.
+ * Keys are stored exactly as the single connection's key is: sealed by [SecureStore]
+ * before they reach this list. Normally that is the marked `enc1:` ciphertext; when the
+ * phone's Keystore refuses to encrypt, [SecureStore.seal] keeps the value in app-private
+ * storage as plaintext and sets `degraded` so the save site shows [SecureStore.DEGRADED_LINE]
+ * — never silently, and never in the log. Nothing here logs, shows or decrypts a key.
  *
  * Pure JVM, so the registry's rules are proven off-device.
  */
@@ -61,7 +64,9 @@ object Profiles {
     const val LABEL_MAX = 32
 
     /**
-     * One saved connection. [keyEnc] is the stored (encrypted) key, never the plain one.
+     * One saved connection. [keyEnc] is the stored (sealed) key, never the plain one in
+     * normal operation; a Keystore refusal can leave the plaintext fallback here only after
+     * [SecureStore.seal] marked it degraded and the save site told the user.
      *
      * [own] is this profile's own voice and look ([ProfileScope.KEYS]): the settings that used
      * to be device-wide. A key that is absent here is not "unset" — it means the device-wide
@@ -104,6 +109,30 @@ object Profiles {
 
     fun find(list: List<Profile>, name: String): Profile? =
         list.firstOrNull { it.name.equals(name, ignoreCase = true) }
+
+    /**
+     * Add [p], or replace the saved profile at [p]'s exact address. The address is the
+     * identity: a same-named profile on another host is a different connection and is
+     * never replaced by a repair meant for this one.
+     */
+    fun upsertByAddress(list: List<Profile>, p: Profile): List<Profile> {
+        val addr = HostProfiles.address(p.url).lowercase()
+        if (addr.isBlank()) return list
+        val i = list.indexOfFirst { HostProfiles.address(it.url).lowercase() == addr }
+        return if (i < 0) list + p else list.toMutableList().also { it[i] = p }
+    }
+
+    /** The saved profile at [url]'s address, whatever its label (never a same-named row elsewhere). */
+    fun findByAddress(list: List<Profile>, url: String): Profile? {
+        val addr = HostProfiles.address(url).lowercase()
+        if (addr.isBlank()) return null
+        return list.firstOrNull { HostProfiles.address(it.url).lowercase() == addr }
+    }
+
+    /** Whether [p] is the live connection: both the active label and the saved address match. */
+    fun isActiveConnection(active: String, activeUrl: String, p: Profile): Boolean =
+        p.name.equals(active.trim(), ignoreCase = true) &&
+            HostProfiles.address(activeUrl).lowercase() == HostProfiles.address(p.url).lowercase()
 
     /** Why a [rename] did not happen; null means it did. */
     enum class RenameError { UNKNOWN, UNCHANGED, BLANK, TOO_LONG, BAD_CHARS, DUPLICATE }

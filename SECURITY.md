@@ -51,9 +51,10 @@ conversation and the key.
   `enc1:<iv>:<ciphertext>` in the app's private `hv` preferences. The Keystore key
   never leaves the keystore; the ciphertext is decrypted only in memory.
 - **A Keystore failure is visible, not silent.** If encryption fails, the app stores
-  the value as plaintext, writes
-  `event=secure-store encrypt=failed … using=plaintext` to the local log, and retries
-  the encryption on the next start (`SecureStore.storageUpgrade` in `VoxApplication`).
+  the value as plaintext in app-private storage, the save site shows `DEGRADED_LINE`,
+  writes `event=secure-store encrypt=failed … using=plaintext` (the failure, never
+  the key) to the local log, and retries the encryption on the next start
+  (`SecureStore.storageUpgrade` in `VoxApplication`).
   A corrupt marked value reads as missing, which prompts you to enter the key again;
   it never reads as a wrong key.
 - **The key goes to one destination.** The app attaches it as

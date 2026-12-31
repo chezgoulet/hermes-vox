@@ -162,7 +162,8 @@ the app creates or changes one on the host.
 - **On the phone:** microphone audio is transcribed on the device by default; Presence's tone
   audio goes only to the on-device model. The gateway key is encrypted with a key in the Android
   Keystore, and app backups are disabled. If the Keystore refuses to encrypt on a device, the
-  value is kept locally in plain text, the failure is logged and the next start retries.
+  value is kept locally in plain text in app-private storage and the save says so (the failure,
+  never the key, is logged), and the next start retries.
 - **Logs** are local. Transcript logging is off by default.
 
 The app writes on the phone: preferences, the encrypted key, downloaded model files, local logs,

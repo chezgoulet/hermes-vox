@@ -151,7 +151,8 @@ class RemoteStt(private val context: Context) : VoxStt {
     override val name get() = "remote"
     override val isAvailable get() = sttBaseUrl(prefString(KEY_STT_REMOTE_URL, "")).isNotBlank() && probeOk
 
-    /** Optional Bearer key, decrypted on demand from SecureStore (never prefs-in-clear). */
+    /** Optional Bearer key, decrypted on demand from SecureStore (sealed; a Keystore
+     *  refusal's plaintext fallback is reported by SecureStore.seal at save time). */
     private fun apiKey(): String {
         val raw = (prefs.getString(KEY_STT_REMOTE_KEY, null) ?: "").trim()
         if (raw.isEmpty()) return ""
