@@ -47,7 +47,7 @@ cuts, punctuation or `silenceScale` pauses; those are unmeasured inputs.
 | Supertonic French / Spanish | **9.60 conservative** | unavailable measurement; **declared bound** | no checked-in fr/es render measurement; 0.80 × 12.00; Supertonic 3 supports fr/es |
 | Piper French | **14.07 conservative** | unavailable measurement; **declared bound** | no checked-in fr render measurement; 0.80 × 17.59; `piper-siwis`/`piper-tom`/`piper-upmc` ship |
 | Piper Spanish | unavailable | unavailable | no Spanish Piper voice ships in `ModelCatalog.kt` |
-| Delivery registers | Natural 1.0, Bright 1.0, Deep 0.9 | declared #388 context | `BRIEF.md` #388: Delivery presets Bright 1.0 / Deep 0.9; Natural is the neutral 1.0 |
+| Delivery registers | Baseline modeled Natural 1.0, Bright 1.0, Deep 0.9 (shipped 0.11 axis: Natural 1.0, Bright 1.1, Deep 0.9) | declared #388 context | `SpeechRate.kt` presets; this Lane 0 baseline kept its originally declared Bright 1.0 / Deep 0.9 |
 | Moods | CALM 0.94, WARM 1.0, LIVELY 1.06, TENSE 0.92 | live code | `VoiceMood.kt` speed multipliers |
 | User speech rate | 0.7–2.0, step 0.1 (14 values) | declared #388 context | `BRIEF.md` #388 |
 
@@ -60,11 +60,12 @@ baseline is reproducible. The English conservative bounds are deliberately lower
 than the point values: 12.0 is the bottom of the measured device range for
 Supertonic, and 17.59 is the slowest measured Piper sentence.
 
-**Delivery caveat.** The shipped 0.10 `WarmTts.voiceRegister` still maps Bright
-to 1.12 and Deep to 0.88; this Lane 0 baseline models #388's stated presets
-(1.0 / 0.9) and does not change that code. If the current 0.88 Deep value were
-used instead of 0.9, the slowest effective speed would be 0.5667 instead of
-0.5796 (about 2.3 % more audio); the overflow conclusions are unchanged.
+**Delivery caveat.** Lane 0 modeled #388's originally declared presets (Bright 1.0 / Deep 0.9)
+before the policy landed. The shipped 0.11 `SpeechRate` axis is Bright 1.1 / Deep 0.9 with the
+legacy 0.10 register fallback (Bright 1.12 → 1.1, Deep 0.88 → 0.9). The compiled `TtsProfile`
+still sizes the track with the stricter legacy Deep 0.88, so the slowest effective speed is
+0.5667 rather than this baseline model's 0.5796 (about 2.3 % more audio); the overflow
+conclusions are unchanged, and the Settings speed slider edits this same axis.
 
 **Unavailable inputs.** There is no checked-in French or Spanish chars/s
 measurement, no Spanish Piper voice, no device measurement of `silenceScale`

@@ -40,6 +40,12 @@ data class TtsProfile(
     val growth: Float,
     /** Base pause scale (Supertonic `silenceScale`; VoiceMood scales it around WARM). */
     val silenceScale: Float,
+    /**
+     * #388/#651 provider seam: the base speed factor passed into [SpeechRate]. It is 1.0 for
+     * every shipped provider today; a future measured provider profile can change its own
+     * base here without changing the one user axis or the engine call sites.
+     */
+    val speechRateBase: Float,
     /** Maximum leading silence kept per synthesized chunk (ms). */
     val leadTrimMs: Int,
     /** Maximum trailing silence kept per synthesized chunk (ms). */
@@ -119,6 +125,7 @@ object TtsProfiles {
         maxChunkChars = 60,
         growth = 3.0f,
         silenceScale = 0.2f,
+        speechRateBase = 1.0f,
         leadTrimMs = 20,
         tailTrimMs = 30,
         seamGapMs = 30,
@@ -142,6 +149,7 @@ object TtsProfiles {
         maxChunkChars = 0,
         growth = 1f,
         silenceScale = 0.2f,
+        speechRateBase = 1.0f,
         leadTrimMs = 0,
         tailTrimMs = 0,
         seamGapMs = 0,

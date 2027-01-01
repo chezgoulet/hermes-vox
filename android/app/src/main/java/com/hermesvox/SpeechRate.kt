@@ -19,7 +19,8 @@ import kotlin.math.roundToInt
  * ## Composition and the #651 seam
  *
  *  * Supertonic: `user × mood × base`.
- *  * Piper: `user × base`; mood and the Delivery register have no term.
+ *  * Piper: `user × base` (base is the default 1.0 until a Piper profile lands); mood and
+ *    the Delivery register have no term.
  *  * System TTS: `user × base`, with the pitch from the `voice` register; mood has no
  *    term and cannot move system output.
  *
@@ -128,7 +129,8 @@ object SpeechRate {
     /**
      * Piper effective speed: user axis × provider base. Deliberately has no mood input:
      * Piper is a VITS phrase engine and the Delivery register lives in the user axis now,
-     * so there is no second register rate and no mood term to compose.
+     * so there is no second register rate and no mood term to compose. There is no Piper
+     * `TtsProfile` yet, so the shipped callers use the default base 1.0.
      */
     fun effectivePiper(user: Float, base: Float = 1f): Float = sanitize(user) * base
 

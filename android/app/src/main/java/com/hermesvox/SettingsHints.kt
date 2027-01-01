@@ -24,6 +24,7 @@ object SettingsHints {
         "row_presence_advanced", // the disclosure chip itself
         "row_visual_cycle_all",  // carries its own description line
         "row_app_language",      // carries its own description line (C6: string resource)
+        "row_speech_rate",       // localised hv_hint_row_speech_rate + profile scope line
     )
 
     val HINTS: Map<String, String> = linkedMapOf(
@@ -123,7 +124,7 @@ object SettingsHints {
      */
     val SCOPED: Set<String> = setOf(
         // voice
-        "row_tts", "row_tts_speaker", "row_voice",
+        "row_tts", "row_tts_speaker", "row_voice", "row_speech_rate",
         // model
         "row_agent_model",
         // look

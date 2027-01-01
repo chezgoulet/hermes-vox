@@ -16,6 +16,22 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
 import com.hermesvox.core.ProfileReach
+import kotlin.math.roundToInt
+
+/**
+ * Float SeekBar position/value arithmetic shared by Settings' float sliders (speech rate,
+ * VAD threshold, barge-in RMS). Rounding is deliberate: a stored value on a step (0.10 on
+ * the barge 0.01 grid, 0.45 on the VAD 0.05 grid) must land on that step, not one below.
+ */
+internal object SeekBarMath {
+    fun steps(min: Float, max: Float, step: Float): Int =
+        ((max - min) / step).roundToInt().coerceAtLeast(1)
+
+    fun progress(value: Float, min: Float, step: Float, steps: Int): Int =
+        ((value - min) / step).roundToInt().coerceIn(0, steps)
+
+    fun value(progress: Int, min: Float, step: Float): Float = min + progress * step
+}
 
 /**
  * SettingsActivity — a real settings screen. The home list is ordered as the owner asked
@@ -1294,6 +1310,7 @@ class SettingsActivity : AppCompatActivity() {
         // previews immediately and is stored per engine (VoiceSpeakers).
         findViewById<LinearLayout>(R.id.row_tts_speaker).setOnClickListener { pickSpeaker() }
         findViewById<LinearLayout>(R.id.row_voice).setOnClickListener { pickDelivery() }
+        bindSpeechRate()
 
         // Per sub-menu RESTORE DEFAULTS (via the central restoreDefaults helper).
         // #112 reset scopes: every setting belongs to exactly ONE group. Presence
@@ -1615,6 +1632,7 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.set_tts_val).text = label("tts", ModelCatalog.defaultTts(this))
         syncSpeakerRow()   // title + value follow the selected engine
         findViewById<TextView>(R.id.set_voice_val).text = deliveryLabel()
+        speechRateBinding?.sync()   // a Delivery preset or restore may have moved this axis
         refreshSttRemotePanel()
     }
 
@@ -1674,6 +1692,9 @@ class SettingsActivity : AppCompatActivity() {
         // The profile can have been switched elsewhere; a scoped row must name the one that is
         // active now, not the one that was active when this screen was built.
         applyHints()
+        // #388: a profile switch made elsewhere can change the active profile's rate;
+        // resync the slider/value with the same scope line applyHints() just refreshed.
+        speechRateBinding?.sync()
         refreshAgentModel()
         // #225: re-read the look (a theme change recreates the screen; a pref may have moved
         // elsewhere) and restart the preview only if the Being section is the one on screen.
@@ -2295,15 +2316,23 @@ class SettingsActivity : AppCompatActivity() {
         else -> getString(R.string.hv_s_silent_no_volume)
     }
 
+    /** A bound seek bar; [sync] re-reads its pref and redraws without writing the pref back. */
+    private class SeekBinding(val seek: SeekBar, val sync: () -> Unit)
+
     /** An int SeekBar snapped to [step] between [min]..[max]; writes the pref 1:1. */
     private fun bindIntSeekBar(seekId: Int, valId: Int, key: String,
-                               min: Int, max: Int, step: Int, def: Int, fmt: (Int) -> String) {
+                               min: Int, max: Int, step: Int, def: Int, fmt: (Int) -> String): SeekBinding {
         val seek = findViewById<SeekBar>(seekId)
         val steps = (max - min) / step
         seek.max = steps
         val tv = findViewById<TextView>(valId)
-        seek.progress = snapInt(prefs.getInt(key, def).coerceIn(min, max), min, step)
-        tv.text = fmt(min + seek.progress * step)
+        fun render(p: Int) { tv.text = fmt(min + p * step) }
+        val sync = {
+            val p = snapInt(prefs.getInt(key, def).coerceIn(min, max), min, step).coerceIn(0, steps)
+            seek.progress = p
+            render(p)
+        }
+        sync()
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
                 if (!fromUser) return
@@ -2314,32 +2343,79 @@ class SettingsActivity : AppCompatActivity() {
             override fun onStartTrackingTouch(s: SeekBar) {}
             override fun onStopTrackingTouch(s: SeekBar) {}
         })
+        return SeekBinding(seek, sync)
     }
 
-    /** A float SeekBar snapped to [step] between [min]..[max]; writes the pref 1:1. */
+    /**
+     * A float SeekBar snapped to [step] between [min]..[max]; writes the pref 1:1.
+     * [read]/[normalize] keep a policy-backed slider (speech rate) on its one rounding rule,
+     * [onShown] updates accessibility with the same formatted value, [sync] lets a picker
+     * move the control programmatically, and [onRelease] previews once on finger-up or on
+     * a keyboard/switch/TalkBack adjustment.
+     */
     private fun bindFloatSeekBar(seekId: Int, valId: Int, key: String,
-                                 min: Float, max: Float, step: Float, def: Float, fmt: (Float) -> String) {
+                                 min: Float, max: Float, step: Float, def: Float,
+                                 onRelease: (() -> Unit)? = null,
+                                 read: (() -> Float)? = null,
+                                 normalize: (Float) -> Float = { it },
+                                 onShown: ((Float) -> Unit)? = null,
+                                 fmt: (Float) -> String): SeekBinding {
+        val steps = SeekBarMath.steps(min, max, step)
+        return bindRangedSeekBar(seekId, valId, key, def, steps, onRelease, read, onShown, fmt,
+            toProgress = { current ->
+                SeekBarMath.progress(normalize(current.coerceIn(min, max)), min, step, steps)
+            },
+            fromProgress = { p -> normalize(SeekBarMath.value(p, min, step)) })
+    }
+
+    /**
+     * The shared seekbar body. [toProgress] and [fromProgress] are the only place a
+     * policy-backed slider maps position <-> value, so one rule (e.g. [SpeechRateControl])
+     * owns both directions; [sync] never writes the pref back.
+     */
+    private fun bindRangedSeekBar(seekId: Int, valId: Int, key: String, def: Float, steps: Int,
+                                  onRelease: (() -> Unit)?, read: (() -> Float)?,
+                                  onShown: ((Float) -> Unit)?, fmt: (Float) -> String,
+                                  toProgress: (Float) -> Int,
+                                  fromProgress: (Int) -> Float): SeekBinding {
         val seek = findViewById<SeekBar>(seekId)
-        val steps = ((max - min) / step).toInt()
         seek.max = steps
         val tv = findViewById<TextView>(valId)
-        seek.progress = snapFloat(prefs.getFloat(key, def).coerceIn(min, max), min, step)
-        tv.text = fmt(min + seek.progress * step)
+        fun valueAt(p: Int): Float = fromProgress(p)
+        fun render(p: Int) {
+            val v = valueAt(p)
+            tv.text = fmt(v)
+            onShown?.invoke(v)
+        }
+        val sync = {
+            val current = read?.invoke() ?: prefs.getFloat(key, def)
+            val p = toProgress(current).coerceIn(0, steps)
+            seek.progress = p
+            render(p)
+        }
+        sync()
+        var tracking = false
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
                 if (!fromUser) return
-                val v = min + p * step
+                val v = valueAt(p)
                 prefs.edit().putFloat(key, v).apply()
                 tv.text = fmt(v)
+                onShown?.invoke(v)
+                // A touch drag previews once on finger-up; keyboard, switch-access and
+                // TalkBack adjustments never start tracking, so preview them here.
+                if (!tracking) onRelease?.invoke()
             }
-            override fun onStartTrackingTouch(s: SeekBar) {}
-            override fun onStopTrackingTouch(s: SeekBar) {}
+            override fun onStartTrackingTouch(s: SeekBar) { tracking = true }
+            override fun onStopTrackingTouch(s: SeekBar) {
+                tracking = false
+                onRelease?.invoke()
+            }
         })
+        return SeekBinding(seek, sync)
     }
 
     private fun snapInt(v: Int, min: Int, step: Int): Int = ((v - min) / step).coerceAtLeast(0)
-    private fun snapFloat(v: Float, min: Float, step: Float): Int =
-        ((v - min) / step).toInt().coerceAtLeast(0)
 
     // ---- Visuals: the being's CATEGORY, its richness, and its idle shape ---------
     // The category (VisualStyle) is the 0.5.1 answer to "expose categories of visuals":
@@ -2717,6 +2793,41 @@ class SettingsActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    /** The bound speech-rate slider, so a Delivery preset or restore can resync it in place. */
+    private var speechRateBinding: SeekBinding? = null
+
+    /**
+     * #388: Settings → Voice & sounds → Speech playback speed. It edits the one persisted
+     * per-profile `speech_rate` axis (0.7–2.0, 0.1 steps), resolves the legacy register only
+     * when the axis is absent, formats/rounds through the policy, and previews the chosen
+     * voice on release or a non-touch adjustment. Displayed value = stored float = effective at WARM.
+     */
+    private fun bindSpeechRate() {
+        speechRateBinding = bindRangedSeekBar(
+            R.id.set_seek_speech_rate, R.id.set_speech_rate_val, SpeechRate.PREF, SpeechRate.DEFAULT,
+            SpeechRateControl.STEPS,
+            onRelease = { previewVoice() },
+            read = { SpeechRate.resolve(storedSpeechRate(this), currentVoiceRegister(this)) },
+            onShown = { rate ->
+                findViewById<SeekBar>(R.id.set_seek_speech_rate)?.contentDescription =
+                    getString(R.string.hv_s_speech_rate_a11y, speechRateLine(rate))
+            },
+            toProgress = SpeechRateControl::progressOf,
+            fromProgress = SpeechRateControl::rateAt,
+            fmt = { rate -> speechRateLine(rate) },
+        )
+    }
+
+    private fun speechRateLabel(rate: Float): String =
+        getString(R.string.hv_s_speech_rate_value,
+            SpeechRateControl.label(rate, AppLocale.current(this, prefs)))
+
+    private fun speechRateLine(rate: Float): String = getString(
+        R.string.hv_s_speech_rate_label,
+        speechRateLabel(rate),
+        getString(R.string.hv_s_speech_rate_range),
+    )
+
     /**
      * #388: Delivery is one axis, not a second multiplier. Choosing Natural/Bright/Deep
      * writes the `voice` register (System pitch) and the `speech_rate` preset together.
@@ -2739,6 +2850,7 @@ class SettingsActivity : AppCompatActivity() {
                     .putFloat(SpeechRate.PREF, SpeechRate.presetFor(token))
                     .apply()
                 findViewById<TextView>(R.id.set_voice_val).text = labels[which]
+                speechRateBinding?.sync()
                 d.dismiss()
                 previewVoice()
             }

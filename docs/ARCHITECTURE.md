@@ -146,11 +146,15 @@ clause-sized `StreamTextChunker` until its own measured profile lands. Chunks ar
 engine as they arrive; a barge-in cuts the audio and stops the chunk being played. Delivery
 follows the caller's mood as Presence heard it (`VoiceMood`: speed and pause length).
 `SpeechRate` defines the single per-profile `speech_rate` axis (0.7–2.0, 0.1 steps, default 1.0):
-the Settings Delivery picker moves this axis together with the `voice` register (Natural 1.0,
-Bright 1.1, Deep 0.9), Supertonic composes user × mood × provider base, Piper composes user ×
-base with no mood term, and System TTS composes user × base with the register's pitch and no
-mood term. The compiled profiles live in `TtsProfile` (`TtsProfiles`); `SpeechCursor` locks the
-on-screen words to what has actually been spoken.
+Settings → Voice & sounds shows it as the **Speech playback speed** slider (per profile, previews
+the chosen voice on release or a non-touch adjustment), and the Delivery picker moves the same
+slider and value together with the `voice` register (Natural 1.0, Bright 1.1, Deep 0.9).
+Supertonic composes user × mood × provider base (the base comes from `TtsProfile`), Piper
+composes user × base with no mood term (its provider base is still the default 1.0 until a Piper
+`TtsProfile` lands), and System TTS composes user × base with the register's pitch and no mood
+term. The compiled
+profiles live in `TtsProfile` (`TtsProfiles`); `SpeechCursor` locks the on-screen words to what
+has actually been spoken.
 
 A barge-in runs one cut path: it stops audio, cancels the turn, releases the turn gate, and on the
 runs route stops the run on the gateway. The interrupting words are kept from their onset with

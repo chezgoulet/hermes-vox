@@ -753,4 +753,11 @@
     <string name="hv_s_copy_speech_report">Copy speech report</string>
     <string name="hv_s_speech_report_copied">Speech report copied — review it before sharing publicly</string>
     <string name="hv_s_speech_report_failed">Could not copy the speech report</string>
+    <string name="hv_ui_speech_rate">Speech playback speed</string>
+    <string name="hv_s_speech_rate_value">%1$s</string>
+    <string name="hv_s_speech_rate_default">1.0× · 0.7–2.0 ×</string>
+    <string name="hv_s_speech_rate_label">%1$s · %2$s</string>
+    <string name="hv_s_speech_rate_range">0.7–2.0 ×</string>
+    <string name="hv_s_speech_rate_a11y">Speech playback speed: %1$s</string>
+    <string name="hv_hint_row_speech_rate">How fast the voice speaks; Delivery presets move it</string>
 </resources>
