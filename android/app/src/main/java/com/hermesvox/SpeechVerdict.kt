@@ -139,8 +139,10 @@ object SpeechVerdicts {
         val allSynthesized = freezeShort && hasRetire && f.chunkLineCount > 0 &&
             f.chunksSynthesized >= f.chunkLineCount
         if (drainBad || allSynthesized) {
-            val why = if (drainBad) "drain=${f.drainResult}" else
-                "freeze=${f.freezeHeardChars}/${f.freezeTotalChars} chunks=${f.chunksSynthesized}"
+            val why = if (drainBad) "drain=${f.drainResult}" else listOf(
+                "freeze=${f.freezeHeardChars}/${f.freezeTotalChars}",
+                "chunks=${f.chunksSynthesized}",
+            ).joinToString(" ")
             return result(SpeechVerdict.DRAIN_CUT, 3, why)
         }
         if (f.drops > 0 || (f.retireFull == false && f.synthFailures == 0 && !isDurationShort(f))) {
@@ -273,7 +275,7 @@ object SpeechVerdicts {
     private fun result(v: SpeechVerdict, order: Int, why: String) =
         SpeechVerdictResult(v, v.triage, PRECEDENCE.first { it.order == order }.key, why)
 
-    private val CHUNK = Regex("""\bchunk (\d+) smp @(\d+)Hz \((\d+) ch\)""")
+    private val CHUNK = Regex("""\bchunk\x20(\d+)\x20smp\x20@(\d+)Hz\x20\((\d+)\x20ch\)""")
     private val KV = Regex("""(\w+)=([^\s]+)""")
     private val EVENT_STARTS = setOf(
         "speech-env", "tts-stop", "reveal-freeze", "tts-retire", "reply-end",

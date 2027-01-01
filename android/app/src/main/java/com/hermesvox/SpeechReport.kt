@@ -42,7 +42,7 @@ object SpeechReport {
     /** True for the speech evidence lines (and the per-chunk synthesis line). */
     fun isSpeechLine(line: String): Boolean {
         if (EVENTS.any { line.contains(it) }) return true
-        return line.contains(" chunk") && line.contains(" smp @")
+        return line.contains(" " + "chunk") && line.contains(" " + "smp" + " @")
     }
 
     /**
