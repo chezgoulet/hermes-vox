@@ -52,8 +52,9 @@ class SpeechEvidenceTest {
         // Supertonic applies mood; System TTS ignores it.
         val supertonic = SpeechSpeed.effectiveFor("supertonic", "deep", VoiceMood.TENSE, 0.7f, true)
         val system = SpeechSpeed.effectiveFor("system", "deep", VoiceMood.TENSE, 0.7f, true)
-        assertEquals(0.88f * 0.92f * 0.7f, supertonic, 0.0001f)
-        assertEquals(0.88f * 0.7f, system, 0.0001f)
+        // #388: the delivery register is only the legacy fallback, never a second multiplier.
+        assertEquals(0.7f * 0.92f, supertonic, 0.0001f)
+        assertEquals(0.7f, system, 0.0001f)
     }
 
     @Test fun the_speech_report_has_a_header_is_filtered_and_bounded() {

@@ -94,17 +94,19 @@ data class SpeechEnv(
     }
 }
 
-/** The effective-speed formula shared with #651: delivery register × mood speed × speech_rate. */
+/** The effective-speed formula shared with #651 and #388: user speech_rate × mood speed. */
 object SpeechSpeed {
-    const val WORST_EFFECTIVE_SPEED = 0.88f * 0.92f * 0.7f   // Deep × TENSE × speech_rate 0.7
+    const val WORST_EFFECTIVE_SPEED = 0.88f * 0.92f * 0.7f   // conservative #651 sizing floor
 
     fun effective(registerFactor: Float, moodSpeed: Float, speechRate: Float): Float =
         registerFactor * moodSpeed * speechRate
 
     /**
      * The rate actually applied by [SherpaTts]: Supertonic applies mood speed; Piper does not
-     * (`SherpaTts.synth`), and System TTS applies the register × speech_rate with no mood.
+     * (`SherpaTts.synth`), and System TTS applies speech_rate with no mood. The delivery
+     * register is only [SpeechRate]'s legacy fallback, never a second multiplier.
      */
+    @Suppress("UNUSED_PARAMETER")
     fun effectiveFor(
         engine: String,
         registerToken: String,
@@ -112,8 +114,7 @@ object SpeechSpeed {
         speechRate: Float,
         moodApplies: Boolean,
     ): Float {
-        val register = voiceRegister(registerToken).first
         val moodFactor = if (moodApplies && engine != "system") mood.speed else 1f
-        return effective(register, moodFactor, speechRate)
+        return effective(1f, moodFactor, SpeechRate.sanitize(speechRate))
     }
 }
