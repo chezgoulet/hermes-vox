@@ -182,6 +182,19 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
             mood = mood, appliedRate = appliedRate, utteranceId = utt, chunkIdx = idx, chunkId = chunk,
         )
 
+    /** Diagnostic evidence must never fail or drop an already-synthesized chunk. */
+    private fun speechEnvSafe(utt: String, idx: Int, chunk: String = ""): SpeechEnv =
+        try { speechEnv(utt, idx, chunk) } catch (_: Throwable) {
+            SpeechEnv.fallback(speechEngine, speechVoice).withIds(utt, idx, chunk)
+        }
+
+    private fun speechLevelFields(samples: FloatArray, sr: Int): String =
+        try { SpeechLevel.measure(samples, sr).fields() } catch (_: Throwable) { "" }
+
+    private fun speechLog(build: () -> String) {
+        try { VoxLog.d(build()) } catch (_: Throwable) {}
+    }
+
     /** Which of the engine's built-in voices speaks. Stored per engine and clamped to
      *  the engine's real range on every read — see [VoiceSpeakers]. */
     private val speakers by lazy { AndroidSpeakerPrefs(context.getSharedPreferences("hv", Context.MODE_PRIVATE)) }
@@ -363,9 +376,11 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
                 }
                 VoxLog.d("${voice.modelId} generated ${prepared.size} samples @ ${sr}Hz (text ${text.length} chars)")
                 val utt = utteranceId
-                val env = speechEnv(utt, 1, "$utt-c1")
-                VoxLog.d("event=tts-speak engine=${voice.modelId} reason=one-shot chars=${text.length}" +
-                    env.fields() + " " + SpeechLevel.measure(prepared, sr).fields())
+                speechLog {
+                    "event=tts-speak engine=${voice.modelId} reason=one-shot chars=${text.length}" +
+                        speechEnvSafe(utt, 1, "$utt-c1").fields() + " " +
+                        speechLevelFields(prepared, sr)
+                }
                 val played = play(prepared, sr, token, text, onStart)
                 // #373: a fence bump during play means the utterance was cut (barge, hush,
                 // hang-up, or a newer utterance) — not that the engine failed.
@@ -598,13 +613,17 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
             }
             val idx = synchronized(trackLock) { ++chunkSeq }
             val utt = utteranceId
-            val env = speechEnv(utt, idx, "$utt-c$idx")
-            VoxLog.d("${voice.modelId} chunk ${samples.size} smp @${sr}Hz (${text.length} ch)" +
-                env.fields() + " " + SpeechLevel.measure(samples, sr).fields())
+            val env = speechEnvSafe(utt, idx, "$utt-c$idx")
+            speechLog {
+                "${voice.modelId} chunk ${samples.size} smp @${sr}Hz (${text.length} ch)" +
+                    env.fields() + " " + speechLevelFields(samples, sr)
+            }
             // #373: one line per spoken utterance naming the engine, so the next field
             // report can say WHICH engine went quiet instead of "no TTS".
-            VoxLog.d("event=tts-speak engine=${voice.modelId} reason=stream chars=${text.length}" +
-                env.fields())
+            speechLog {
+                "event=tts-speak engine=${voice.modelId} reason=stream chars=${text.length}" +
+                    env.fields()
+            }
             // L2: this phrase is next on the track — register it BEFORE the first write so
             // the reveal can interpolate through it while the head is inside it.
             try { onAudioSegment?.invoke(text, samples.size) } catch (_: Throwable) {}
@@ -659,11 +678,13 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
         val result = d?.result?.label ?: "timeout"
         val utt = utteranceId
         val idx = synchronized(trackLock) { chunkSeq }
-        val env = speechEnv(utt, idx, if (idx > 0) "$utt-c$idx" else "")
+        val env = speechEnvSafe(utt, idx, if (idx > 0) "$utt-c$idx" else "")
         val line = "event=tts-drain result=$result forced=${d?.forced ?: false} " +
             "writtenMs=${StreamDrain.audioMs(written, sr)} headMs=${StreamDrain.audioMs(head, sr)} " +
             "waitedMs=${android.os.SystemClock.uptimeMillis() - start}" + env.fields()
-        if (result == "played" || result == "not-playing") VoxLog.d(line) else VoxLog.w(line)
+        try {
+            if (result == "played" || result == "not-playing") VoxLog.d(line) else VoxLog.w(line)
+        } catch (_: Throwable) {}
         stopStreaming()
     }
 

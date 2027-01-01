@@ -1,6 +1,6 @@
 # synthetic legacy fixture: enriched speech-env + utt identity, user hush
-10-20 14:20:51.400 [D] event=speech-env version=0.10.1 build=0.10.1(155) device=Google_Pixel_7_Android_14 profile=supertonic engine=supertonic voice=supertonic rate=1.0000 route=speaker volume=8/15 presenceGate=on utt=gen13 chunk= chunkIdx=0
-10-20 14:20:51.480 [D] supertonic chunk 44100 smp @44100Hz (20 ch) utt=gen13 chunk=gen13-c1 chunkIdx=1 profile=supertonic engine=supertonic voice=supertonic rate=1.0000 route=speaker volume=8/15 presenceGate=on
-10-20 14:20:51.490 [D] event=reply-end gen=13 reason=cancelled cause=hush
-10-20 14:20:51.500 [D] event=tts-stop gen=13 reason=hush utt=gen13 chunk= chunkIdx=0 profile=supertonic engine=supertonic voice=supertonic rate=1.0000 route=speaker volume=8/15 presenceGate=on
-10-20 14:20:51.510 [D] event=reveal-freeze reason=hush chars=9 of=40 utt=gen13 chunk= chunkIdx=0 profile=supertonic engine=supertonic voice=supertonic rate=1.0000 route=speaker volume=8/15 presenceGate=on
+10-20 14:20:51.400 [D] event=speech-env version=0.10.1 build=0.10.1(155) device=google_pixel_7_android_14 utt=gen13 chunk=- chunkIdx=0 profile=supertonic engine=supertonic voice=supertonic rate=1.0000 route=speaker volume=8/15 presenceGate=on
+10-20 14:20:51.480 [D] supertonic chunk 44100 smp @44100Hz (20 ch) utt=gen13 chunk=gen13-c1 chunkIdx=1 profile=supertonic engine=supertonic voice=supertonic rate=1.0000 route=speaker volume=8/15 presenceGate=on rmsActive=0.0500 gainDb=-6.02 activeMs=20 peakDbfs=-20.00 clip=0.0000
+10-20 14:20:51.490 [D] event=reveal-freeze gen=13 reason=hush chars=9 of=40 utt=gen13 chunk=- chunkIdx=0 profile=supertonic engine=supertonic voice=supertonic rate=1.0000 route=speaker volume=8/15 presenceGate=on
+10-20 14:20:51.500 [D] event=reply-end gen=13 reason=cancelled cause=hush utt=gen13 chunk=- chunkIdx=0 profile=supertonic engine=supertonic voice=supertonic rate=1.0000 route=speaker volume=8/15 presenceGate=on
+10-20 14:20:51.510 [D] event=tts-stop reason=hush msSinceBarge=40 cancelToSilenceMs=3 gen=13 utt=gen13 chunk=- chunkIdx=0 profile=supertonic engine=supertonic voice=supertonic rate=1.0000 route=speaker volume=8/15 presenceGate=on

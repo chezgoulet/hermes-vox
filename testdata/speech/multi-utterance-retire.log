@@ -1,0 +1,5 @@
+# synthetic legacy fixture: two utt-tagged utterances separated by tts-retire + new-utt chunk
+10-20 14:20:51.480 [D] supertonic chunk 4410 smp @44100Hz (60 ch) utt=gen20 chunk=gen20-c1 chunkIdx=1 profile=supertonic engine=supertonic voice=supertonic rate=1.0000 route=speaker volume=8/15 presenceGate=on rmsActive=0.0400 gainDb=-7.96 activeMs=100 peakDbfs=-28.00 clip=0.0000
+10-20 14:20:51.500 [D] event=tts-retire gen=20 chunks=1 ms=300 queued=1 wrote=1 full=true utt=gen20 chunk=gen20-c1 chunkIdx=1 profile=supertonic engine=supertonic voice=supertonic rate=1.0000 route=speaker volume=8/15 presenceGate=on
+10-20 14:20:51.510 [D] supertonic chunk 88200 smp @44100Hz (30 ch) utt=gen21 chunk=gen21-c1 chunkIdx=1 profile=supertonic engine=supertonic voice=supertonic rate=1.0000 route=speaker volume=8/15 presenceGate=on rmsActive=0.0500 gainDb=-6.02 activeMs=2000 peakDbfs=-20.00 clip=0.0000
+10-20 14:20:51.520 [D] event=tts-retire gen=21 chunks=1 ms=2100 queued=1 wrote=1 full=true utt=gen21 chunk=gen21-c1 chunkIdx=1 profile=supertonic engine=supertonic voice=supertonic rate=1.0000 route=speaker volume=8/15 presenceGate=on

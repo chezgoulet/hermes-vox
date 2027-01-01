@@ -3168,10 +3168,11 @@ class VoiceController(private val context: Context, private val session: HermesS
     private fun endReply(gen: Long, how: ReplyLedger.End, cause: String = "") {
         if (gen < 0L) return
         if (!replies.end(gen, how)) return
+        val env = speechEnvFields("gen$gen")
         when (how) {
-            ReplyLedger.End.CANCELLED -> VoxLog.d("event=reply-end gen=$gen reason=cancelled cause=$cause")
-            ReplyLedger.End.DONE -> VoxLog.d("event=reply-end gen=$gen reason=done")
-            ReplyLedger.End.FAILED -> VoxLog.d("event=reply-end gen=$gen reason=failed cause=$cause")
+            ReplyLedger.End.CANCELLED -> VoxLog.d("event=reply-end gen=$gen reason=cancelled cause=$cause$env")
+            ReplyLedger.End.DONE -> VoxLog.d("event=reply-end gen=$gen reason=done$env")
+            ReplyLedger.End.FAILED -> VoxLog.d("event=reply-end gen=$gen reason=failed cause=$cause$env")
         }
     }
 
@@ -3315,6 +3316,13 @@ class VoiceController(private val context: Context, private val session: HermesS
             chunkId = if (chunkIdx > 0) "$utterance-c$chunkIdx" else "",
         )
     }
+    /** Failure-isolated env fields for verdict-critical lines (never let logging break a turn). */
+    private fun speechEnvFields(utterance: String, chunkIdx: Int = 0): String =
+        try {
+            speechEnv(utterance, chunkIdx).fields()
+        } catch (_: Throwable) {
+            SpeechEnv.fallback("none", "none").withIds(utterance, chunkIdx).fields()
+        }
     private fun streamBegin(gen: Long = replyGen) {
         // #240 rule 3: an id that is already dead may not start a stream, even if a frame
         // for it is still on the wire. This is the "late frame cannot reopen it" gate.
@@ -3752,7 +3760,8 @@ class VoiceController(private val context: Context, private val session: HermesS
         frozenChars = at
         // #202: one of the three lines that decide a truncation report, so it is in the shared
         // log by default — it was dd(), so the exported log the issue asks for never had it.
-        VoxLog.d("event=reveal-freeze reason=$reason chars=$at of=${synchronized(cursorLock) { spokenSb.length }}")
+        VoxLog.d("event=reveal-freeze gen=$replyGen reason=$reason chars=$at of=${synchronized(cursorLock) { spokenSb.length }}" +
+            speechEnvFields("gen$replyGen"))
     }
 
     private fun bumpSpeakLevel() {
@@ -4146,7 +4155,8 @@ class VoiceController(private val context: Context, private val session: HermesS
         currentStream?.let { try { session.cancelStream(it) } catch (_: Exception) {} }
         currentStream = null
         endReply(replyGen, ReplyLedger.End.CANCELLED, reason)
-        VoxLog.d("event=tts-stop reason=$reason msSinceBarge=${if (bargeAt > 0L) android.os.SystemClock.uptimeMillis() - bargeAt else 0L} cancelToSilenceMs=$silentMs")
+        VoxLog.d("event=tts-stop reason=$reason msSinceBarge=${if (bargeAt > 0L) android.os.SystemClock.uptimeMillis() - bargeAt else 0L} cancelToSilenceMs=$silentMs gen=$replyGen" +
+            speechEnvFields("gen$replyGen"))
         releaseTurnGate(turnGen, reason)
     }
 

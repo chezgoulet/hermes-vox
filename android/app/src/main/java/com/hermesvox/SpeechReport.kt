@@ -47,7 +47,9 @@ object SpeechReport {
 
     /**
      * Build the copyable report. `log` may be the whole merged runtime log; only speech lines
-     * are kept, then bounded to the newest [maxLines] lines and [maxBytes] UTF-8 bytes.
+     * are kept, then bounded to the newest [maxLines] lines and [maxBytes] UTF-8 bytes **total,
+     * including the header, `truncated=` line and separator**. The header itself is always
+     * kept, so a caller passing a [maxBytes] smaller than the header cannot go below it.
      */
     fun build(
         header: SpeechHeader,
@@ -60,21 +62,25 @@ object SpeechReport {
         var dropped = maxOf(0, kept.size - maxOf(0, maxLines))
         val window = if (dropped > 0) kept.subList(dropped, kept.size) else kept
         var start = 0
-        fun body(): String = if (start >= window.size) "" else window.subList(start, window.size).joinToString("\n")
-        while (start < window.size && body().toByteArray(Charsets.UTF_8).size > maxBytes) {
+        fun render(): String {
+            val body = if (start >= window.size) "" else window.subList(start, window.size).joinToString("\n")
+            return buildString {
+                appendLine(MARKER)
+                appendLine(label("version", header.version.ifBlank { "unknown" }))
+                appendLine(label("build", header.build.ifBlank { "unknown" }))
+                appendLine(label("device", header.device.ifBlank { "unknown" }))
+                if (dropped > 0) appendLine("truncated=" + dropped)
+                appendLine("---")
+                if (body.isNotEmpty()) appendLine(body)
+            }.trimEnd()
+        }
+        var out = render()
+        while (start < window.size && out.toByteArray(Charsets.UTF_8).size > maxBytes) {
             start++
             dropped++
+            out = render()
         }
-        val text = body()
-        return buildString {
-            appendLine(MARKER)
-            appendLine(label("version", header.version.ifBlank { "unknown" }))
-            appendLine(label("build", header.build.ifBlank { "unknown" }))
-            appendLine(label("device", header.device.ifBlank { "unknown" }))
-            if (dropped > 0) appendLine("truncated=" + dropped)
-            appendLine("---")
-            if (text.isNotEmpty()) appendLine(text)
-        }.trimEnd()
+        return out
     }
 
     private fun label(name: String, value: String): String = name + ": " + value

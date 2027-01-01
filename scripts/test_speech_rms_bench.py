@@ -43,6 +43,23 @@ class Measurement(unittest.TestCase):
         self.assertEqual(silent["speech_active_rms"], 0.0)
         self.assertEqual(silent["gain_db"], srb.FLOOR_DB)
 
+    def test_pcm_is_rejected_not_misread_as_float32(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "en-synthetic.pcm"
+            p.write_bytes(b"\x01\x00\x02\x00" * 16)
+            with self.assertRaises(ValueError):
+                srb.read_audio(p)
+            schedule = srb.load_schedule(SCHEDULE)
+            result = srb.analyze(schedule, audio_dir=Path(d))
+            self.assertTrue(all(
+                u["audio"]["status"] == "missing-device-audio"
+                for u in result["numeric_results"]["per_utterance"]
+            ))
+            f32 = Path(d) / "probe.f32"
+            f32.write_bytes(b"\x00\x00\x00\x00" * 4)
+            samples, _ = srb.read_audio(f32)
+            self.assertEqual(len(samples), 4)
+
     def test_expected_duration_uses_effective_speed_and_fragment_floor(self):
         self.assertEqual(srb.expected_audio_s(3, 12.0, 2.0), 1.1)
         self.assertAlmostEqual(srb.expected_audio_s(60, 9.6, 0.56672), 11.028, places=2)

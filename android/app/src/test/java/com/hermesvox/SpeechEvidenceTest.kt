@@ -74,8 +74,9 @@ class SpeechEvidenceTest {
         assertTrue(lines.any { it == "truncated=1" })
         assertEquals("the newest three speech lines are kept",
             3, lines.count { it.contains("14:20:51.2") || it.contains("14:20:51.3") || it.contains("14:20:51.4") })
-        val tiny = SpeechReport.build(header, log, maxLines = 100, maxBytes = 80)
-        assertTrue(tiny.toByteArray(Charsets.UTF_8).size <= 200)
+        val tiny = SpeechReport.build(header, log, maxLines = 100, maxBytes = 260)
+        assertTrue("total report is bounded, header included",
+            tiny.toByteArray(Charsets.UTF_8).size <= 260)
         assertTrue(tiny.contains("truncated="))
         assertTrue(tiny.startsWith("vox-speech\n"))
     }
@@ -154,6 +155,30 @@ class SpeechEvidenceTest {
         assertEquals("synthesis", SpeechVerdicts.reduce(base.copy(audioSeconds = 4.0)).triage)
         // 6 s is above the 40% threshold: natural completion heard whole.
         assertEquals("heard-whole", SpeechVerdicts.reduce(base.copy(audioSeconds = 6.0)).triage)
+    }
+
+    @Test fun kotlin_grouping_matches_python_for_multi_utterance_and_lone_speak() {
+        val multi = File("../../testdata/speech/multi-utterance-retire.log").readLines()
+        assertEquals(
+            listOf("synthesis", "heard-whole"),
+            SpeechVerdicts.reduceLines(multi).map { it.triage },
+        )
+        val loneSpeak = listOf(
+            "10-20 14:20:51.100 [D] event=tts-speak engine=supertonic reason=stream chars=20 " +
+                "utt=gen1 chunk=gen1-c1 chunkIdx=1 profile=supertonic rate=1.0000",
+        )
+        assertTrue("a lone tts-speak starts no group",
+            SpeechVerdicts.reduceLines(loneSpeak).isEmpty())
+        val retireBoundary = listOf(
+            "10-20 14:20:51.100 [D] supertonic chunk 4410 smp @44100Hz (60 ch)",
+            "10-20 14:20:51.200 [D] event=tts-retire gen=1 chunks=1 ms=300 queued=1 wrote=1 full=true",
+            "10-20 14:20:51.300 [D] supertonic chunk 88200 smp @44100Hz (30 ch)",
+            "10-20 14:20:51.400 [D] event=tts-retire gen=2 chunks=1 ms=2100 queued=1 wrote=1 full=true",
+        )
+        assertEquals(
+            listOf("synthesis", "heard-whole"),
+            SpeechVerdicts.reduceLines(retireBoundary).map { it.triage },
+        )
     }
 
     @Test fun kotlin_reducer_agrees_with_the_legacy_fixtures() {

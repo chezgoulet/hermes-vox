@@ -152,4 +152,21 @@ EXPECTED = {
 for name, want in EXPECTED.items():
     got = [x[0] for x in tt.triage((FIXTURES / name).read_text().splitlines())]
     assert got == [want], (name, got, want)
+
+# Multi-utterance logs group by utt and by the retire boundary before the next chunk.
+multi = (FIXTURES / "multi-utterance-retire.log").read_text().splitlines()
+got = [x[0] for x in tt.triage(multi)]
+assert got == ["synthesis", "heard-whole"], got
+
+# The next chunk closes a retired group even when utt is unchanged.
+retire_boundary = v("""
+D supertonic chunk 4410 smp @44100Hz (60 ch)
+D event=tts-retire gen=1 chunks=1 full=true
+D supertonic chunk 88200 smp @44100Hz (30 ch)
+D event=tts-retire gen=2 chunks=1 full=true
+""")
+assert retire_boundary == ["synthesis", "heard-whole"], retire_boundary
+
+# A lone non-start event creates no reply group.
+assert v("D event=tts-speak engine=supertonic reason=stream chars=20 utt=gen1") == []
 print("truncation-triage self-test: OK")

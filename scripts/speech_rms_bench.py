@@ -110,7 +110,11 @@ def speech_active_measure(samples: list[float], sample_rate: int) -> dict:
 
 
 def read_audio(path: Path, sample_rate: int = 44100) -> tuple[list[float], int]:
-    """Read a mono WAV (16/32-bit PCM) or raw float32 little-endian file."""
+    """Read a mono WAV (16/32-bit PCM) or raw little-endian float32 `.f32` file.
+
+    `.pcm` conventionally means signed 16-bit PCM, so it is rejected rather than measured as
+    float32 garbage; render raw float audio as `.f32`.
+    """
     suffix = path.suffix.lower()
     if suffix == ".wav":
         with wave.open(str(path), "rb") as w:
@@ -139,13 +143,13 @@ def read_audio(path: Path, sample_rate: int = 44100) -> tuple[list[float], int]:
                 for i in range(0, len(floats) - ch + 1, ch)
             ]
         return floats, sr
-    if suffix in (".f32", ".pcm"):
+    if suffix == ".f32":
         vals = array.array("f")
         vals.frombytes(path.read_bytes())
         if sys.byteorder == "big":
             vals.byteswap()
         return [float(v) for v in vals], sample_rate
-    raise ValueError(f"unsupported audio file {path.name}; use .wav, .f32 or .pcm")
+    raise ValueError(f"unsupported audio file {path.name}; use .wav or .f32 (raw float32)")
 
 
 def expected_audio_s(chars: int, cps: float, speed: float) -> float:
@@ -243,7 +247,7 @@ def analyze(schedule: dict, audio_dir: Path | None = None,
                 files = [f32]
             else:
                 for i in range(len(chunks)):
-                    for ext in (".wav", ".f32", ".pcm"):
+                    for ext in (".wav", ".f32"):
                         p = audio_dir / f"{row['id']}__{i}{ext}"
                         if p.is_file():
                             files.append(p)
@@ -391,7 +395,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="speech-active RMS/gain bench handoff (#202/#635)")
     ap.add_argument("--schedule", default=str(SCHEDULE), help="exported #651 chunk schedule JSON")
     ap.add_argument("--audio-dir", help="optional dir with <id>.wav or <id>__<chunk>.wav/f32")
-    ap.add_argument("--sample-rate", type=int, default=44100, help="rate for raw .f32/.pcm files")
+    ap.add_argument("--sample-rate", type=int, default=44100, help="rate for raw .f32 files")
     ap.add_argument("--effective-speed", type=float, default=None,
                     help="override the schedule's worst effective speed")
     ap.add_argument("--json", metavar="PATH", help="write result JSON to PATH (- for stdout)")

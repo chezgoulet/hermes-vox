@@ -177,54 +177,60 @@ object SpeechVerdicts {
 
     /**
      * Reduce log lines grouped by utterance (the enriched `utt=`/`gen=` identity when present,
-     * otherwise the legacy rolling group the Python triage uses).
+     * otherwise the legacy rolling group the Python triage uses). The boundary rules mirror
+     * `scripts/truncation-triage.py` exactly:
+     *  - a chunk line closes the current group when a freeze/stop/end/retire was seen or the
+     *    line carries a different `utt=`;
+     *  - a `tts-retire` does not close immediately, so its reply's trailing `reply-end` still
+     *    belongs to it, but the next chunk starts a new group;
+     *  - an event line with a different `utt=` starts a new group;
+     *  - a non-start event (e.g. a lone `tts-speak`) opens no group when none is active.
      */
     fun reduceLines(lines: List<String>): List<SpeechVerdictResult> {
         val groups = ArrayList<SpeechVerdictFacts>()
         var cur: MutableFacts? = null
-        fun ensure() = cur ?: MutableFacts().also { cur = it }
         fun close() { cur?.let { groups += it.build() }; cur = null }
+        fun bind(kv: Map<String, String>): MutableFacts {
+            val utt = kv["utt"]
+            val active = cur
+            if (utt != null && utt.isNotBlank() && active != null &&
+                active.utteranceId.isNotBlank() && active.utteranceId != utt) close()
+            val f = cur ?: MutableFacts().also { cur = it }
+            if (utt != null && utt.isNotBlank()) f.utteranceId = utt
+            kv["profile"]?.let { f.profile = it }
+            kv["rate"]?.toDoubleOrNull()?.let { f.effectiveSpeed = it }
+            return f
+        }
         for (line in lines) {
             val chunk = CHUNK.find(line)
             if (chunk != null) {
+                val kv = parseKv(line)
+                val utt = kv["utt"]
+                val active = cur
+                if (active != null && (
+                        active.freezeHeard != null || active.stop != null || active.ended ||
+                            active.retireSeen ||
+                            (utt != null && utt.isNotBlank() && active.utteranceId.isNotBlank() &&
+                                utt != active.utteranceId)
+                        )
+                ) close()
+                val f = bind(kv)
                 val smp = chunk.groupValues[1].toLong()
                 val sr = chunk.groupValues[2].toLong()
                 val ch = chunk.groupValues[3].toInt()
-                val active = cur
-                if (active != null && (active.freezeHeard != null || active.stop != null || active.ended)) close()
-                val f = ensure()
                 if (sr > 0) {
                     f.chunks += 1
                     f.audioSeconds += smp.toDouble() / sr
                     f.textChars += ch
                 }
-                parseKv(line)["rate"]?.toDoubleOrNull()?.let { f.effectiveSpeed = it }
-                parseKv(line)["profile"]?.let { f.profile = it }
                 continue
             }
             if (!line.contains("event=")) continue
             val kv = parseKv(line)
             val ev = kv["event"] ?: continue
-            if (ev == "speech-env") {
-                val utt = kv["utt"].orEmpty()
-                if (cur != null && utt.isNotBlank() && cur!!.utteranceId.isNotBlank() && cur!!.utteranceId != utt) close()
-                val f = ensure()
-                if (utt.isNotBlank()) f.utteranceId = utt
-                kv["profile"]?.let { f.profile = it }
-                kv["rate"]?.toDoubleOrNull()?.let { f.effectiveSpeed = it }
-                continue
-            }
-            if (cur == null && ev in setOf("tts-stop", "reveal-freeze", "tts-retire", "reply-end",
-                    "tts-drain", "tts-drop", "tts-fail")) {
-                val f = ensure()
-                kv["utt"]?.let { f.utteranceId = it }
-                kv["profile"]?.let { f.profile = it }
-                kv["rate"]?.toDoubleOrNull()?.let { f.effectiveSpeed = it }
-            }
-            val f = ensure()
-            kv["utt"]?.let { if (it.isNotBlank()) f.utteranceId = it }
-            kv["profile"]?.let { f.profile = it }
-            kv["rate"]?.toDoubleOrNull()?.let { f.effectiveSpeed = it }
+            if (cur == null && ev !in EVENT_STARTS) continue
+            val f = bind(kv)
+            if (ev == "speech-env") continue
             when (ev) {
                 "tts-stop" -> if (line.contains("worker-break")) {
                     f.workerBreak = true
@@ -239,13 +245,13 @@ object SpeechVerdicts {
                 }
                 "tts-drain" -> f.drainResults += (kv["result"] ?: "unknown")
                 "reveal-freeze" -> {
-                    kv["chars"]?.toIntOrNull()?.let { f.freezeHeard = it }
-                    kv["of"]?.toIntOrNull()?.let { f.freezeTotal = it }
+                    f.freezeHeard = kv["chars"]?.toIntOrNull() ?: 0
+                    f.freezeTotal = kv["of"]?.toIntOrNull() ?: 0
                     f.freezeReason = kv["reason"]
                 }
                 "tts-retire" -> {
                     f.retireSeen = true
-                    kv["chunks"]?.toIntOrNull()?.let { f.retireChunks = it }
+                    f.retireChunks = kv["chunks"]?.toIntOrNull() ?: 0
                     f.chunksQueued = kv["queued"]?.toIntOrNull()
                     f.chunksWrote = kv["wrote"]?.toIntOrNull()
                     kv["full"]?.toBooleanStrictOrNull()?.let { f.retireFull = it }
@@ -269,6 +275,10 @@ object SpeechVerdicts {
 
     private val CHUNK = Regex("""\bchunk (\d+) smp @(\d+)Hz \((\d+) ch\)""")
     private val KV = Regex("""(\w+)=([^\s]+)""")
+    private val EVENT_STARTS = setOf(
+        "speech-env", "tts-stop", "reveal-freeze", "tts-retire", "reply-end",
+        "tts-drain", "tts-drop", "tts-fail",
+    )
 
     private fun parseKv(line: String): Map<String, String> =
         KV.findAll(line).associate { it.groupValues[1] to it.groupValues[2] }

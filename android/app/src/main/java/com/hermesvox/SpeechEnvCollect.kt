@@ -11,7 +11,24 @@ import android.os.Build
  * text from the user — tokens only.
  */
 object SpeechEnvCollect {
+    /** The version/build/device header is immutable for the process; read it once. */
+    @Volatile private var cachedHeader: SpeechHeader? = null
+
+    /** Presence model install is a file check; avoid repeating it per chunk while still
+     *  noticing an install/removal made while the app stays open. */
+    private const val PRESENCE_INSTALL_CACHE_MS = 30_000L
+    @Volatile private var cachedPresenceInstalled: Boolean? = null
+    @Volatile private var cachedPresenceInstalledAt = 0L
+
     fun header(context: Context): SpeechHeader {
+        cachedHeader?.let { return it }
+        synchronized(this) {
+            cachedHeader?.let { return it }
+            return buildHeader(context).also { cachedHeader = it }
+        }
+    }
+
+    private fun buildHeader(context: Context): SpeechHeader {
         val pkg = try { context.packageManager.getPackageInfo(context.packageName, 0) } catch (_: Throwable) { null }
         val name = pkg?.versionName?.orEmpty().orEmpty().ifBlank { "unknown" }
         val code = try {
@@ -28,6 +45,16 @@ object SpeechEnvCollect {
             )
         )
         return SpeechHeader(name, build, device)
+    }
+
+    private fun presenceInstalled(context: Context): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val cached = cachedPresenceInstalled
+        if (cached != null && now - cachedPresenceInstalledAt in 0 until PRESENCE_INSTALL_CACHE_MS) return cached
+        val installed = ModelCatalog.isInstalled(context, "gemma-e2b")
+        cachedPresenceInstalled = installed
+        cachedPresenceInstalledAt = now
+        return installed
     }
 
     fun capture(
@@ -102,7 +129,7 @@ object SpeechEnvCollect {
     fun presenceGateState(context: Context, prefs: android.content.SharedPreferences): String {
         val state = PresenceGate.state(
             enabled = PresenceGate.enabled(prefs),
-            installed = ModelCatalog.isInstalled(context, "gemma-e2b"),
+            installed = presenceInstalled(context),
             canStart = PresenceGate.modelCanStart,
         )
         return state.name.lowercase()
