@@ -64,12 +64,12 @@ instrument. A second device adds a column; it does not add a second table.
 Every cell is the log line that proves it, or `not run — <why>`. Filled rows live in
 `docs/BEHAVIOUR-MATRIX.md`; the first (2026-11-12, Pixel 7, `testing` `7d59e35`) is the pattern.
 
-**Connect** — mode × endpoint state:
+**Connect** — state × endpoint state:
 
-| Mode | HTTPS gateway | cleartext refused | wrong key | unreachable |
+| State | HTTPS gateway | cleartext refused | wrong key | unreachable |
 |---|---|---|---|---|
-| Realtime | | | | |
-| Enhanced Realtime | | | | |
+| Presence off | | | | |
+| Presence on | | | | |
 
 **Behaviour on the working endpoint:**
 

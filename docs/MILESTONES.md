@@ -8,7 +8,7 @@ What stays here is the meaning of a number, the alpha gate and its contents, and
 
 ## How versions mean things
 
-`0.9.x` is **beta**. `1.0` is **general availability**, and it arrives when the owner says so — not on a
+`0.x` is **beta**. `1.0` is **general availability**, and it arrives when the owner says so — not on a
 schedule.
 
 ```
@@ -17,7 +17,7 @@ MAJOR.MINOR.PATCH
 
 D56 (2026-12-16) retires the four-part version scheme. Each release advances the second component —
 `0.10.0`, `0.11.0`, `0.12.0` — and PATCH is reserved for fixes to a shipped release (`0.10.1`);
-`versionCode` rises by exactly one per cut. The 0.10.0 line shipped as `versionCode` 152; the tree is preparing the `0.10.1` patch (`versionCode` 153). The
+`versionCode` rises by exactly one per cut. The 0.10.0 line shipped as `versionCode` 152, the 0.10.1 patch as `versionCode` 153; the tree is preparing `0.11.0` (`versionCode` 154). The
 0.9.1 line shipped as four-part point releases — `0.9.1.1` and `0.9.1.2` (the profile list read as
 agents write it), `0.9.1.3` (the cleanup cut), `0.9.1.4` (the call back on the speaker) — each with its
 `docs/RELEASE-<version>.md`.
@@ -78,7 +78,7 @@ detector (`#45`) will return with its own enrolment.
 
 ## Labels, and what they mean
 
-- **`milestone/0.9.x`** — in that release's scope, assigned from `ROADMAP.md` and never by drift.
+- **`milestone/<release>`** — in that release's scope, assigned from `ROADMAP.md` and never by drift.
 - **`milestone/future`** — recorded, not scheduled, and the issue says why it is not scheduled.
 - **`good first issue`** — bounded, reviewable, and nobody is already on it.
 - **`awaiting-reporter`** — a reporter's confirmation is wanted. It never holds a release (D47): the

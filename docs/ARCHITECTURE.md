@@ -29,13 +29,13 @@ long-term memory, skills and identity. The two halves meet on one exchange at a 
 - **A session** is one conversation as the host files it. The `/sessions` command lists and adopts
   one.
 - **An approval** is the gateway's request for consent before a consequential action.
-- **The alpha gate** is the one switch that opens unfinished feature sets.
+- **The alpha gate** is the one switch that opens the unfinished feature set.
 
 ## What you need
 
 To run the pieces this document describes you need a Hermes gateway with its endpoint and
 `API_SERVER_KEY`, an Android phone (API 24 or later), the three required on-device models
-(Silero VAD, Supertonic, Whisper base.en), and a network route between the phone and the gateway.
+(Silero VAD, Piper en-US, Whisper base.en), and a network route between the phone and the gateway.
 A tailnet is a private network run by a mesh VPN; Tailscale is the one whose addresses the
 phone's servers bind to. For Presence you also need the Gemma 4 E2B model and a phone with 8 GB
 of memory. For file offers you need Tailscale on the phone, because the file server binds only
@@ -133,22 +133,24 @@ state beyond the events the gateway streams.
 
 ## 4. Speech out — on the phone
 
-Supertonic 3 (ten voices, 44.1 kHz) is the default on-device voice while experimental when it is
-installed; Piper (en-US and the French voices) is selectable and the fallback, and the system voice
-is the fallback when no on-device model is installed. sherpa-onnx 2.0.4 keeps the Piper VITS path
-but no longer links espeak-ng, so Piper phonemes come from a side-by-side GPL-3.0 espeak-ng
-phonemizer (`libpiper_phonemize.so`, built from pinned source). The voice leg acquires one engine at a time
-(`TtsEngineHost`). For Supertonic the reply is cut into sentence-preferred chunks by the
-compiled profile-driven `SpeechChunker` (24-char first piece, bounded growth to 60 chars, a
-17 s profile-sized track); Piper stays on the legacy clause-sized `StreamTextChunker` until its
-own profile lane lands. Chunks are handed to the engine as they arrive; a barge-in cuts the
-audio and stops the chunk being played. Delivery follows the caller's mood as Presence heard it (`VoiceMood`:
-speed and pause length). `SpeechRate` defines the single per-profile `speech_rate` axis
-(0.7–2.0, 0.1 steps, default 1.0): the Settings Delivery picker moves this axis together with the
-`voice` register, Supertonic composes user × mood × provider base, Piper composes user × base with
-no mood term, and System TTS composes user × base with the register's pitch and no mood term.
-Provider bases and limits stay with the future per-provider profile (#651). `SpeechCursor` locks
-the on-screen words to what has actually been spoken.
+Piper (en-US and the French voices) and Supertonic 3 (ten voices, 44.1 kHz) are both supported
+on-device voices. Supertonic 3 is the default on-device voice when installed while experimental and the
+default once out of experimental; Piper is selectable and the fallback,
+and the system voice is the fallback when no on-device model is installed. sherpa-onnx 2.0.4
+keeps the Piper VITS path but no longer links espeak-ng, so Piper phonemes come from a
+side-by-side GPL-3.0 espeak-ng phonemizer (`libpiper_phonemize.so`, built from pinned source).
+The voice leg acquires one engine at a time (`TtsEngineHost`). For Supertonic the reply is cut
+into sentence-preferred chunks by the compiled profile-driven `SpeechChunker` (24-char first
+piece, bounded growth to 60 chars, a 17 s profile-sized track); Piper stays on the legacy
+clause-sized `StreamTextChunker` until its own measured profile lands. Chunks are handed to the
+engine as they arrive; a barge-in cuts the audio and stops the chunk being played. Delivery
+follows the caller's mood as Presence heard it (`VoiceMood`: speed and pause length).
+`SpeechRate` defines the single per-profile `speech_rate` axis (0.7–2.0, 0.1 steps, default 1.0):
+the Settings Delivery picker moves this axis together with the `voice` register (Natural 1.0,
+Bright 1.1, Deep 0.9), Supertonic composes user × mood × provider base, Piper composes user ×
+base with no mood term, and System TTS composes user × base with the register's pitch and no
+mood term. The compiled profiles live in `TtsProfile` (`TtsProfiles`); `SpeechCursor` locks the
+on-screen words to what has actually been spoken.
 
 A barge-in runs one cut path: it stops audio, cancels the turn, releases the turn gate, and on the
 runs route stops the run on the gateway. The interrupting words are kept from their onset with
@@ -213,23 +215,25 @@ host root, lists what the key can see, and adopts one by setting the `session_id
 runs. The transcript stays the host's; another surface may be writing it while the phone reads it.
 The phone keeps a bounded in-memory scrollback, not a stored history.
 
-The **alpha gate** (`AlphaGate`) has one master switch, off on a fresh install. Three sets are
-selected individually: **Presence**, **Continuous listening** and **Turn-taking**.
-A set runs only when the master is on and that set is selected. Continuous listening also requires
-Presence, because it is how the being hears.
+The **alpha gate** (`AlphaGate`) has one master switch, off on a fresh install. Its one set is
+**Presence**, selected on its own. **Continuous listening** and **turn-taking** are Presence's
+settings in Hearing, not separate alpha sets or toggles: they run only when the master is on and
+Presence is allowed. The old continuous-listening-requires-Presence dependency is structural now
+because both settings belong to Presence.
 
 The master switch is the row immediately above **the alpha block** at the end of Settings. The
-block has one row — Presence (`AlphaBlock`). Continuous listening and Turn-taking
-are switches inside Hearing, gated by their own sets. With the master off every alpha surface is
-dimmed and unreachable. Quiet calls is not a set: it is its own switch in Hearing, off by default.
-Set Digital Assistant to Hermes Vox is an ordinary Settings row, reachable with the master off; it
-asks Android for the role and grants nothing itself. The wake word preview and its enrolment screen
-were removed in 0.10.0; no detector ships. Sessions and profile switching are outside the gate and
-available on every install.
+block has one row — Presence (`AlphaBlock`). Continuous listening and turn-taking are switches
+inside Hearing, dimmed with Presence and gated by the same set. With the master off every alpha
+surface is dimmed and unreachable. Quiet calls is not a set: it is its own switch in Hearing, off
+by default. Set Digital Assistant to Hermes Vox is an ordinary Settings row, reachable with the master off;
+it asks Android for the role and grants nothing itself. The wake word preview and its
+enrolment screen were removed in 0.10.0; no detector ships. Sessions and profile switching are
+outside the gate and available on every install.
 
 **It cannot** create a profile or edit one on the host. It cannot run an alpha set with the
-master off, and it cannot run continuous listening without Presence. It cannot wake on a phrase:
-the preview and its enrolment screen were removed in 0.10.0 and no detector ships.
+master off, and it cannot run continuous listening or turn-taking without Presence. It cannot
+wake on a phrase: the preview and its enrolment screen were removed in 0.10.0 and no detector
+ships.
 
 ## 9. Files — share with agent
 

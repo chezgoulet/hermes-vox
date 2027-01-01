@@ -740,4 +740,13 @@
     <string name="hv_server_cert_error_untrusted">Este teléfono no confía en el certificado del servidor. Si viene de tu propia CA o es autofirmado, añádelo en Certificado del servidor.</string>
     <string name="hv_server_cert_row_summary">%1$s · certificado del servidor propio</string>
     <string name="hv_server_cert_row_summary_reason">%1$s · certificado del servidor propio (%2$s)</string>
+    <string name="hv_release_0_11_0_1">Se retiran las herramientas del teléfono: el agente ya no puede poner temporizadores, leer contactos o un calendario ni actuar en el teléfono a través de Vox. Una actualización borra el token anterior, las opciones, el historial y el acceso a carpetas, y conserva las notas guardadas; compartir archivos y las tarjetas de aprobación del agente siguen funcionando.</string>
+    <string name="hv_release_0_11_0_2">La app dice lo que es: una app independiente, no hecha por Nous Research ni afiliada a ellos, en la primera pantalla, en Acerca de y en el texto de la tienda.</string>
+    <string name="hv_release_0_11_0_3">Funciones alfa tiene un solo conjunto, Presencia. La escucha continua y el turno de palabra son ahora sus ajustes en Audición, no interruptores alfa separados.</string>
+    <string name="hv_release_0_11_0_4">Inglés, francés y español: la app sigue el idioma del teléfono por defecto o una elección explícita, y la interfaz, las listas de intenciones de voz, el reconocimiento y las comprobaciones de voz siguen la misma configuración regional. Es una cobertura preliminar, no una revisión lingüística completa.</string>
+    <string name="hv_release_0_11_0_5">Piper y Supertonic 3 son compatibles. Supertonic 3 es la voz predeterminada en el dispositivo mientras es experimental y lo será una vez fuera de experimental; Piper se puede seleccionar y sirve de respaldo, y la voz del sistema es el respaldo sin modelo de voz en el dispositivo.</string>
+    <string name="hv_release_0_11_0_6">Supertonic 3 divide las respuestas en fragmentos conscientes de las frases con un perfil por proveedor, mientras Piper sigue con el divisor antiguo. Un único eje de velocidad por perfil ajusta Natural 1.0, Bright 1.1 y Deep 0.9 en Supertonic, Piper y la síntesis del sistema.</string>
+    <string name="hv_release_0_11_0_7">Una CA privada o un certificado de servidor puede confiarse para un solo origen HTTPS con aprobación SHA-256, y la aprobación se borra cuando cambia la dirección.</string>
+    <string name="hv_release_0_11_0_8">Presencia sigue desactivada por defecto y experimental; la captura continua y el punto final provisional están cableados detrás y esperan evidencia en dispositivo.</string>
+    <string name="hv_release_0_11_0_title">Más pequeño y honesto</string>
 </resources>

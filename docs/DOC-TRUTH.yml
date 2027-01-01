@@ -40,10 +40,10 @@
   match: 'DEFAULT_MASTER\s*=\s*false'
 
 - id: version-name
-  says: "0.10.1"
+  says: "0.11.0"
   doc: docs/MILESTONES.md
   file: android/app/build.gradle
-  match: 'versionName\s+"0\.10\.1"'
+  match: 'versionName\s+"0\.11\.0"'
 
 - id: claim-guard-every-lane
   says: "false-action-claim"

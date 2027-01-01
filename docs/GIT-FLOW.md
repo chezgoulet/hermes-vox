@@ -4,16 +4,21 @@ the maintainer's flow, verbatim in intent:
 
 - **`main`** — always deployable/buildable. Releases are cut from `main` ONLY.
 - **`testing`** — the integration branch. Features branch OFF `testing` and
-  merge INTO `testing`. Every merge into `testing` produces a **nightly**
-  build (below).
+  merge INTO `testing`. Every merge into `testing` produces a **rolling**
+  release (formerly the nightly/testing channel; below).
 - **Releases** — when `testing` is satisfied and known good, it merges into
   `main` and a versioned release is cut per `docs/RELEASE-PROCESS.md`
-  (signed APK + `SHA256SUMS`, `gh release create`, notes doc).
+  (signed APK + `SHA256SUMS`, `gh release create`, notes doc). A stable release is
+  first published as a **candidate** and ships when three testers on different
+  phones approve, or after seven days, whichever comes first; with no reports the
+  note says *not independently tested*, and urgent fixes skip the wait (ROADMAP rule 5).
 
-## Nightlies (the new piece)
+## Rolling releases (formerly nightlies)
 
 A GitHub Action fires on every push to `testing` and publishes a **prerelease**
-tagged `nightly-YYYYMMDD-HHMMSS-<sha>` with the signed APK attached. It is two
+tagged `nightly-YYYYMMDD-HHMMSS-<sha>` with the signed APK attached; the channel is
+**Rolling** in user-facing language, while the workflow and legacy tag prefix keep the
+nightly names until CI is renamed. It is two
 workflows on purpose: `.github/workflows/nightly-unsigned-build.yml` runs the pushed
 code with no secrets and uploads an unsigned APK, and `.github/workflows/nightly-sign.yml`
 signs it. The signer is triggered by `workflow_run`, which GitHub resolves against the
@@ -25,12 +30,12 @@ Rules:
   become the repo's "Latest" release; the release track from `main` stays
   authoritative.
 - Obtainium picks them up via the repo's existing "include prereleases"
-  pattern — so the nightly track and the release track are independently
-  installable from the same repo.
+  pattern — so the rolling and stable tracks are independently installable from
+  the same repo.
 - Nightlies are signed with the SAME release key as point releases
   (keystore restored in CI from an age-encrypted blob + repo secret), so a
   nightly installs over a release without uninstalling.
-- If the gate is red, the nightly build FAILS — nothing is published. A red
+- If the gate is red, the rolling build FAILS — nothing is published. A red
   testing branch is loud, not silent.
 
 ## The gate serialises per host, not per worktree
@@ -56,8 +61,9 @@ silence.
 2. PRs / merges target `testing`, never `main` directly.
 3. Version bumps happen on the feature branch BEFORE merge (the mislabeled-
    release trap — see the build-harness reference).
-4. Merge to `testing` → the nightly Action builds + publishes (or fails loudly).
+4. Merge to `testing` → the rolling Release Action builds + publishes (or fails loudly).
 5. `testing` → `main` merge is a deliberate, human-timed act (release time):
-   bump versionCode/versionName first, gate, merge, cut the release, tag.
+   bump versionCode/versionName first, gate, merge, publish the stable release as a
+   candidate, run the candidate gate, then tag/mark stable per `docs/RELEASE-PROCESS.md`.
 6. Hotfixes: branch from `main` (if a release is broken in the field), fix,
    PR to `main` AND cherry-pick to `testing` — the flow's hotfix lane.

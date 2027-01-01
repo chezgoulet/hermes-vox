@@ -17,9 +17,9 @@ Repo: https://github.com/chezgoulet/hermes-vox.git
 Binaries: https://github.com/chezgoulet/hermes-vox/releases/download/v%v/hermes-vox-%v.apk
 
 Builds:
-  - versionName: 0.9.1
-    versionCode: 147
-    commit: v0.9.1
+  - versionName: 0.10.1
+    versionCode: 153
+    commit: v0.10.1
     subdir: android/app
     # third_party/sherpa-onnx: the speech runtime's source, pinned by the superproject commit.
     submodules: true
@@ -54,8 +54,8 @@ AllowedAPKSigningKeys: 8be7feed8a6135d3d2df8fd51598517dabd4b14ea16a1a02b00c10ea4
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$
-CurrentVersion: 0.9.1
-CurrentVersionCode: 147
+CurrentVersion: 0.10.1
+CurrentVersionCode: 153
 
 MaintainerNotes: |
   The app's own native code is the sherpa-onnx speech runtime plus Piper's GPL-3.0 espeak-ng
@@ -88,7 +88,7 @@ MaintainerNotes: |
   --build-id=none, so it is byte-identical across build directories and clones. Our
   release is built the same way (NDK r28c, this script, the unsigned path signed after),
   and AllowedAPKSigningKeys is the SHA-256 of the certificate on the published APKs
-  (apksigner verify --print-certs, v0.9.0.3).
+  (apksigner verify --print-certs, v0.10.1).
 
   hermesvox.unsigned is the build's unsigned path (scripts/repro-check.sh uses it too):
   a release build without our keystore fails on purpose rather than falling back to a

@@ -29,7 +29,16 @@ internal data class ReleaseNote(
     val title: String,
     val bullets: List<String>,
     val alerts: List<ReleaseAlert> = emptyList(),
-)
+    /** Localised title and bullet string resources; when present these replace the literals. */
+    val titleRes: Int = 0,
+    val bulletRes: List<Int> = emptyList(),
+) {
+    fun resolvedTitle(resources: android.content.res.Resources): String =
+        if (titleRes != 0) resources.getString(titleRes) else title
+
+    fun resolvedBullets(resources: android.content.res.Resources): List<String> =
+        if (bulletRes.isNotEmpty()) bulletRes.map { resources.getString(it) } else bullets
+}
 
 internal object ReleaseNotes {
 
@@ -46,6 +55,24 @@ internal object ReleaseNotes {
     fun forVersion(versionCode: Int): ReleaseNote? = ENTRIES.firstOrNull { it.versionCode == versionCode }
 
     val ENTRIES: List<ReleaseNote> = listOf(
+        ReleaseNote(
+            versionCode = 154,
+            versionName = "0.11.0",
+            title = "0.11.0",
+            bullets = listOf("0.11.0"),
+            titleRes = R.string.hv_release_0_11_0_title,
+            bulletRes = listOf(
+                R.string.hv_release_0_11_0_1,
+                R.string.hv_release_0_11_0_2,
+                R.string.hv_release_0_11_0_3,
+                R.string.hv_release_0_11_0_4,
+                R.string.hv_release_0_11_0_5,
+                R.string.hv_release_0_11_0_6,
+                R.string.hv_release_0_11_0_7,
+                R.string.hv_release_0_11_0_8,
+            ),
+        ),
+
         ReleaseNote(
             versionCode = 153,
             versionName = "0.10.1",

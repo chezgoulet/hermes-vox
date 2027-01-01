@@ -30,15 +30,16 @@ is true. **The being** is the voice you hear on the phone: the soul's output, de
   the first time a call needs one; a call with no valid VOX.md for the active profile runs without
   Presence rather than speaking a stale or generic soul.
 - **The alpha gate open.** **Alpha features** is one master switch immediately above the alpha
-  block at the end of Settings, off by default. A **set** is one unfinished feature behind it; a set
-  runs only when the master is on and that set is selected. Presence is the first set, and its own
-  switch still has to be on. On a fresh install nothing alpha runs. The Presence bundle stays
-  default-off until device evidence (D68, 2026-12-30).
+  block at the end of Settings, off by default. A **set** is one unfinished feature behind it; the
+  one set is Presence, and a set runs only when the master is on and Presence is selected.
+  Presence's own switch still has to be on. On a fresh install nothing alpha runs. The Presence
+  bundle stays default-off until device evidence (D68, 2026-12-30).
 
-Continuous listening belongs to Presence: it is how the being hears the call, so its set requires
-the Presence set. Turn-taking's acknowledgements also need continuous listening; its interruption
-classification does not. Taking either set is optional: Presence without them speaks its greeting,
-the beat and its working lines, and does not hear live partials or classify an interruption.
+Continuous listening is Presence's setting in Hearing: it is how the being hears the call, and it
+runs only while Presence is allowed. Turn-taking is Presence's other setting; its acknowledgements
+also need continuous listening, while its interruption classification does not. Taking either
+setting is optional: Presence without them speaks its greeting, the beat and its working lines,
+and does not hear live partials or classify an interruption.
 
 ## How it works, in the order a call meets it
 
@@ -53,8 +54,8 @@ label, no degraded pill; the Settings row says what is missing.
 
 ### It hears continuously
 
-**Continuous listening** is the set that keeps the microphone and the streaming recogniser open
-for the whole call (`ContinuousCapture`). Two things change from the ordinary turn loop:
+**Continuous listening** is Presence's setting that keeps the microphone and the streaming
+recogniser open for the whole call (`ContinuousCapture`). Two things change from the ordinary turn loop:
 
 1. The live recogniser stream is fed and its partial read every **100 ms**, starting at the
    utterance's first sample, instead of once per 900 ms.
@@ -129,8 +130,8 @@ everything: once its first text or audio is live, no further aside is delivered.
 ### While you are still talking
 
 A **backchannel** is a listening sound — "mm-hm", "right", "go on" — that acknowledges without
-asking anything. With continuous listening and the turn-taking set, the phone may play one recorded
-nonverbal clip while you talk. It never synthesises words for this. Every condition must hold: you
+asking anything. With continuous listening and Presence's turn-taking setting, the phone may play
+one recorded nonverbal clip while you talk. It never synthesises words for this. Every condition must hold: you
 have been talking for at least 6 s; the pause is between 250 ms and the smaller of 500 ms and 60%
 of the turn-ending silence; the live hypothesis does not read as finished; the rate allows it; and
 nothing else is sounding. The rate is **Sparse** by default (one every 20 s, at most 2 a minute),
@@ -153,8 +154,9 @@ happens next depends on what you said, and that is **overlap** classification (`
 | a full sentence | `NEW_TURN` | a new turn is answered, carrying the interruption mark so the mind may resume |
 
 An empty or unreadable carry classifies as `BARGE`, the cheaper error: stop and listen, never a
-turn built from nothing. This classification runs only with the **turn-taking** set. Without it,
-every carried utterance is a new turn, as it was before the set existed. Separately, the **semantic
+turn built from nothing. This classification runs only with Presence's **turn-taking** setting.
+Without it, every carried utterance is a new turn, as it was before the setting existed.
+Separately, the **semantic
 barge** switch decides whether an interruption cancels the mind's work or is held as a
 backchannel; with it off, every interruption cancels the work.
 
@@ -176,7 +178,7 @@ a hang-up is not an interruption and leaves no mark. For a listening sound, the 
 mind to continue from exactly the cut; if there was nothing left to say, no turn is sent. The
 directive quotes at most 160 characters of what you heard and 400 of what you did not, so it places
 the cut without replaying the answer. The mark and the overlap classification both belong to the
-turn-taking set; with it off, a barge leaves no mark.
+turn-taking setting; with it off, a barge leaves no mark.
 
 ### What it may say, and what it must never claim
 
@@ -244,7 +246,8 @@ is the release's measure of Presence; it gates nothing by itself.
 
 ## What it writes, sends or changes
 
-- **Settings.** The alpha master and the Presence set; the Presence switch; whether the soul narrates
+- **Settings.** The alpha master and the Presence set; the Presence switch; its continuous
+  listening and turn-taking settings in Hearing; whether the soul narrates
   at all (Soul narration); its narration voice (`silent`, `sounds`, `spoken`); the register; whether
   it hears the caller's audio; the semantic barge scope; the reasoning effort for voice turns
   (default `low`).
@@ -275,12 +278,12 @@ is the release's measure of Presence; it gates nothing by itself.
   supported, and a first load that fails switches the Presence set off and says so.
 - It cannot hear live partials without continuous listening, and cannot judge a semantic endpoint
   without those partials. Without them, the fixed pause ends the turn and no acknowledgement can
-  fire; an acknowledgement also needs the turn-taking set.
+  fire; an acknowledgement also needs Presence's turn-taking setting.
 - It cannot commit a provisional snapshot to the mind: `PROVISIONAL` only starts an internal
   bounded tail decode on a copy, and resumed speech discards it. It also cannot make a semantic
   endpoint without continuous listening; the English/French word list is a heuristic, not a field
   model.
-- It cannot classify an interruption without the turn-taking set; without it, anything carried
+- It cannot classify an interruption without Presence's turn-taking setting; without it, anything carried
   into the next segment becomes a turn.
 - It cannot resume after two minutes, across a process death, or more than once: there is one
   mark, used once.

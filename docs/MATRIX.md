@@ -19,9 +19,9 @@ Per device (Android version in the header), per state (Presence off, Presence on
 | cues × ringer | normal / vibrate / silent / DND | `event=cue … action=… reason=…` |
 | headset route | Bluetooth headset mid-call | `event=audio-route` / `event=comm-route` |
 
-## 0.9.1
+## 0.11.0 candidate
 
-| Case | Pixel 7 · Realtime | Pixel 7 · Enhanced | Pixel 9 · Realtime | Pixel 9 · Enhanced |
+| Case | Pixel 7 · Presence off | Pixel 7 · Presence on | Pixel 9 · Presence off | Pixel 9 · Presence on |
 |---|---|---|---|---|
 | HTTPS gateway | pending | pending | pending | pending |
 | cleartext refused | pending | pending | pending | pending |

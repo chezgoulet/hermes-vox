@@ -76,6 +76,11 @@ queued for the next walkthrough, and the release document saying so. **ADOPTED, 
 replacing the fixed reply window adopted earlier the same day.** Three of the first release's five items
 were waiting on other people, which is not a scope, it is a hope.
 
+**Amended 2026-12-21 (D60).** Stable releases are first published as a **candidate** and ship
+when three testers on different phones approve, or after seven days, whichever comes first. With
+no reports the release note says *not independently tested*. Urgent fixes skip the wait. The
+rolling channel (formerly nightlies/testing) remains automated and is not a stable release.
+
 **Why readiness and not the calendar.** This was the owner's decision on
 2026-11-11, taken against Torc's recommendation of an 18th/25th/29th/1st month —
 recorded here so that a later reader does not re-propose a calendar as if it had

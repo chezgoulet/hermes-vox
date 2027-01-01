@@ -66,7 +66,7 @@ not a measurement, and a comparison nobody ran is not a gate. Two commands:
 ```sh
 # 1. The row. An exported log from the candidate, taken gate-off on a fresh install
 #    (whisper-base, 900 ms partials, 800 ms VAD silence — the configuration a new user runs).
-python3 scripts/baseline-report.py --json --label "0.9.2 rc1, gate off, fresh install" log.txt > cand.json
+python3 scripts/baseline-report.py --json --label "0.11.0 candidate, gate off, fresh install" log.txt > cand.json
 
 # 2. The comparison. base.json is the previous release's row, taken the same way.
 python3 scripts/baseline-diff.py base.json cand.json
@@ -105,10 +105,10 @@ and one set of rows is compared only with enough samples:
 
 **The cold row has no 0.9.1.4 baseline, and this document does not pretend otherwise.**
 `ColdFrame` — the app's own `event=lat label=cold metric=first-frame` line — merged into
-`testing` after `v0.9.1.4` was tagged, so that release's log cannot carry it. At the 0.9.2 cut
-the row is recorded on the candidate and marked **pending** with a card (D47); it becomes
-judgeable at the cut after. `am start -W`'s TotalTime is recorded beside it as context and is
-not the same measurement — it is the launcher's clock, not the app's first frame.
+`testing` after `v0.9.1.4` was tagged, so that release's log cannot carry it. At the first cut
+whose baseline carries the cold row, the row is recorded and marked **pending** with a card
+(D47); it becomes judgeable at the cut after. `am start -W`'s TotalTime is recorded beside it
+as context and is not the same measurement — it is the launcher's clock, not the app's first frame.
 
 ## The regression set — twelve paths, every cut
 
@@ -120,7 +120,8 @@ Each names the thing that proves it. "Device" means a human, because the bench c
    `event=lat label=cold metric=first-frame ms=…` row (`ColdFrame`), both printed by
    `regression-smoke.sh start`. Judged by `scripts/baseline-diff.py` against the previous
    release's gate-off row **once that row carries it** — `v0.9.1.4` predates `ColdFrame`, so at
-   the 0.9.2 cut the number is recorded and the judgement is marked pending with a card (D47).
+   the first cut whose baseline carries the cold row, the number is recorded and the judgement
+   is marked pending with a card (D47).
 3. **A call reaches green** — gateway, hearing and voice all ready; the readiness overlay clears.
    Proves: the gate's own states and `event=tts-ready`.
 4. **A short reply speaks and ends promptly** — the #538 class. Proves:

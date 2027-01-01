@@ -77,8 +77,8 @@ this file uses, and what each one is in this app:
 | **Approval** | A sign-off the gateway asks for before a consequential step runs; the phone raises it as a card and accepts a tap or a spoken answer | (android/app/src/main/java/com/hermesvox/core/Approval.kt `class ApprovalGate`) |
 
 **Presence** is the layer that gives the agent a body and a voice on the phone — on by
-default, and switchable off: an on-device Gemma 4 E2B model, the mirrored `VOX.md`, the
-being and its asides
+default inside the Alpha gate, and switchable off: an on-device Gemma 4 E2B model, the
+mirrored `VOX.md`, the being and its asides
 (docs/DECISIONS.md `## D16 — There is one product, and presence is a layer on it`). It is an expression layer, never a second brain
 (docs/ARCHITECTURE.md `It is expression, never authority`).
 
@@ -106,7 +106,7 @@ so. If a capability is absent from this table, read section 3 before saying the 
 
 **The shape of a call, so the rest makes sense.** A turn begins when VAD decides the person has
 started speaking, ends when it decides they have stopped (or when the recogniser's partial reads as
-finished and the continuous-listening set is on), is sent to the gateway as text, and comes back as
+finished and Presence's continuous-listening setting is on), is sent to the gateway as text, and comes back as
 a streamed reply that is spoken sentence by sentence while the words reveal in step with the voice.
 A person can interrupt at any point: the stream is cancelled rather than left running, and the
 words spoken over the reply are kept as the next turn.
@@ -159,8 +159,8 @@ answer. State it plainly, in these words; none of them is a bug report.
   that the turn has finished, and the streaming recogniser is a separate opt-in arm
   (docs/ARCHITECTURE.md `Recognition is batch: it sees a finished utterance.`).
 - **No model for the end of a turn.** The default endpoint is a silence constant: 800 ms
-  (docs/ARCHITECTURE.md `the normal 800 ms silence endpoint runs`). With the continuous-listening
-  set on, a finished-sentence judgement over the recogniser's own partial can end the turn sooner
+  (docs/ARCHITECTURE.md `the normal 800 ms silence endpoint runs`). With Presence's continuous-listening
+  setting on, a finished-sentence judgement over the recogniser's own partial can end the turn sooner
   — a rule, not a second model, and never a promise that the turn is over.
 - **No emotion in the voice.** Mood moves speed and pauses only; Supertonic has no emotion
   control (docs/ARCHITECTURE.md `mood moves only speed and pauses`).
@@ -186,7 +186,7 @@ answer. State it plainly, in these words; none of them is a bug report.
 | 3a | STT alternative | **remote** | optional OpenAI-compatible server; audio is POSTed to the URL the user typed | (android/app/src/main/java/com/hermesvox/RemoteStt.kt `audio never leaves the`) |
 | 3b | STT alternative | **remote (platform)** | Android `SpeechRecognizer`; the device's provider may process audio off-device — do not call it local | (android/app/src/main/java/com/hermesvox/VoiceController.kt `createSpeechRecognizer`) |
 | 4 | The mind | **remote** | your Hermes gateway: `POST /v1/runs` by default (a body `session_id` continues the conversation), falling back to `POST /v1/responses` on a 404, chained by `previous_response_id` | (docs/ARCHITECTURE.md `Only an admission that answers **404** falls back to this route, once.`) (android/app/src/main/java/com/hermesvox/core/HermesSession.kt `* previous_response_id on the next turn.`) |
-| 5 | TTS | on-device | Supertonic 3 (default when installed, experimental — may drop words; under investigation), Piper (selectable and fallback — most consistent in the field), or the System voice as fallback | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `fun defaultTtsOf(`) |
+| 5 | TTS | on-device | Piper (recommended, selectable and fallback — most consistent in the field) and Supertonic 3 (experimental, default when installed and the default once out of experimental), or the System voice as fallback | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `fun defaultTtsOf(`) |
 | 6 | Presence (optional) | on-device | Gemma 4 E2B via LiteRT-LM on the GPU; speaks asides in the agent's mirrored voice | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `ModelSpec("gemma-e2b", "Gemma 4 E2B (presence)", "express", "gemma-4-E2B-it.litertlm", 2481.8,`) |
 | 7 | Avatar + words | on-device | GPU-drawn being and the speech-locked crawl | (docs/ARCHITECTURE.md `6,000 stateless particles`) |
 
@@ -379,7 +379,7 @@ the section's own refusal cannot disagree.
 | Extra noise suppression | `ns_extra` | true | Adds a platform `NoiseSuppressor` on the record session | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `set_ns_extra`) |
 | Streaming partial transcripts | `partial_stt` | true | Runs partial decoding to end a turn early on a finished-sounding pause | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `set_partial_stt`) |
 | Voice-call echo routing | `tts_voice_usage` | **false** | On: playback uses the voice-communication usage so the platform AEC gets an echo reference; off (the field-A/B default) plays on the media stream and measured louder | (android/app/src/main/java/com/hermesvox/SherpaTts.kt `kill-switch`) |
-| Continuous capture (alpha) | `continuous_capture` | true, behind Alpha | Keeps the mic open and reads the recogniser every 100 ms; runs only with the continuous-listening set selected | (android/app/src/main/java/com/hermesvox/VoiceController.kt `listeningAlpha && micBool(ContinuousCapture.KEY`) |
+| Continuous capture (alpha) | `continuous_capture` | true, behind Alpha | Keeps the mic open and reads the recogniser every 100 ms; runs only inside Presence (the continuous-listening setting) | (android/app/src/main/java/com/hermesvox/VoiceController.kt `listeningAlpha && micBool(ContinuousCapture.KEY`) |
 | Judge when you finish (alpha) | `semantic_endpoint` | false, behind Alpha | Ends the turn on a judgement of the partial instead of a fixed silence; opt-in and needs continuous capture | (android/app/src/main/java/com/hermesvox/VoiceController.kt `listeningAlpha && micBool(SemanticEndpoint.KEY`) |
 | The soul hears your tone | `er_soul_hears` | true | Gemma's audio encoder reads the caller's tone; audio never leaves the phone. A hearing setting, not a Presence-behaviour one | (android/app/src/main/java/com/hermesvox/SoulAudio.kt `"er_soul_hears"`) |
 | Mic sensitivity (VAD) | `vad_threshold` | 0.50 | How sure Silero must be before a sound counts as speech | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `bindFloatSeekBar(R.id.set_seek_vad, R.id.set_mic_vad_val, "vad_threshold",`) |

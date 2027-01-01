@@ -38,8 +38,8 @@ you run.
 - **An approval** is the gateway's question before a consequential action. The phone shows what
   is being approved, the choices the gateway offered, and answers once. A timeout is a no.
 - **The alpha gate** is one switch in Settings, off on a fresh install. It opens the unfinished
-  feature sets, each selected on its own. The sets and their dependencies are described in
-  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+  feature set, Presence; continuous listening and turn-taking are its settings in Hearing, not
+  separate alpha sets. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## What you need
 
@@ -52,8 +52,11 @@ you run.
   MagicDNS name (`*.ts.net`) while Tailscale is connected. A tailnet is a private network run by
   a mesh VPN; Tailscale is the one whose addresses the app's own servers recognise and bind to.
   A VPN or tailnet you control is the intended setup.
-- About 291 MB of on-device models: Silero VAD, Piper (en-US) and Whisper base.en. The app
-  downloads them in **Settings → Voice models**.
+- About 291 MB of required on-device models: Silero VAD, Piper (en-US) and Whisper base.en. The
+  app downloads them in **Settings → Voice models**.
+- Optional speech: Supertonic 3 (experimental; the default on-device voice when installed while
+  experimental and the default once out of experimental) and the French Piper voices sit alongside
+  Piper en-US; the system voice is the fallback when no on-device voice model is installed.
 - For Presence: the optional Gemma 4 E2B model (about 2.6 GB) and a phone with 8 GB of memory.
   First run checks the phone and says so when it falls short.
 - For file offers: Tailscale on the phone, because the app's file server binds only to the tailnet

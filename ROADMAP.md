@@ -46,7 +46,7 @@ has good on-device voice, Vox becomes the Presence lab and offers its voice work
 
 ### 0.10.0 — *"Nothing on the alpha panel is a switch that does nothing."*
 
-Ships as prepared. Outstanding: the owner's device session, tag and publish.
+Shipped as v0.10.0 (`versionCode` 152); patched as 0.10.1 (`versionCode` 153, Piper voices restored).
 
 ### 0.11.0 — *"It does one job, and it says who made it."*
 

@@ -9,7 +9,7 @@ the block is what gets counted.
 
 ```
 vox-diag
-build: 0.9.1-nightly-abc1234
+build: 0.11.0-nightly-abc1234
 preset: companion
 preset_detail: voice=spoken density=chatty hears=off
 device: Google Pixel 7, Android 14
@@ -36,7 +36,7 @@ combination is `custom` and names the changed settings. `beat-only`, `voice-smal
 grows a selector can emit them without changing the format. Nothing is inferred into a name
 the app cannot verify.
 
-In 0.9.1 the soul is a companion, not a gatekeeper (D30), so `answered_by_voice` is expected
+The soul is a companion, not a gatekeeper (D30), so `answered_by_voice` is expected
 to be `0`: the counter is still measured, and a non-zero value would be the finding. The
 counters are the call's, reset where the app starts a new conversation or call.
 

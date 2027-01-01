@@ -1,0 +1,5 @@
+Phone tools is removed: the agent no longer sets timers, reads contacts or a calendar, or acts on the phone through Vox. An upgrade deletes the old token, choices, history and folder access and keeps notes it saved; file sharing and the agent's own approval cards still work.
+
+The app says it is independent: not made by or affiliated with Nous Research. Alpha features has one set, Presence; continuous listening and turn-taking are its settings in Hearing. English, French and Spanish are supported, with preliminary French and Spanish coverage.
+
+Piper and Supertonic 3 are both supported; Supertonic 3 is the default on-device voice while experimental and the default once out of experimental. Replies to Supertonic 3 use sentence-aware chunks and one per-profile speech-rate axis; a private CA or pinned server certificate can be trusted per HTTPS origin.

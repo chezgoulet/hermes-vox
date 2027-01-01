@@ -1,9 +1,16 @@
 # Cutting a release
 
 A **release** is a signed Android APK — the installable Android package — attached to a GitHub
-release at the tag `v<versionName>`: `v0.9.1` for version name `0.9.1`. **Testing** is the rolling
-pre-release channel: every push to the `testing` branch publishes one, it is always a prerelease,
-and it is never "Latest". **Obtainium** is an
+release at the tag `v<versionName>`: `v0.10.1` for version name `0.10.1`. There are two channels
+(ROADMAP rule 5, D60):
+
+- **Rolling** (formerly *nightly* / *testing*): every push to the `testing` branch publishes a
+  prerelease, never "Latest". The workflow files and legacy tag prefix still say `nightly`.
+- **Stable**: first published as a **candidate**. It ships when three testers on different phones
+  approve, or after seven days, whichever comes first. With no reports, the note says *not
+  independently tested*. Urgent fixes skip the wait.
+
+**Obtainium** is an
 Android app that installs and updates APKs from a repository like this one; it follows that
 release. **F-Droid** is the free-software catalogue that builds apps from source; its recipe
 names this release's APK (`docs/FDROID.md`). A release is cut from `main` by tagging a commit
@@ -46,8 +53,11 @@ commands, in order. `docs/REPRODUCIBLE.md` explains what the two builds prove;
    exact commit.
 6. Read the reproducibility verdict.
 7. Verify the downloaded artifact: hash, badging, signer.
-8. Publish the tag and the release with that APK.
-9. Ask the site to rebuild, then install it on a phone and make one call.
+8. Publish the tag and the release as a **candidate** with that APK.
+9. Run the candidate gate — three testers on different phones approve, or seven days pass; with no
+   reports the note says *not independently tested*; urgent fixes skip the wait — then mark the
+   release stable.
+10. Ask the site to rebuild, then install it on a phone and make one call.
 
 ## 1. Choose the version
 
@@ -88,11 +98,11 @@ git pull --ff-only
 Edit the two lines in `android/app/build.gradle` — `versionCode` and `versionName` — and commit
 them with the rest of the release.
 
-**Why on `testing` and not on `main`:** every merge into `testing` publishes a **testing release** —
-a rolling pre-release APK built from that commit, not a release — carrying the same `versionCode` as
+**Why on `testing` and not on `main`:** every merge into `testing` publishes a **rolling release** —
+a pre-release APK built from that commit, not a stable release — carrying the same `versionCode` as
 the release it follows. A bump that lands only on `main` leaves `testing` a code behind, and every
-testing release after it is a *downgrade* that a phone on the release refuses to install without an
-uninstall first — 0.8.0 is the recorded case.
+rolling release after it is a *downgrade* that a phone on the release refuses to install without
+an uninstall first — 0.8.0 is the recorded case.
 `scripts/check-version-code.sh` fails in that state, but the branch is the thing that has to be
 right.
 
@@ -148,12 +158,12 @@ gate to finish. Two gates on one machine share `~/.gradle`, and the loser's test
 directory corrupts in a way that reads as a failing test while being contention; the lock is
 there so a red gate means a red tree.
 
-## The confirmed human run — between step 5 and step 6
+## The confirmed human run — before the merge
 
 **Adopted 2026-11-11 (D41).** A release is not a build that passed; it is a build that was used. The
 gate is a person, not a duration.
 
-- The candidate is the **testing release** built from the commit you are about to merge — the same
+- The build is the **rolling release** built from the commit you are about to merge — the same
   code with a different label, already signed with the release key, and it installs over the
   previous release.
 - **One human installs it and uses it in ordinary course**: a real session, on a real device, with
@@ -181,6 +191,14 @@ box and an unrecorded answer look identical to a reader. The script answers one 
 every box either ticked or waived in writing with a linked issue? Exit `0` pass, `1` refuse,
 `2` usage, `3` unknown — and `3` is not a green: a tracker that deleted the scope question
 looks exactly like one that answered it.
+
+### The stable candidate (D60, 2026-12-21)
+
+The stable release is first published as a **candidate** (prerelease, never "Latest"). It ships
+when **three testers on different phones approve**, or **after seven days**, whichever comes
+first. With no reports the release note says *not independently tested*. **Urgent fixes skip the
+wait.** The candidate is the published artifact; a rolling build or the human run above does not
+replace this window. The candidate gate is recorded in the cut tracker and the release note.
 
 ## 6. Merge `testing` into `main`
 
@@ -299,11 +317,19 @@ gh release create "v$VERSION" \
 
 - **`--target "$SHA"`** makes the tag point at the commit that was built. Without it `gh` tags
   the default branch's current head, which may have moved: a tag whose name says one commit and
-  whose artifact came from another. The testing-release workflow guards the same failure with
+  whose artifact came from another. The rolling-build workflow guards the same failure with
   `target_commitish`.
 - **`--notes-file docs/RELEASE-<version>.md`** makes the release page the record of the cut, and
   fails the command if that file is absent. `CONTRIBUTING.md` requires one per release; write it
   in the same pull request as the bump, from the release note's bullets.
+- **Publish as a candidate first.** Create it with `--prerelease`; after three testers on
+  different phones approve or seven days pass, mark it stable (not a prerelease and Latest).
+  Urgent fixes skip the wait; with no reports the note says *not independently tested*.
+  For example:
+
+  ```sh
+  gh release edit "v$VERSION" --prerelease=false --latest
+  ```
 - The APK asset must keep the name `hermes-vox-<versionName>.apk`: Obtainium matches APK assets,
   and F-Droid's `Binaries:` URL is built from that pattern (`docs/FDROID.md`).
 - A non-prerelease release becomes the repository's **Latest**. Nightlies are published as
@@ -331,19 +357,20 @@ Install over the previous build without uninstalling (the signing key is the sam
 gateway, and make one live call. A release that installs but cannot hold a call is not done;
 this is the only check that the artifact, not just the build, works.
 
-## The testing release is not a release
+## The rolling release is not a stable release
 
-Every push to `testing` publishes a **testing release** — a rolling pre-release of active
-development — with the same release signature and the same `versionCode` as the release it
-follows, and a `versionName` stamped with the commit. The label changes and nothing else, so a
-phone can name the build it is running while installability is unchanged. A testing release never
-becomes "Latest", and nothing about it is a cut. Only the steps above make a release.
+Every push to `testing` publishes a **rolling release** (formerly a testing or nightly release) —
+a prerelease of active development — with the same release signature and the same `versionCode` as
+the stable release it follows, and a `versionName` stamped with the commit. The label changes and
+nothing else, so a phone can name the build it is running while installability is unchanged. A
+rolling release never becomes "Latest", and nothing about it is a cut. Only the steps above make a
+stable release.
 
 **Vocabulary, and the one place the old name survives.** The channel was called a *nightly* until
-2026-11-11 and is called **testing** from then on: it is the branch's rolling release, and the name
-now says so. Records written before that date — baselines, budgets, release notes — still say
-"nightly" and are correct to: they describe the channel under its old name. The workflow still
-tags `nightly-YYYYMMDD-HHMMSS-<sha>` and stamps `…-nightly-<sha>`; renaming the tag prefix is a CI
+2026-11-11, then *testing*, and is now **Rolling**; the branch is still named `testing`. Records
+written before those dates — baselines, budgets, release notes — still say "nightly" or "testing"
+and are correct to: they describe the channel under its old names. The workflow still tags
+`nightly-YYYYMMDD-HHMMSS-<sha>` and stamps `…-nightly-<sha>`; renaming the tag prefix is a CI
 change, it is not made here, and nothing in the process depends on the prefix.
 
 `scripts/check-version-code.sh` encodes the one rule that keeps both tracks installable:
