@@ -2795,6 +2795,13 @@ open class MainActivity : AppCompatActivity() {
             // than vanish when the card is replaced by the next turn.
             appendConvo(getString(R.string.hv_approval_convo_needed, prompt.action))
         } }
+        override fun onApprovalLocked(prompt: ApprovalPrompt, message: String) { runOnUiThread {
+            approvalBusy = false
+            if (!approvalWaiting) return@runOnUiThread
+            for (i in 0 until approvalChoices.childCount) approvalChoices.getChildAt(i).isEnabled = true
+            approvalState.text = message
+            approvalState.visibility = View.VISIBLE
+        } }
         override fun onApprovalResolved(prompt: ApprovalPrompt, choice: String, timedOut: Boolean) { runOnUiThread {
             approvalBusy = false
             approvalWaiting = false
