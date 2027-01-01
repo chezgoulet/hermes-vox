@@ -56,17 +56,18 @@ object EntitySession {
 
     /**
      * A session for [url] + [key] carrying the prefs' model, provider override and scope.
-     * [model] overrides the prefs' model when the caller already resolved it. The active
-     * profile id and current connection generation are captured here, while the session is
-     * built, not re-read at each request's open time.
+     * [model] overrides the prefs' model when the caller already resolved it. The connection
+     * generation and active profile id are captured here, while the session is built, not
+     * re-read at each request's open time. Generation is read first so a switch between the
+     * reads is caught as stale instead of pairing the old id with the new generation.
      */
     fun build(
         url: String,
         key: String,
         pref: (String) -> String,
         model: String = model(pref),
-        profileId: String = Profiles.activeId(pref),
         generation: Long = MtlsConfig.generation(),
+        profileId: String = Profiles.activeId(pref),
     ): HermesSession =
         of(url, key, model, pref(PREF_PROVIDER), pref(SessionScope.PREF), profileId, generation)
 }

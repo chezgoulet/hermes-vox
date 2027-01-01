@@ -1891,8 +1891,8 @@ open class MainActivity : AppCompatActivity() {
         val scope = prefs.getString(SessionScope.PREF, "").orEmpty()
         // The request's connection/TLS identity is pinned with the same snapshot: an old
         // request cannot present the next profile's certificate after a switch.
-        val profileId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
         val generation = com.hermesvox.core.MtlsConfig.generation()
+        val profileId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
         VoxLog.d("event=vox-first-call profile=$profile phase=start")
         kotlin.concurrent.thread(isDaemon = true, name = "vox-first-call") {
             val session = EntitySession.of(u, SecureStore.decrypt(k) ?: k, model, provider, scope, profileId, generation)
@@ -2419,7 +2419,6 @@ open class MainActivity : AppCompatActivity() {
         // memory. Blank = undeclared (the gateway's per-transcript default),
         // which is what every install did before this setting existed.
         val sc = SessionScope.normalize(prefs.getString(SessionScope.PREF, "").orEmpty())
-        val pid = Profiles.activeId { prefs.getString(it, "").orEmpty() }
         if (u.isBlank()) return
         // C0: no user-entered key -> surface the Settings prompt (never connect
         // with an empty auth / baked fallback).
@@ -2430,7 +2429,10 @@ open class MainActivity : AppCompatActivity() {
         // M4 (0.9.1 review): never dial plain HTTP while Tailscale is down. The request
         // path enforces this too; here the pill says why instead of failing on the first turn.
         com.hermesvox.core.CleartextPolicy.refusal(u)?.let { setStatus(it, true); return }
+        // Generation first: a switch between the two reads must be caught as stale rather
+        // than pairing the old profile id with the new generation.
         val gen = com.hermesvox.core.MtlsConfig.generation()
+        val pid = Profiles.activeId { prefs.getString(it, "").orEmpty() }
         if (session == null || sesUrl != u || sesKey != k || sesModel != m || sesProvider != p ||
             sesScope != sc || sesProfileId != pid || sesGeneration != gen) {
             // The provider is a per-request override the client sends (the blessed LIGHT
@@ -3087,9 +3089,9 @@ open class MainActivity : AppCompatActivity() {
         SessionsSheet(
             act = this,
             fetch = { limit, offset ->
+                val generation = com.hermesvox.core.MtlsConfig.generation()
                 val pid = Profiles.activeId { prefs.getString(it, "").orEmpty() }
-                SessionsClient.list(profileBase(), storedKey(), limit, offset, pid,
-                    com.hermesvox.core.MtlsConfig.generation())
+                SessionsClient.list(profileBase(), storedKey(), limit, offset, pid, generation)
             },
             inUse = { adoption.id.ifEmpty { session?.conversationId().orEmpty() } },
             onPick = { row -> adoptSession(row) },
@@ -3141,8 +3143,8 @@ open class MainActivity : AppCompatActivity() {
         adoption.markFetched(System.currentTimeMillis())
         val base = profileBase()
         val key = storedKey()
-        val pid = Profiles.activeId { prefs.getString(it, "").orEmpty() }
         val generation = com.hermesvox.core.MtlsConfig.generation()
+        val pid = Profiles.activeId { prefs.getString(it, "").orEmpty() }
         Thread({
             val answer = Sessions.transcript(SessionsClient.messages(base, key, id, pid, generation))
             runOnUiThread {
@@ -3594,8 +3596,8 @@ open class MainActivity : AppCompatActivity() {
             val u = prefs.getString("url", "").orEmpty()
             val k = storedKey()
             val m = prefs.getString("model", "hermes-agent").orEmpty()
-            val profileId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
             val generation = com.hermesvox.core.MtlsConfig.generation()
+            val profileId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
             val ok = try { HermesSession(u, k, m, profileId, generation).gatewayHealth(); true } catch (e: Throwable) { false }
             runOnUiThread {
                 val wasLive = callLive

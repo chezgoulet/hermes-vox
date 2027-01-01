@@ -49,12 +49,15 @@ derive a different id and orphan a migrated certificate. The certificate choice 
   will get), so a probe can never borrow another profile's certificate.
 - **No reuse across a switch.** A connection snapshot carries `(profileId, origin, alias,
   generation)`. Switching profiles bumps the generation, clears cached socket factories and
-  failure state, and rebuilds the session even when URL/key/model/scope match. A request from
-  a superseded generation is fenced at open time (`profile-switched`) instead of presenting the
-  new profile's certificate with the old profile's URL/key; a connection already opened under
-  the old profile keeps that profile's socket factory for its handshake. Gateway requests also
-  send `Connection: close`, so each request performs a fresh TLS handshake and no keep-alive
-  socket from the profile just left is reused. `MtlsProfileHandshakeTest` proves both switch
+  failure state, and rebuilds the session even when URL/key/model/scope match. Entity/session
+  requests and VoiceController's probe legs are fenced at open time: a request from a
+  superseded generation fails as `profile-switched` instead of presenting the new profile's
+  certificate with the old profile's URL/key; a connection already opened under the old
+  profile keeps that profile's socket factory for its handshake. (`ProfileDialogs` captures the
+  active profile id and URL together for its fetch/post requests and the candidate's own id for
+  probes; it does not carry a generation, so it is bound per profile/origin rather than fenced.)
+  Gateway requests also send `Connection: close`, so each request performs a fresh TLS
+  handshake and no keep-alive socket from the profile just left is reused. `MtlsProfileHandshakeTest` proves both switch
   directions (`A -> B -> A`) on one origin with distinct certificates and three handshakes,
   plus a switch-mid-flight case (an A connection completing after the switch and an old-session
   request being fenced).
@@ -150,7 +153,7 @@ configured and `· no certificate (<token>)` when one is configured but cannot b
 | the origin-scoped `X509ExtendedKeyManager` | `core/MtlsKeyManager.kt` |
 | KeyChain access (blocking IPC, handshake threads only) | `core/AndroidKeyChainProvider.kt` |
 | process-wide install and legacy migration (in `Application.onCreate`) | `VoxApplication.kt` |
-| request path and `Connection: close` | `core/Entity.kt`, `EntitySession.kt`, `VoiceController.kt`, `ProfileDialogs.kt` |
+| request path and `Connection: close` | `core/Entity.kt`, `core/GatewayProbe.kt`, `EntitySession.kt`, `VoiceController.kt`, `ProfileDialogs.kt` |
 | the row and the picker | `SettingsActivity.kt`, `res/layout/mtls_certificate.xml` |
 | stable profile id | `Profiles.kt` |
 

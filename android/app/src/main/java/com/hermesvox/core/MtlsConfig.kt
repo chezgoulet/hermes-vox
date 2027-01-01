@@ -538,7 +538,7 @@ object MtlsConfig {
         alias: String,
         customProvider: MtlsKeyProvider? = null,
         serverTrust: String? = null,
-        profileId: String = "",
+        profileId: String,
     ): SSLSocketFactory? {
         val provider = customProvider ?: activeProvider ?: return null
         val cacheKey = "$profileId|${origin.key}:$alias\n${serverTrust.orEmpty()}"

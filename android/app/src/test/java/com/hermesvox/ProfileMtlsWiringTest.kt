@@ -83,13 +83,33 @@ class ProfileMtlsWiringTest {
             probe.contains("val probeProfileId = Profiles.activeId"))
         assertTrue("the probe captures the connection generation at start",
             probe.contains("val probeGeneration = com.hermesvox.core.MtlsConfig.generation()"))
-        assertEquals("both probe legs apply TLS explicitly for the captured profile/generation", 2,
-            Regex("MtlsConfig\\.applyIfConfigured\\(\\s*c, u, probePrefs, probeProfileId, probeGeneration\\)")
-                .findAll(probe).count())
+        assertTrue("both probe legs delegate to the fenced transport",
+            probe.contains("com.hermesvox.core.GatewayProbe.ping(") &&
+                probe.contains("com.hermesvox.core.GatewayProbe.stream("))
+        assertTrue("a fenced probe leg aborts instead of continuing to headers/response",
+            probe.contains("var fenced = ping.fenced") &&
+                probe.contains("if (includeStream && !fenced)") &&
+                probe.contains("fenced = stream.fenced") &&
+                probe.contains("if (fenced) ConnectionPhase.Probe.BLOCKED"))
+        assertFalse("the probe must not open raw connections that bypass the fence",
+            probe.contains("openConnection()"))
+        val probeTransport = src("core/GatewayProbe.kt")
+        assertEquals("the fenced opener applies TLS explicitly for the captured profile/generation", 1,
+            Regex("MtlsConfig\\.applyIfConfigured\\(c, url, prefs, profileId, generation\\)")
+                .findAll(probeTransport).count())
         assertFalse("the probe must not use the ambient two-argument TLS path",
-            probe.contains("MtlsConfig.applyIfConfigured(c, u)"))
-        assertEquals("both probe legs close their connection", 2,
-            Regex("c\\.setRequestProperty\\(\"Connection\", \"close\"\\)").findAll(probe).count())
+            probeTransport.contains("MtlsConfig.applyIfConfigured(c, url)"))
+        assertTrue("both probe legs open through the fenced opener",
+            probeTransport.contains("openFenced(url, prefs, profileId, generation)"))
+        assertTrue("the fenced opener closes its connection",
+            probeTransport.contains("c.setRequestProperty(\"Connection\", \"close\")"))
+        val fence = probeTransport.substringAfter("private fun openFenced(")
+            .substringBefore("val c = URL(url).openConnection()")
+        assertTrue("the generation fence runs before openConnection",
+            fence.contains("generation != MtlsConfig.generation()") &&
+                fence.contains("MtlsConfig.Reason.PROFILE_SWITCHED"))
+        assertTrue("a stale applyIfConfigured result aborts the leg",
+            probeTransport.contains("reason == MtlsConfig.Reason.PROFILE_SWITCHED"))
     }
 
     @Test fun sessionsClientIsClassifiedAsAGatewayClientThroughEntity() {
@@ -126,6 +146,9 @@ class ProfileMtlsWiringTest {
             apply.contains("profileId: String?") || apply.contains("profileId: String = \"\""))
         assertFalse("applyIfConfigured must not derive the active profile",
             apply.contains("activeProfileId("))
+        val factory = mtls.substringAfter("fun getSocketFactory(").substringBefore("fun applyIfConfigured(")
+        assertFalse("getSocketFactory must require profileId, not default to blank/null",
+            factory.contains("profileId: String?") || factory.contains("profileId: String = \"\""))
         val entity = src("core/Entity.kt")
         assertFalse("Entity.open must require profileId and generation", entity.contains("profileId: String?"))
         for (file in listOf(

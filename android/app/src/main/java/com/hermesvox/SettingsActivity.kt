@@ -1090,8 +1090,8 @@ class SettingsActivity : AppCompatActivity() {
         val model = prefs.getString("model", "hermes-agent").orEmpty().ifBlank { "hermes-agent" }
         val provider = prefs.getString("provider", "").orEmpty()
         val scope = prefs.getString(SessionScope.PREF, "").orEmpty()
-        val profileId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
         val generation = com.hermesvox.core.MtlsConfig.generation()
+        val profileId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
         val label = findViewById<TextView>(R.id.set_vox_val)
         label.text = getString(R.string.hv_s_asking_entity)
         // Off the UI thread: the directive turn is a real /v1/responses call
@@ -1203,8 +1203,8 @@ class SettingsActivity : AppCompatActivity() {
         if (u.isBlank() || key.isBlank()) return
         note.text = getString(R.string.hv_s_asking_host)
         note.visibility = android.view.View.VISIBLE
-        val probeProfileId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
         val probeGeneration = com.hermesvox.core.MtlsConfig.generation()
+        val probeProfileId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
         kotlin.concurrent.thread {
             val answer = try {
                 val body = com.hermesvox.core.HermesSession(
@@ -1924,8 +1924,8 @@ class SettingsActivity : AppCompatActivity() {
         showCommandIcon(CommandGlyph.current(this))
         bindKeepScreenOn()
         findViewById<android.view.View>(R.id.row_test_conn)?.setOnClickListener {
-            val testProfileId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
             val testGeneration = com.hermesvox.core.MtlsConfig.generation()
+            val testProfileId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
             val c = com.hermesvox.VoiceController(this, com.hermesvox.core.HermesSession(
                 prefs.getString("url", "").orEmpty(),
                 SecureStore.decrypt(prefs.getString("key", "").orEmpty()).orEmpty(), "",

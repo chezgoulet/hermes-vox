@@ -259,6 +259,32 @@ class MtlsProfileBindingTest {
         assertNull(MtlsConfig.applyIfConfigured(FakeHttps(), "https://gateway.example/", prefs, home.id, current))
     }
 
+    @Test fun staleGenerationProbeSendsNoRequestAndOnlyTheCurrentGenerationDoes() {
+        setup(home, work, active = "home")
+        TestServer { _, w -> w.send(200, "OK", "{\"data\":[]}") }.use { srv ->
+            val stale = MtlsConfig.resetForProfileSwitch(home.id)
+            val current = MtlsConfig.resetForProfileSwitch(work.id)
+            assertTrue(current > stale)
+
+            val ping = GatewayProbe.ping(srv.url + "/v1/models", "secret", prefs, home.id, stale)
+            assertTrue("a stale ping probe is fenced", ping.fenced)
+            assertEquals(MtlsConfig.Reason.PROFILE_SWITCHED.token, ping.error)
+            assertEquals("a stale ping probe sends no request", 0, srv.requests.size)
+
+            val stream = GatewayProbe.stream(srv.url + "/v1/responses", "secret", prefs, home.id, stale)
+            assertTrue("a stale stream probe is fenced", stream.fenced)
+            assertEquals(MtlsConfig.Reason.PROFILE_SWITCHED.token, stream.error)
+            assertEquals("neither stale probe leg reaches the gateway", 0, srv.requests.size)
+
+            val live = GatewayProbe.ping(srv.url + "/v1/models", "secret", prefs, work.id, current)
+            assertFalse("the current generation is not fenced", live.fenced)
+            assertEquals(200, live.code)
+            assertEquals(1, srv.requests.size)
+            assertEquals("Bearer secret", srv.requests.single().header("Authorization"))
+            assertEquals("close", srv.requests.single().header("Connection"))
+        }
+    }
+
     @Test fun legacyMigrationPinsTheFallbackIdBeforeFirstSeedAndHostNameAdoption() {
         val p = FakeSharedPreferences()
         val url = "https://gateway.example"

@@ -227,14 +227,15 @@ class ServerTrustTest {
                 "${file.name}:${i + 1}" to text.subList(i, minOf(i + 4, text.size)).any { "applyIfConfigured(" in it }
             }
         }
-        assertTrue(opened.size >= 5)
+        assertEquals("every classified open site is pinned (the probe's two legs share one opener)",
+            setOf("RemoteStt.kt", "GatewayProbe.kt", "Entity.kt", "ProfileDialogs.kt"),
+            opened.map { it.first.substringBefore(':') }.toSet())
         assertEquals(emptyList<String>(), opened.filterNot { it.second }.map { it.first })
-        val voice = File("src/main/java/com/hermesvox/VoiceController.kt").readText()
-        val probeSrc = voice.substringAfter("fun probeConnection(").substringBefore("fun testConnectionAsync(")
-        assertTrue("the probe's ping leg applies the origin trust",
-            probeSrc.contains("MtlsConfig.applyIfConfigured(\n                    c, u, probePrefs, probeProfileId, probeGeneration)"))
-        assertEquals("both probe legs apply the origin trust", 2,
-            Regex("MtlsConfig\\.applyIfConfigured\\(\\s*c, u, probePrefs, probeProfileId, probeGeneration\\)").findAll(probeSrc).count())
+        val probeSrc = File("src/main/java/com/hermesvox/core/GatewayProbe.kt").readText()
+        assertTrue("the probe's shared opener applies the origin trust",
+            probeSrc.contains("MtlsConfig.applyIfConfigured(c, url, prefs, profileId, generation)"))
+        assertEquals("both probe legs open through the one trust-applying opener", 2,
+            Regex("openFenced\\(url, prefs, profileId, generation\\)").findAll(probeSrc).count())
     }
 
     // ---- what it refuses -------------------------------------------------------------------
@@ -544,8 +545,7 @@ class ServerTrustTest {
                 assertEquals(ServerTrust.Reason.NOT_TRUSTED, ServerTrust.reasonOf(e))
             }
         } finally { c.disconnect() }
-        val voice = File("src/main/java/com/hermesvox/VoiceController.kt").readText()
-        val probe = voice.substringAfter("fun probeConnection(").substringBefore("fun testConnectionAsync(")
+        val probe = File("src/main/java/com/hermesvox/core/GatewayProbe.kt").readText()
         assertEquals("both probe legs map the named certificate error", 2,
             Regex("ServerTrust\\.explain\\(e\\)").findAll(probe).count())
         val stream = File("src/main/java/com/hermesvox/core/Stream.kt").readText()

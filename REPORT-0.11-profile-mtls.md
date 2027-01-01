@@ -82,7 +82,69 @@ unchanged.
 
 ## Evidence
 
-Run the full gate (`bash scripts/gate.sh`) and focused tests
-(`ProfilesIdTest`, `MtlsProfileBindingTest`, `MtlsProfileHandshakeTest`,
-`ProfileMtlsWiringTest`, plus existing mTLS/trust/profile suites). Real gate output is in the
-final task report.
+Real output of `bash scripts/gate.sh` (run on the rework head in this worktree):
+
+```text
+gate: JAVA_HOME=/home/c/jdk-17
+gate: another gate is running on this host — waiting
+gate: lock acquired — continuing
+== [0/6] fetch pinned runtime deps ==
+fetch-runtime: DEVELOPMENT runtime (prebuilt sherpa-onnx AAR) — not for releases or F-Droid;
+fetch-runtime: those build it from source: bash scripts/build-sherpa-from-source.sh (docs/FDROID.md)
+have android/app/libs/sherpa-onnx-2.0.4.aar (verified)
+fetch-runtime: Piper phonemizer (GPL-3.0 espeak-ng)…
+have /home/c/big/git/hermes-vox-wt/vox-0.11-profile-mtls/android/piper-src/jniLibs/*/libpiper_phonemize.so (built)
+== [1/6] presence report self-tests ==
+Ran 41 tests in 0.155s
+
+OK
+Ran 16 tests in 0.164s
+
+OK
+Ran 11 tests in 0.002s
+
+OK
+field-log-turns: 8 checks OK
+test_check_cut: PASS — 13 cases (exit codes 0/1/2/3 all exercised)
+test_soak_report: PASS — 12 cases (exit codes 0/1/2/3 all exercised)
+baseline-report self-test: OK
+baseline-diff self-test: OK
+tts-fidelity self-test: OK
+Ran 10 tests in 0.125s
+
+OK
+speech-profile-bench self-test: OK
+speech-profile-bench --check: OK (compiled TtsProfile matches baseline arithmetic)
+check-dco self-test passed: signed passes, unsigned fails, merge skipped.
+== [2/6] app skill claims ==
+check-skill-claims: 454 claims verified in skills/hermes-vox-app/SKILL.md (0 stale)
+== [2b/6] design documents against the code ==
+check-doc-truth: 73 invariant(s) hold
+== [2c/6] docs tree cap ==
+check-docs-tree: 52 current, 130 archived, 0 stray (cap 60)
+== [2d/6] literal counts ==
+count-literals: kotlin_sentence_literals=1813 layout_android_text_literals=52 string_resources=2247
+count-literals: kotlin_ui_literal_sites=26 layout_user_visible_literals=53
+count-literals rule: kotlin_sentence_literals = quoted/raw Kotlin string literals in android/app/src/main/java/**/*.kt containing whitespace and a letter, excluding `event=` log templates; layout_android_text_literals = literal android:text="..." in res/layout/**/*.xml (not @resource references); string_resources = <string> entries in res/values*/strings.xml; kotlin_ui_literal_sites = Kotlin UI assignments with a quoted literal; layout_user_visible_literals = literal android:text/hint/contentDescription in layouts
+count-literals ratchet: OK kotlin_sentence_literals=1813<=1813 layout_android_text_literals=52<=52 kotlin_ui_literal_sites=26<=26 layout_user_visible_literals=53<=53
+== [3/6] gradle assembleDebug + unit tests ==
+-rw-rw-r-- 1 c c 211286169 Jan  1 08:39 android/app/build/outputs/apk/debug/hermes-vox-0.11.0.apk
+== [4/6] stream parity & mTLS verification harnesses ==
+gate: TEST-com.hermesvox.core.StreamParityTest.xml OK (tests="2")
+gate: TEST-com.hermesvox.core.MtlsConfigTest.xml OK (tests="11")
+gate: TEST-com.hermesvox.core.MtlsKeyManagerTest.xml OK (tests="6")
+gate: TEST-com.hermesvox.core.MtlsHandshakeTest.xml OK (tests="3")
+gate: TEST-com.hermesvox.core.MtlsEntityTest.xml OK (tests="2")
+gate: TEST-com.hermesvox.core.ServerTrustTest.xml OK (tests="32")
+gate: parity OK over 17 fixtures
+== [5/6] live gateway suite ran ==
+gate: live suite OK (tests="7" — six live cases + the harness self-check)
+GATE-GREEN
+```
+
+Focused suites run during the rework: `ProfilesIdTest`, `MtlsProfileBindingTest` (including the
+behavioural stale-generation probe that asserts no request is sent), `MtlsProfileHandshakeTest`,
+`ProfileMtlsWiringTest`, `MtlsConfigTest`, `ServerTrustTest`, `EntitySessionTest` — all passed.
+
+Remaining owner/device check: `DEVICE_VERIFY.md` step 5b (two profiles on one origin,
+A→B→A certificates on a real gateway/device) still requires hardware and a gateway.

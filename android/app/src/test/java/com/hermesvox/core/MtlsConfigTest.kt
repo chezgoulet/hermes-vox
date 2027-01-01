@@ -252,15 +252,15 @@ class MtlsConfigTest {
         val provider = TestKeyProvider()
         val origin = MtlsConfig.Origin("gateway.example.com", 8443)
 
-        val sf1 = MtlsConfig.getSocketFactory(origin, "first", provider)
+        val sf1 = MtlsConfig.getSocketFactory(origin, "first", provider, profileId = "test-profile")
         assertNotNull("Socket factory should be created with provider", sf1)
 
-        val sf2 = MtlsConfig.getSocketFactory(origin, "first", provider)
+        val sf2 = MtlsConfig.getSocketFactory(origin, "first", provider, profileId = "test-profile")
         assertEquals("Socket factory should be cached for same origin and alias", sf1, sf2)
 
         // Invalidate cache
         MtlsConfig.invalidateCache()
-        val sf3 = MtlsConfig.getSocketFactory(origin, "first", provider)
+        val sf3 = MtlsConfig.getSocketFactory(origin, "first", provider, profileId = "test-profile")
         assertNotNull(sf3)
     }
 }
