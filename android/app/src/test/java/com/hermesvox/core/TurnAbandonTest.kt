@@ -77,7 +77,7 @@ class TurnAbandonTest {
                 else -> w.send(404, "Not Found", """{"error":"unexpected"}""")
             }
         }.use { srv ->
-            val session = HermesSession(srv.url, "testkey", "hermes-agent")
+            val session = HermesSession(srv.url, "testkey", "hermes-agent", "test-profile", MtlsConfig.generation())
             session.stopRun("run_1")
         }
 

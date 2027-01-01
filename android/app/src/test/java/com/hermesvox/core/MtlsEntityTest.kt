@@ -160,7 +160,7 @@ class MtlsEntityTest {
     }
 
     private fun get(url: String): javax.net.ssl.HttpsURLConnection =
-        Entity.open("GET", url, emptyMap(), CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS)
+        Entity.open("GET", url, emptyMap(), CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS, active(), MtlsConfig.generation())
             as javax.net.ssl.HttpsURLConnection
 
     // ---- the two cases ---------------------------------------------------------------

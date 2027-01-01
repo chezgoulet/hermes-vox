@@ -15,8 +15,8 @@ package com.hermesvox.core
 internal class GatewayClient(
     private val baseURL: String,
     private val apiKey: String,
-    private val profileId: String? = null,
-    private val generation: Long? = null,
+    private val profileId: String,
+    private val generation: Long,
 ) {
 
     private fun get(path: String): Pair<Int, String> {

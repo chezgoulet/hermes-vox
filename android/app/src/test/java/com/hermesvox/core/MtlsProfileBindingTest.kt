@@ -234,17 +234,29 @@ class MtlsProfileBindingTest {
         assertEquals(g1 + 1, MtlsConfig.generation())
     }
 
-    @Test fun applyIfConfiguredRejectsAStaleProfileGeneration() {
+    @Test fun applyIfConfiguredRejectsAStaleProfileGenerationBeforeAnySideEffect() {
         setup(home, work, active = "home")
-        MtlsConfig.setAlias(prefs, home.id, origin, "first")
         val stale = MtlsConfig.resetForProfileSwitch(home.id)
-        MtlsConfig.resetForProfileSwitch(work.id)
+        val current = MtlsConfig.resetForProfileSwitch(work.id)
+        // A stale request must not consume a pending legacy alias or stamp the snapshot.
+        prefs.edit().putString(MtlsConfig.PREF_PREFIX + origin.key, "legacy").apply()
 
         val conn = FakeHttps()
         assertEquals(MtlsConfig.Reason.PROFILE_SWITCHED,
             MtlsConfig.applyIfConfigured(conn, "https://gateway.example/", prefs, home.id, stale))
         assertNull("a stale generation never attaches a socket factory", conn.applied)
         assertEquals(MtlsConfig.Reason.PROFILE_SWITCHED, MtlsConfig.failureFor(origin))
+        assertEquals("legacy alias survives a stale request",
+            "legacy", prefs.getString(MtlsConfig.PREF_PREFIX + origin.key, null))
+        assertFalse("no explicit record is created for a stale request",
+            MtlsConfig.hasRecord(prefs, home.id, origin))
+        val snap = MtlsConfig.currentSnapshot()!!
+        assertEquals("the stale request does not overwrite the snapshot", work.id, snap.profileId)
+        assertEquals(current, snap.generation)
+
+        // Under the current generation the same profile migrates the legacy alias normally.
+        MtlsConfig.setAlias(prefs, home.id, origin, "first")
+        assertNull(MtlsConfig.applyIfConfigured(FakeHttps(), "https://gateway.example/", prefs, home.id, current))
     }
 
     @Test fun legacyMigrationPinsTheFallbackIdBeforeFirstSeedAndHostNameAdoption() {

@@ -32,8 +32,8 @@ internal class ResponsesClient(
     val baseURL: String,
     val apiKey: String,
     model: String,
-    val profileId: String? = null,
-    val generation: Long? = null,
+    val profileId: String,
+    val generation: Long,
 ) {
     private val lock = Any()
     private var model = model

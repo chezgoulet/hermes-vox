@@ -565,35 +565,33 @@ object MtlsConfig {
         conn: HttpsURLConnection,
         url: String,
         explicitPrefs: SharedPreferences? = null,
-        profileId: String? = null,
+        profileId: String,
         expectedGeneration: Long? = null,
     ): Reason? {
         // 0.11 connection policy: no keep-alive reuse across requests/profile switches. Every
         // gateway request opens a fresh TLS handshake for the profile that owns it.
         conn.setRequestProperty("Connection", "close")
         val origin = originOf(url)
-        val prefs = explicitPrefs
-            ?: testPrefs
-            ?: appPrefs
-            ?: appContext?.getSharedPreferences(PREF_STORE, Context.MODE_PRIVATE)
-        val pid = when {
-            profileId != null -> profileId
-            prefs != null -> activeProfileId(prefs)
-            else -> ""
-        }
-        val snap = snapshotFor(pid, url, prefs, record = true)
         if (origin == null) {
             unavailable(Reason.ORIGIN_UNPARSEABLE, authorityOf(url))
             return Reason.ORIGIN_UNPARSEABLE
         }
+        // Fence BEFORE any lookup/migration/snapshot: a stale request must have no side
+        // effects, not even consuming a legacy alias or stamping latestSnapshot.
         if (expectedGeneration != null && expectedGeneration != generationCounter.get()) {
             unavailable(Reason.PROFILE_SWITCHED, origin.key)
             return Reason.PROFILE_SWITCHED
         }
+        val prefs = explicitPrefs
+            ?: testPrefs
+            ?: appPrefs
+            ?: appContext?.getSharedPreferences(PREF_STORE, Context.MODE_PRIVATE)
         if (prefs == null) {
             unavailable(Reason.NO_CONTEXT, origin.key)
             return Reason.NO_CONTEXT
         }
+        val snap = snapshotFor(profileId, url, prefs, record = true)
+        val pid = profileId
         // The approved server certificate first, and on its own: every way out below that attaches
         // no client certificate must still verify the server by it.
         ServerTrust.applyIfConfigured(conn, url, prefs)

@@ -84,8 +84,8 @@ internal object Entity {
         headers: Map<String, String>,
         connectTimeoutMs: Int,
         readTimeoutMs: Int,
-        profileId: String? = null,
-        generation: Long? = null,
+        profileId: String,
+        generation: Long,
     ): HttpURLConnection {
         // M4 (0.9.1 review): never send the bearer key over plain HTTP while the tunnel is
         // down. UI paths say the same thing earlier; this is the backstop every request
@@ -94,7 +94,7 @@ internal object Entity {
         // A request belongs to the profile/session that started it. A profile switch bumps
         // the generation; opening the old profile's request afterwards fails closed instead
         // of letting it present the new profile's certificate with the old URL/key.
-        if (generation != null && generation != MtlsConfig.generation()) {
+        if (generation != MtlsConfig.generation()) {
             MtlsConfig.unavailable(MtlsConfig.Reason.PROFILE_SWITCHED, MtlsConfig.originOf(url)?.key)
             throw HermesException(MtlsConfig.Reason.PROFILE_SWITCHED.token)
         }

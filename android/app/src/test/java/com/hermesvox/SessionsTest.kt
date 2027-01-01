@@ -41,7 +41,7 @@ class SessionsTest {
             w.send(200, "OK", """{"object":"list","data":[],"limit":20,"offset":0,"has_more":false}""")
         }.use { srv ->
             val scoped = srv.url + "/p/home"
-            SessionsClient.list(scoped, "k")
+            SessionsClient.list(scoped, "k", profileId = "test-profile", generation = com.hermesvox.core.MtlsConfig.generation())
             assertEquals("/api/sessions?limit=20&offset=0", asked)
             // The bearer is the profile's own key; the entity scope is not sent (this is not a turn).
             assertEquals("", srv.requests.single().header(SessionScope.HEADER))

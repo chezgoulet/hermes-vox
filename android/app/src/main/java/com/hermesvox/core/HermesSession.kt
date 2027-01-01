@@ -17,8 +17,8 @@ class HermesSession(
     baseURL: String,
     apiKey: String,
     model: String,
-    profileId: String? = null,
-    generation: Long? = null,
+    profileId: String,
+    generation: Long,
 ) {
     private val responses = ResponsesClient(baseURL, apiKey, model, profileId, generation)
     private val gateway = GatewayClient(baseURL, apiKey, profileId, generation)

@@ -79,8 +79,15 @@ class ProfileMtlsWiringTest {
             entitySession.contains("generation: Long = MtlsConfig.generation()"))
         val voice = src("VoiceController.kt")
         val probe = voice.substringAfter("fun probeConnection(").substringBefore("fun testConnectionAsync(")
-        assertEquals("both probe legs apply TLS", 2,
-            Regex("MtlsConfig\\.applyIfConfigured\\(c, u\\)").findAll(probe).count())
+        assertTrue("the probe captures the active profile id at start",
+            probe.contains("val probeProfileId = Profiles.activeId"))
+        assertTrue("the probe captures the connection generation at start",
+            probe.contains("val probeGeneration = com.hermesvox.core.MtlsConfig.generation()"))
+        assertEquals("both probe legs apply TLS explicitly for the captured profile/generation", 2,
+            Regex("MtlsConfig\\.applyIfConfigured\\(\\s*c, u, probePrefs, probeProfileId, probeGeneration\\)")
+                .findAll(probe).count())
+        assertFalse("the probe must not use the ambient two-argument TLS path",
+            probe.contains("MtlsConfig.applyIfConfigured(c, u)"))
         assertEquals("both probe legs close their connection", 2,
             Regex("c\\.setRequestProperty\\(\"Connection\", \"close\"\\)").findAll(probe).count())
     }
@@ -110,6 +117,27 @@ class ProfileMtlsWiringTest {
             dl.contains("MtlsConfig"))
         assertFalse("public model archives never use a gateway server-certificate approval",
             dl.contains("ServerTrust"))
+    }
+
+    @Test fun connectionOwnershipIsRequiredNotDerivedAmbiently() {
+        val mtls = src("core/MtlsConfig.kt")
+        val apply = mtls.substringAfter("fun applyIfConfigured(").substringBefore("fun notePicked(")
+        assertFalse("applyIfConfigured must require profileId, not default to the active profile",
+            apply.contains("profileId: String?") || apply.contains("profileId: String = \"\""))
+        assertFalse("applyIfConfigured must not derive the active profile",
+            apply.contains("activeProfileId("))
+        val entity = src("core/Entity.kt")
+        assertFalse("Entity.open must require profileId and generation", entity.contains("profileId: String?"))
+        for (file in listOf(
+            "core/Entity.kt", "core/HermesSession.kt", "core/GatewayClient.kt",
+            "core/ResponsesClient.kt", "SessionsClient.kt", "EntitySession.kt",
+        )) {
+            val text = src(file)
+            assertFalse("$file must not default profileId to null/empty",
+                text.contains("profileId: String?") || text.contains("profileId: String = \"\""))
+            assertFalse("$file must not default generation to null",
+                Regex("(?<![A-Za-z])generation: Long\\? = null").containsMatchIn(text))
+        }
     }
 
     @Test fun settingsEntityDialogBindsCertificatesToTheActiveProfileAndSeedsOnSave() {

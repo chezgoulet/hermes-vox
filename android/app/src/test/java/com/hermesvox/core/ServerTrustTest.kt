@@ -123,7 +123,7 @@ class ServerTrustTest {
         ServerTrust.save(prefs, origin(s, host), aliases.map { cert(it) })
 
     private fun get(url: String): Int {
-        val c = Entity.open("GET", url, mapOf("Authorization" to "Bearer secret"), 5000, 5000)
+        val c = Entity.open("GET", url, mapOf("Authorization" to "Bearer secret"), 5000, 5000, active(), MtlsConfig.generation())
         try { return c.responseCode } finally { c.disconnect() }
     }
 
@@ -212,7 +212,7 @@ class ServerTrustTest {
         assertNull(refusal(failure(url(s))))
         trust(s, "user-ca")
         assertEquals(200, get(url(s)))
-        val probeConn = Entity.open("GET", url(s), mapOf("Authorization" to "Bearer secret"), 5000, 5000)
+        val probeConn = Entity.open("GET", url(s), mapOf("Authorization" to "Bearer secret"), 5000, 5000, active(), MtlsConfig.generation())
         try { assertEquals(200, probeConn.responseCode) } finally { probeConn.disconnect() }
         assertEquals("CN=first-client", s.client)
         assertTrue(s.requests.size >= 2)
@@ -231,9 +231,10 @@ class ServerTrustTest {
         assertEquals(emptyList<String>(), opened.filterNot { it.second }.map { it.first })
         val voice = File("src/main/java/com/hermesvox/VoiceController.kt").readText()
         val probeSrc = voice.substringAfter("fun probeConnection(").substringBefore("fun testConnectionAsync(")
-        assertTrue("the probe's ping leg applies the origin trust", probeSrc.contains("MtlsConfig.applyIfConfigured(c, u)"))
+        assertTrue("the probe's ping leg applies the origin trust",
+            probeSrc.contains("MtlsConfig.applyIfConfigured(\n                    c, u, probePrefs, probeProfileId, probeGeneration)"))
         assertEquals("both probe legs apply the origin trust", 2,
-            Regex("MtlsConfig\\.applyIfConfigured\\(c, u\\)").findAll(probeSrc).count())
+            Regex("MtlsConfig\\.applyIfConfigured\\(\\s*c, u, probePrefs, probeProfileId, probeGeneration\\)").findAll(probeSrc).count())
     }
 
     // ---- what it refuses -------------------------------------------------------------------
@@ -533,7 +534,7 @@ class ServerTrustTest {
     @Test fun namedErrorsReachTheLiveExchangeAndStatusSurfaces() {
         val s = server("user")
         trust(s, "unknown-ca")
-        val c = Entity.open("GET", url(s), mapOf("Authorization" to "Bearer secret"), 5000, 5000)
+        val c = Entity.open("GET", url(s), mapOf("Authorization" to "Bearer secret"), 5000, 5000, active(), MtlsConfig.generation())
         try {
             try {
                 Entity.exchange(c, 5000, "probe") { it.responseCode }

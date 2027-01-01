@@ -35,8 +35,8 @@ object SessionsClient {
         key: String,
         limit: Int = Sessions.LIMIT,
         offset: Int = 0,
-        profileId: String? = null,
-        generation: Long? = null,
+        profileId: String,
+        generation: Long,
     ): Fetched = get(profileBase, key, Sessions.listPath(limit, offset), profileId, generation)
 
     /** One session's transcript. */
@@ -44,8 +44,8 @@ object SessionsClient {
         profileBase: String,
         key: String,
         id: String,
-        profileId: String? = null,
-        generation: Long? = null,
+        profileId: String,
+        generation: Long,
     ): Fetched = get(profileBase, key, Sessions.messagesPath(id), profileId, generation)
 
     /**
@@ -57,8 +57,8 @@ object SessionsClient {
         profileBase: String,
         key: String,
         path: String,
-        profileId: String?,
-        generation: Long?,
+        profileId: String,
+        generation: Long,
     ): Fetched = try {
         val url = Entity.url(Sessions.rootBase(profileBase), path)
         val c = Entity.open("GET", url, Entity.headers(key, ""), Sessions.TIMEOUT_MS, Sessions.TIMEOUT_MS,

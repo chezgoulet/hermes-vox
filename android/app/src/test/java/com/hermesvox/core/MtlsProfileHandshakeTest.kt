@@ -143,8 +143,9 @@ class MtlsProfileHandshakeTest {
             MtlsConfig.setAlias(prefs, work.id, MtlsConfig.originOf(url)!!, "second")
             MtlsConfig.resetForProfileSwitch(home.id)
 
-            fun get(): Int {
-                val c = Entity.open("GET", "$url/v1/models", emptyMap(), 5000, 5000)
+            fun get(profile: Profiles.Profile): Int {
+                val c = Entity.open("GET", "$url/v1/models", emptyMap(), 5000, 5000,
+                    profile.id, MtlsConfig.generation())
                 try {
                     return c.responseCode
                 } finally { c.disconnect() }
@@ -156,19 +157,19 @@ class MtlsProfileHandshakeTest {
             }
 
             // Direction A -> B
-            assertEquals(200, get())
+            assertEquals(200, get(home))
             val g1 = MtlsConfig.generation()
             assertEquals("one handshake for A", 1, certs.size)
             assertEquals("CN=first-client", certs[0])
             switchTo(work, g1)
-            assertEquals(200, get())
+            assertEquals(200, get(work))
             val g2 = MtlsConfig.generation()
             assertEquals("a fresh handshake for B (no keep-alive reuse)", 2, certs.size)
             assertEquals("CN=second-client", certs[1])
 
             // Direction B -> A
             switchTo(home, g2)
-            assertEquals(200, get())
+            assertEquals(200, get(home))
             assertTrue(done.await(10, TimeUnit.SECONDS))
             assertEquals("three requests = three handshakes", 3, certs.size)
             assertEquals("switching back restores A's own certificate", "CN=first-client", certs[2])

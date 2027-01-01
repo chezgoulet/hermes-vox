@@ -4345,6 +4345,13 @@ class VoiceController(private val context: Context, private val session: HermesS
      * turn (M2): the POST is a stream-off, no-input probe, reachability + auth only.
      */
     fun probeConnection(includeStream: Boolean): ConnectionPhase.Probe {
+        // Capture the profile and connection generation ONCE, at probe start. Both legs
+        // below present only this profile's certificate and are fenced if a profile switch
+        // lands before they open: the old URL/key must never meet the new profile's cert.
+        // Generation first, so a switch between the two reads is caught as stale.
+        val probePrefs = context.getSharedPreferences("hv", Context.MODE_PRIVATE)
+        val probeGeneration = com.hermesvox.core.MtlsConfig.generation()
+        val probeProfileId = Profiles.activeId { probePrefs.getString(it, "").orEmpty() }
         // The DECRYPTED key — the same credential the live stream sends. See
         // [gatewayKey]: sending the stored ciphertext here is what produced the
         // field log's false 401.
@@ -4353,7 +4360,10 @@ class VoiceController(private val context: Context, private val session: HermesS
         var pingCode = ConnectionPhase.NO_RESPONSE; var pingRe = ""; var pingBody = ""
         try {
             val c = java.net.URL(u.trimEnd('/') + "/v1/models").openConnection() as java.net.HttpURLConnection
-            if (c is javax.net.ssl.HttpsURLConnection) com.hermesvox.core.MtlsConfig.applyIfConfigured(c, u)
+            if (c is javax.net.ssl.HttpsURLConnection) {
+                com.hermesvox.core.MtlsConfig.applyIfConfigured(
+                    c, u, probePrefs, probeProfileId, probeGeneration)
+            }
             c.setRequestProperty("Connection", "close")
             c.requestMethod = "GET"; c.connectTimeout = 8000; c.readTimeout = 8000
             c.setRequestProperty("Authorization", "Bearer " + k)
@@ -4375,7 +4385,10 @@ class VoiceController(private val context: Context, private val session: HermesS
         if (includeStream) {
             try {
                 val c = java.net.URL(u.trimEnd('/') + "/v1/responses").openConnection() as java.net.HttpURLConnection
-                if (c is javax.net.ssl.HttpsURLConnection) com.hermesvox.core.MtlsConfig.applyIfConfigured(c, u)
+                if (c is javax.net.ssl.HttpsURLConnection) {
+                    com.hermesvox.core.MtlsConfig.applyIfConfigured(
+                        c, u, probePrefs, probeProfileId, probeGeneration)
+                }
                 c.setRequestProperty("Connection", "close")
                 try {
                     c.requestMethod = "POST"; c.connectTimeout = 8000; c.readTimeout = 8000; c.doOutput = true

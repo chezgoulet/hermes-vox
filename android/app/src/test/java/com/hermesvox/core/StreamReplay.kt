@@ -130,7 +130,7 @@ internal object StreamReplay {
                     }
                 }
             }.use { srv ->
-                val s = HermesSession(srv.url, "parity-key", "hermes-agent")
+                val s = HermesSession(srv.url, "parity-key", "hermes-agent", "test-profile", MtlsConfig.generation())
                 s.setSessionKey("agent:vox:parity")
                 val out = linkedMapOf<String, Any?>("fixture" to fx.name)
                 val turns = arrayListOf(turn(s, fx, "hi", fx.voice))

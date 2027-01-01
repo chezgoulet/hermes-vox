@@ -43,12 +43,12 @@ object EntitySession {
         model: String,
         provider: String,
         scope: String,
-        profileId: String = "",
-        generation: Long? = null,
+        profileId: String,
+        generation: Long,
     ): HermesSession =
         HermesSession(
             url, key, model.ifBlank { DEFAULT_MODEL },
-            profileId.takeIf { it.isNotBlank() }, generation,
+            profileId, generation,
         ).apply {
             setProvider(provider)
             setSessionKey(SessionScope.normalize(scope))

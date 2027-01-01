@@ -27,7 +27,7 @@ class StreamTest {
     fun restoreRoute() { StreamRoute.active = routeBefore }
 
 
-    private fun session(srv: TestServer) = HermesSession(srv.url, "testkey", "hermes-agent")
+    private fun session(srv: TestServer) = HermesSession(srv.url, "testkey", "hermes-agent", "test-profile", MtlsConfig.generation())
 
     private fun obj(json: String) = Json.parse(json) as JObj
 
@@ -221,7 +221,7 @@ class StreamTest {
     @Test
     fun `an unreachable gateway fails the turn`() {
         val port = java.net.ServerSocket(0).use { it.localPort } // closed: nothing listens
-        val s = HermesSession("http://127.0.0.1:$port", "k", "m")
+        val s = HermesSession("http://127.0.0.1:$port", "k", "m", "test-profile", MtlsConfig.generation())
         val p = drain(s, s.startStream("hi"))
         assertTrue(Json.str(p, "error").isNotEmpty())
     }

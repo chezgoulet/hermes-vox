@@ -55,7 +55,7 @@ class HermesSessionTest {
     @Test
     fun `ping hits v1 models from a trailing-slash base with bearer and scope`() {
         TestServer { _, w -> w.send(200, "OK", """{"object":"list","data":[]}""") }.use { srv ->
-            val s = HermesSession(srv.url + "/", "testkey", "hermes-agent")
+            val s = HermesSession(srv.url + "/", "testkey", "hermes-agent", "test-profile", MtlsConfig.generation())
             s.setSessionKey("agent:vox:tablet:member-42")
             s.ping()
             val r = srv.requests.single()
@@ -70,7 +70,7 @@ class HermesSessionTest {
     @Test
     fun `ping returns the v1 models body`() {
         TestServer { _, w -> w.send(200, "OK", """{"object":"list","data":[{"id":"hermes-agent"}]}""") }.use { srv ->
-            val body = HermesSession(srv.url, "testkey", "hermes-agent").ping()
+            val body = HermesSession(srv.url, "testkey", "hermes-agent", "test-profile", MtlsConfig.generation()).ping()
             assertEquals("hermes-agent", Json.str(((Json.parse(body) as JObj)["data"] as JArr).items.first() as JObj, "id"))
         }
     }
@@ -78,7 +78,7 @@ class HermesSessionTest {
     @Test
     fun `ping reports the status on a non-200`() {
         TestServer { _, w -> w.send(401, "Unauthorized", "nope") }.use { srv ->
-            expectError("hermes 401 Unauthorized") { HermesSession(srv.url, "bad", "m").ping() }
+            expectError("hermes 401 Unauthorized") { HermesSession(srv.url, "bad", "m", "test-profile", MtlsConfig.generation()).ping() }
         }
     }
 
@@ -89,7 +89,7 @@ class HermesSessionTest {
             n++
             w.send(200, "OK", """{"id":"resp_$n","output":[{"type":"message","content":[{"type":"output_text","text":"one "},{"type":"output_text","text":"two"}]},{"type":"reasoning","content":[{"type":"output_text","text":"hidden"}]}]}""")
         }.use { srv ->
-            val s = HermesSession(srv.url, "testkey", "hermes-agent")
+            val s = HermesSession(srv.url, "testkey", "hermes-agent", "test-profile", MtlsConfig.generation())
             assertEquals("one two", s.turnStored("hi"))
             s.turnStored("again")
             val first = body(srv.requests[0])
@@ -110,7 +110,7 @@ class HermesSessionTest {
     @Test
     fun `provider and model overrides ride the body`() {
         TestServer { _, w -> w.send(200, "OK", okReply) }.use { srv ->
-            val s = HermesSession(srv.url, "k", "hermes-agent")
+            val s = HermesSession(srv.url, "k", "hermes-agent", "test-profile", MtlsConfig.generation())
             s.setModel("claude-x")
             s.setProvider("anthropic")
             s.turnStored("hi")
@@ -124,7 +124,7 @@ class HermesSessionTest {
     fun `turnStored rejects a non-200 with a bounded body`() {
         TestServer { _, w -> w.send(502, "Bad Gateway", "x".repeat(100_000)) }.use { srv ->
             try {
-                HermesSession(srv.url, "k", "m").turnStored("hi")
+                HermesSession(srv.url, "k", "m", "test-profile", MtlsConfig.generation()).turnStored("hi")
                 fail("expected an error")
             } catch (e: HermesException) {
                 assertTrue(e.message!!.startsWith("hermes responses 502 Bad Gateway: xxx"))
@@ -136,7 +136,7 @@ class HermesSessionTest {
     @Test
     fun `turnStored with no output_text is an error and keeps the head`() {
         TestServer { _, w -> w.send(200, "OK", """{"id":"resp_x","output":[]}""") }.use { srv ->
-            val s = HermesSession(srv.url, "k", "m")
+            val s = HermesSession(srv.url, "k", "m", "test-profile", MtlsConfig.generation())
             s.lastID = "resp_live"
             expectError("no output_text in response") { s.turnStored("hi") }
             assertEquals("resp_live", s.lastID)
@@ -146,7 +146,7 @@ class HermesSessionTest {
     @Test
     fun `resetConversation drops the chain head`() {
         TestServer { _, w -> w.send(200, "OK", okReply) }.use { srv ->
-            val s = HermesSession(srv.url, "k", "m")
+            val s = HermesSession(srv.url, "k", "m", "test-profile", MtlsConfig.generation())
             s.turnStored("hi")
             s.resetConversation()
             s.turnStored("fresh")
@@ -163,7 +163,7 @@ class HermesSessionTest {
                 else -> w.send(404, "Not Found", "")
             }
         }.use { srv ->
-            val s = HermesSession(srv.url, "k", "m")
+            val s = HermesSession(srv.url, "k", "m", "test-profile", MtlsConfig.generation())
             assertEquals("""{"providers":[]}""", s.modelOptions())
             assertEquals("Bearer k", srv.requests.last().header("Authorization"))
             expectError("hermes health 503") { s.gatewayHealth() }
@@ -175,7 +175,7 @@ class HermesSessionTest {
         TestServer { r, w ->
             if (r.path == "/v1/models") w.send(200, "OK", "{}") else w.send(200, "OK", okReply)
         }.use { srv ->
-            val s = HermesSession(srv.url, "testkey", "m")
+            val s = HermesSession(srv.url, "testkey", "m", "test-profile", MtlsConfig.generation())
             s.ping(); s.turnStored("hi")
             for (r in srv.requests) {
                 assertEquals("", r.header(Entity.SESSION_KEY_HEADER))
@@ -189,7 +189,7 @@ class HermesSessionTest {
     @Test
     fun `scope re-declaration during turns is consistent`() = onResponses {
         TestServer { _, w -> w.send(200, "OK", okReply) }.use { srv ->
-            val s = HermesSession(srv.url, "testkey", "m")
+            val s = HermesSession(srv.url, "testkey", "m", "test-profile", MtlsConfig.generation())
             val scopes = (0 until 8).map { "agent:vox:dev:member-$it" }
             s.setSessionKey(scopes[0])
             val stop = AtomicBoolean(false)

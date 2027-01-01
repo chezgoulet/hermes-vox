@@ -81,7 +81,7 @@ class ApprovalArmTest {
         ex.responseBody.use { it.write(raw) }
     }
 
-    private fun session() = HermesSession("http://127.0.0.1:${server.address.port}", "k", "hermes-agent")
+    private fun session() = HermesSession("http://127.0.0.1:${server.address.port}", "k", "hermes-agent", "test-profile", MtlsConfig.generation())
 
     // ---- the wire reading ----------------------------------------------------
 

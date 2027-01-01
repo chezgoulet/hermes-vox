@@ -63,10 +63,11 @@ class LiveGatewayTest {
             return HermesSession(
                 env("HERMES_VOX_HERMES_URL").ifEmpty { "http://127.0.0.1:8642" }, key,
                 env("HERMES_VOX_HERMES_MODEL").ifEmpty { "hermes-agent" },
+                "test-profile", MtlsConfig.generation(),
             ).also { it.setSessionKey(env("HERMES_VOX_HERMES_SESSION_KEY")) }
         }
         val f = fake ?: error("fake gateway was not started")
-        return HermesSession(f.url, FAKE_KEY, "hermes-agent")
+        return HermesSession(f.url, FAKE_KEY, "hermes-agent", "test-profile", MtlsConfig.generation())
             .also { it.setSessionKey("agent:vox:live-suite") }
     }
 
@@ -195,7 +196,7 @@ class LiveGatewayTest {
     fun `the harness fails when the fake truncates the stream`() {
         // Both routes: a session with no scope rides responses, a scoped one runs.
         for (scope in listOf("", "agent:vox:live-suite")) FakeGateway(FakeGateway.Faults.TRUNCATED_STREAM).use { broken ->
-            val s = HermesSession(broken.url, FAKE_KEY, "hermes-agent").also { it.setSessionKey(scope) }
+            val s = HermesSession(broken.url, FAKE_KEY, "hermes-agent", "test-profile", MtlsConfig.generation()).also { it.setSessionKey(scope) }
             val failure = try {
                 assertStreamShape(s)
                 null
