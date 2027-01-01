@@ -760,4 +760,57 @@
     <string name="hv_s_speech_rate_range">0,7–2,0 ×</string>
     <string name="hv_s_speech_rate_a11y">Vitesse de lecture vocale : %1$s</string>
     <string name="hv_hint_row_speech_rate">Vitesse de la voix ; le timbre la déplace aussi</string>
+
+    <!-- The avatar (com.hermesvox.avatar). A form's name and line are hv_avatar_<id>_name and _about. -->
+    <string name="hv_av_avatar">Avatar</string>
+    <string name="hv_av_work">Quand il travaille</string>
+    <string name="hv_av_work_auto">Décide tout seul</string>
+    <string name="hv_av_work_auto_hint">Il devient l’objet pour les tâches courtes. Si une tâche dure, il se reforme et joue.</string>
+    <string name="hv_av_work_become">Devient l’objet</string>
+    <string name="hv_av_work_become_hint">Il se dissout entièrement dans l’objet, puis se reforme.</string>
+    <string name="hv_av_work_play">Joue avec</string>
+    <string name="hv_av_work_play_hint">Il reste entier et se sert de son corps sur l’objet.</string>
+    <string name="hv_av_after">Commence à jouer après</string>
+    <string name="hv_av_seconds">%1$s s</string>
+    <string name="hv_av_percent">%1$s %%</string>
+    <string name="hv_av_movement">Mouvement</string>
+    <string name="hv_av_movement_hint">Le réglage de réduction des animations d’Android l’emporte toujours.</string>
+    <string name="hv_av_still">Immobile</string>
+    <string name="hv_av_calm">Calme</string>
+    <string name="hv_av_natural">Naturel</string>
+    <string name="hv_av_wild">Sauvage</string>
+    <string name="hv_av_own_mix">Votre propre réglage</string>
+    <string name="hv_av_fine">Ajuster le mouvement</string>
+    <string name="hv_av_show">afficher ›</string>
+    <string name="hv_av_hide">masquer ›</string>
+    <string name="hv_av_looseness">Souplesse</string>
+    <string name="hv_av_voice">Mouvement des branchies</string>
+    <string name="hv_av_hands">Mains et pieds</string>
+    <string name="hv_av_head">Tête et curiosité</string>
+    <string name="hv_av_smell">Flair</string>
+    <string name="hv_av_tail">Queue</string>
+    <string name="hv_av_pace">Vitesse de jeu</string>
+    <string name="hv_av_habits">Manies au repos</string>
+    <string name="hv_av_notice">Vient vers votre doigt</string>
+    <string name="hv_av_notice_hint">Il regarde où vous touchez et tend la main</string>
+    <string name="hv_av_helpers">Montre les assistants en petits</string>
+    <string name="hv_av_helpers_hint">Des petits nagent autour pendant que des agents aident</string>
+    <string name="hv_av_body">Couleur du corps</string>
+    <string name="hv_av_accent">Couleur d’accent</string>
+    <string name="hv_av_cyan">Cyan</string>
+    <string name="hv_av_rose">Rose</string>
+    <string name="hv_av_gold">Dorée</string>
+    <string name="hv_av_moss">Mousse</string>
+    <string name="hv_av_coral">Corail</string>
+    <string name="hv_av_violet">Violette</string>
+    <string name="hv_av_matching">Assortie</string>
+    <string name="hv_av_glow">Éclat</string>
+    <string name="hv_av_size">Taille</string>
+    <string name="hv_av_detail">Particules (moins = moins de batterie)</string>
+    <string name="hv_avatar_axolotl_name">Axolotl</string>
+    <string name="hv_avatar_axolotl_about">Six branchies qui portent la voix, quatre pattes, une queue à nageoire.</string>
+    <string name="hv_avatar_shapes_name">Formes seules</string>
+    <string name="hv_avatar_shapes_about">Aucune créature. Chaque état est une des formes.</string>
+    <string name="hv_avatar_none_name">Rien</string>
+    <string name="hv_avatar_none_about">Seulement les mots et les boutons. Rien n’est dessiné, ce qui économise la batterie.</string>
 </resources>

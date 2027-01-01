@@ -1,5 +1,7 @@
 package com.hermesvox
 
+import com.hermesvox.avatar.AvatarControls
+
 /**
  * ProfileScope — which settings belong to a profile and which belong to the phone.
  *
@@ -97,7 +99,7 @@ object ProfileScope {
         Scoped(AvatarView.KEY_SHAPE_THINKING, Kind.TEXT, Group.LOOK),
         Scoped("particles_theme", Kind.TEXT, Group.LOOK),
         Scoped("particles_cycle", Kind.FLAG, Group.LOOK),
-    )
+    ) + AvatarControls.KEYS.map { (key, kind) -> Scoped(key, kind, Group.LOOK) }   // the avatar is part of the look
 
     private val BY_KEY: Map<String, Scoped> = KEYS.associateBy { it.key }
 

@@ -1,5 +1,12 @@
 package com.hermesvox
 
+import com.hermesvox.avatar.AvatarCast
+import com.hermesvox.avatar.AvatarControls
+import com.hermesvox.avatar.AvatarDirector
+import com.hermesvox.avatar.AvatarForms
+import com.hermesvox.avatar.AvatarSettings
+import com.hermesvox.avatar.AvatarStage
+import com.hermesvox.avatar.Mood
 import android.content.Context
 import android.graphics.Color
 import android.graphics.SurfaceTexture
@@ -181,7 +188,7 @@ class AvatarView @JvmOverloads constructor(
     private fun startRenderThread() {
         val st = surface ?: return
         if (thread == null) {
-            thread = BeingThread(st).also { it.resize(surfaceW, surfaceH); it.start() }
+            thread = BeingThread(st, stage).also { it.resize(surfaceW, surfaceH); it.start() }
         }
         if (running || !isShown) return
         running = true
@@ -307,6 +314,80 @@ class AvatarView @JvmOverloads constructor(
     private val cx get() = width / 2f; private val cy get() = height / 2f
     private val R get() = (minOf(width, height) * 0.32f).coerceAtLeast(60f)
 
+    // ---- the avatar (com.hermesvox.avatar) -------------------------------------------------
+    // With an avatar worn the same brain state drives a body instead of a shape: the shapes'
+    // per-frame work is skipped and [AvatarDirector] decides what the body does.
+    private val stage = AvatarStage(resources)
+    private var avatarId = AvatarForms.SHAPES
+    private var avatarSettings = AvatarSettings()
+    private val director = AvatarDirector()
+    private var toolName: String? = null
+    private var asking = false
+    private var flinches = 0
+    private var touches = 0
+    private var touchX = 0.5f
+    private var touchY = 0.5f
+    private var verbShape: String? = null
+    private var stillPicture = false
+
+    /** The state comes from the call's motion, not from [setPresent]. */
+    private var fromCall = false
+
+    /** The Settings preview cannot wait for a long job, so there it starts to play early. */
+    var previewing = false
+
+    /** The gateway's own name for the tool now running, so the avatar can hold what fits it. */
+    fun setToolName(name: String?) { toolName = name?.takeIf { it.isNotBlank() } }
+
+    /** A question for the person is on screen: the avatar turns to face them until it is gone. */
+    fun setAsking(on: Boolean) { asking = on }
+
+    private fun avatarFrame(t: BeingThread, dt: Float) {
+        verbTick()
+        val now = android.os.SystemClock.uptimeMillis()
+        // pre-motion call sites pass only the coarse kind of tool; it reads as a name just as well
+        val want = verbShape?.let { AvatarDirector.Scene(Mood.WORK, AvatarCast.objectForShape(it)) }
+            ?: AvatarDirector.read(state, AvatarDirector.toolNow((if (stalled) priorMotion else motion).takeIf { fromCall }, stalled, toolName ?: tool), asking, stallMs, director.shown)
+        val f = frame
+        f.w = width; f.h = height
+        f.ink = inkOn; f.paperR = paperR; f.paperG = paperG; f.paperB = paperB
+        f.avatar.apply {
+            form = AvatarForms.of(avatarId)
+            blank = form == null
+            settings = avatarSettings
+            scene = director.direct(want, now)
+            this.dt = dt
+            speaking = amp
+            still = stillPicture
+            flinches = this@AvatarView.flinches
+            touches = this@AvatarView.touches
+            touchX = this@AvatarView.touchX
+            touchY = this@AvatarView.touchY
+        }
+        t.publish(f)
+        // an empty surface needs to be cleared once, not sixty times a second
+        if (f.avatar.blank) { running = false; removeCallbacks(ticker) }
+    }
+
+    private fun wearAvatar(id: String, s: AvatarSettings) {
+        avatarSettings = if (previewing) s.copy(after = 4f) else s
+        stillPicture = !android.animation.ValueAnimator.areAnimatorsEnabled()
+        if (id == avatarId) return
+        avatarId = id
+        frame.avatar.form = null
+        frame.avatar.blank = false
+        if (thread != null && !running && isShown && !paused) startRenderThread()
+    }
+
+    /** It looks to where it was touched. The tap itself stays the host's (it means "hush"). */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN && width > 0 && height > 0) {
+            touchX = e.x / width; touchY = e.y / height; touches++
+        }
+        return super.onTouchEvent(e)
+    }
+
     // ---- public API (unchanged contract) ---------------------------------------------------
 
     fun setPresent(state: String, tool: String?, workload: Float, amp: Float) {
@@ -314,6 +395,7 @@ class AvatarView @JvmOverloads constructor(
         this.tool = tool
         this.workload = workload.coerceIn(0f, 1f)
         this.amp = amp.coerceIn(0f, 1f)
+        fromCall = false
     }
 
     /** LIVE tool-call hook: the being takes the tool's motif and ramps with the workload.
@@ -334,7 +416,7 @@ class AvatarView @JvmOverloads constructor(
 
     /** Render the motion MotionState decided. [amp] is the REAL voice level. */
     fun applyMotion(m: MotionState.Motion, amp: Float, workload: Float, tool: String?) {
-        if (m == MotionState.Motion.RECOIL && motion != MotionState.Motion.RECOIL) recoilAt = time
+        if (m == MotionState.Motion.RECOIL && motion != MotionState.Motion.RECOIL) { recoilAt = time; flinches++ }
         motion = m
         params = MotionState.renderParams(m, workload, amp)
         when (m) {
@@ -343,6 +425,7 @@ class AvatarView @JvmOverloads constructor(
             else -> setPresent(params.shape, tool, workload, amp)
         }
         state = params.shape
+        fromCall = true
         this.amp = amp.coerceIn(0f, 1f)
     }
 
@@ -442,6 +525,7 @@ class AvatarView @JvmOverloads constructor(
             rInkValue = l.value
             rInkCover = l.cover
         }
+        if (thread != null && !running && isShown && !paused) startRenderThread()   // an empty surface is not being redrawn
     }
     private var inkOn = 0f
     private var paperR = 0f; private var paperG = 0f; private var paperB = 0f
@@ -459,6 +543,7 @@ class AvatarView @JvmOverloads constructor(
     /** Every look pref, read once and applied — the main screen and the Settings preview
      *  (#225) render from the same call, so the preview cannot drift from the real thing. */
     fun applyLookPrefs(p: android.content.SharedPreferences) {
+        wearAvatar(AvatarControls.avatar(p), AvatarControls.read(p))
         setIdleTheme(p.getString("particles_theme", "aura") ?: "aura")
         setCycleThemes(p.getBoolean("particles_cycle", true))
         applyStateShapes(
@@ -487,19 +572,21 @@ class AvatarView @JvmOverloads constructor(
     /** Hold [shape] (a SHAPE_TOKENS token) until [endVerb], or for [ms] when given. */
     fun holdVerb(shape: String, ms: Long = -1L) {
         verbArch = themeArch(shape); verbTheme = null; seed++
+        verbShape = shape
         verbUntilMs = if (ms < 0) -1L else android.os.SystemClock.uptimeMillis() + ms
     }
 
     /** Play the ending [shape] in [state]'s colour for [ms], then let the being go. */
     fun endVerb(shape: String, state: String, ms: Long) {
         verbArch = themeArch(shape)
+        verbShape = if (state == "waiting") shape else null   // a body shows "done" by itself
         verbTheme = when (state) { "waiting" -> "wait"; else -> "presence" }
         verbUntilMs = android.os.SystemClock.uptimeMillis() + ms
     }
 
     private fun verbTick() {
         if (verbArch != null && verbUntilMs >= 0 && android.os.SystemClock.uptimeMillis() >= verbUntilMs) {
-            verbArch = null; verbTheme = null; verbUntilMs = -1L
+            verbArch = null; verbTheme = null; verbUntilMs = -1L; verbShape = null
         }
     }
     fun visualCategory(): String = vsty.token
@@ -512,6 +599,7 @@ class AvatarView @JvmOverloads constructor(
         if (width == 0 || height == 0) return
         val dt = if (lastNanos == 0L) 0.016f else ((now - lastNanos) / 1e9f).coerceIn(0.001f, 0.05f)
         lastNanos = now
+        if (avatarId != AvatarForms.SHAPES) { avatarFrame(t, dt); return }
         time += dt * visSpeed                    // #225: the being's own clock, scaled
         if (time > 3600f) time -= 3600f          // bounded clock: shader trig stays precise
 

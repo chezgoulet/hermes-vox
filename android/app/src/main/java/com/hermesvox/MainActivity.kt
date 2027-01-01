@@ -239,6 +239,7 @@ open class MainActivity : AppCompatActivity() {
     protected var cues: SoundCuePlayer? = null
     private var lastCueState = ""
     private var motionTool: String? = null
+    private var motionToolName: String? = null
     // A signal that arrived DURING the flinch. bargeIn() posts onState("listening")
     // within a few ms of the cut — well inside the 350ms window — so dropping it
     // would strand the being in the motion it was interrupted out of.
@@ -392,6 +393,7 @@ open class MainActivity : AppCompatActivity() {
         if (level > 0f) lastVoiceAt = now
         val voicing = lastVoiceAt > 0L && now - lastVoiceAt < VOICE_HOLD_MS
         SoundCuePlayer.setVoiceActive(voicing)
+        being.setAsking(approvalWaiting || waitCardUp)   // an avatar turns to face you
         if (motion == MotionState.Motion.RECOIL) {
             if (now < recoilUntil) { being.driveMotion(level, motionWorkload()); return }
             motion = recoilPrior              // the one-shot is spent: back to the work
@@ -1217,6 +1219,7 @@ open class MainActivity : AppCompatActivity() {
         // shown, so the first frame is the presence at the right shape, not a reset orb.
         pipAvatar.applyLookPrefs(prefs)
         pipAvatar.setLightSurface(isLightTheme(), ContextCompat.getColor(this, R.color.hv_bg))
+        pipAvatar.setToolName(motionToolName)
         pipAvatar.applyMotion(motion, liveController?.speechLevel() ?: 0f, motionWorkload(), motionTool)
         findViewById<View>(R.id.main_root)?.visibility = View.GONE
         pipSurface.visibility = View.VISIBLE
@@ -2691,6 +2694,8 @@ open class MainActivity : AppCompatActivity() {
                 toolCount++
                 val nm = line.removePrefix("◆ tool: ").substringBefore('{').substringBefore(' ').trim()
                 motionTool = mapTool(nm)
+                motionToolName = nm
+                being.setToolName(nm)
                 feed(MotionState.Signal.TOOL_CALL)   // -> avatar.onTool (existing motif)
                 // phone-call presence: Gemma narrates the work (Hermes preempts on the real reply)
                 // 0.8/M2.2: only ASK for narration the guard would actually accept.

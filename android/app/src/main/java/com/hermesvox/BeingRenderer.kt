@@ -35,6 +35,9 @@ class BeingFrame {
     /** #225: the fraction of particles drawn (1 = all the quality level allows). */
     var density = 1f
 
+    /** The avatar, when one is worn. The rest of the frame is then only its ground. */
+    val avatar = com.hermesvox.avatar.AvatarFrame()
+
     fun copyFrom(o: BeingFrame) {
         t = o.t; archA = o.archA; archB = o.archB; mix = o.mix
         amp = o.amp; work = o.work; breath = o.breath; spin = o.spin; speed = o.speed
@@ -49,6 +52,7 @@ class BeingFrame {
         ink = o.ink; paperR = o.paperR; paperG = o.paperG; paperB = o.paperB
         inkValue = o.inkValue; inkCover = o.inkCover
         density = o.density
+        avatar.copyFrom(o.avatar)
     }
 }
 
@@ -57,7 +61,8 @@ class BeingFrame {
  * come from [BeingShaders], optional frame-feedback trails, a two-level bloom and a filmic
  * composite with an ambient halo and a vignette. Owned and driven by [BeingThread].
  */
-class BeingRenderer {
+class BeingRenderer(private val stage: com.hermesvox.avatar.AvatarStage) {
+    private val avatarPass = com.hermesvox.avatar.AvatarPass()
     private var point = 0; private var fade = 0; private var bright = 0; private var blur = 0; private var comp = 0
     private var vao = 0; private var quadVao = 0
     private var w = 0; private var h = 0
@@ -89,6 +94,7 @@ class BeingRenderer {
         blur = program(BeingShaders.VERTEX_QUAD, BeingShaders.FRAGMENT_BLUR)
         comp = program(BeingShaders.VERTEX_QUAD, BeingShaders.FRAGMENT_COMPOSITE)
         buildParticles()
+        avatarPass.init(stage.res, ::program)
         val a = IntArray(1); GLES30.glGenVertexArrays(1, a, 0); quadVao = a[0]
     }
 
@@ -160,8 +166,51 @@ class BeingRenderer {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
     }
 
-    fun draw(f: BeingFrame) {
-        if (w == 0 || h == 0) return
+    /** Draw one frame. False means there is nothing new to show, so the last one stays up. */
+    fun draw(f: BeingFrame): Boolean {
+        if (w == 0 || h == 0) return false
+        if (f.avatar.blank) { clearToGround(f); return true }
+        if (f.avatar.form != null) return drawAvatar(f)
+        drawShape(f)
+        return true
+    }
+
+    private fun clearToGround(f: BeingFrame) {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        if (f.ink > 0.5f) GLES30.glClearColor(f.paperR, f.paperG, f.paperB, 1f) else GLES30.glClearColor(0f, 0f, 0f, 1f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+    }
+
+    private var fence = 0L
+
+    /** Mark the end of this frame's GL work. */
+    fun fence() { fence = GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0) }
+
+    /** Wait until the GPU has drawn everything up to the last [fence]. */
+    fun awaitGpu() {
+        if (fence == 0L) return
+        GLES30.glClientWaitSync(fence, GLES30.GL_SYNC_FLUSH_COMMANDS_BIT, 200_000_000L)
+        GLES30.glDeleteSync(fence)
+        fence = 0L
+    }
+
+    /** The avatar has its own pass: solid rather than additive, so it takes no bloom or trails. */
+    private fun drawAvatar(f: BeingFrame): Boolean {
+        val e = stage.step(f.avatar, w, h, quality) ?: return false
+        awaitGpu()
+        if (f.ink > 0.5f) {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, sceneFbo[cur])
+            avatarPass.points(e, sw, sh)
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+            avatarPass.onPaper(sceneTex[cur], f.avatar.settings.body.deep, f.paperR, f.paperG, f.paperB, w, h)
+        } else {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+            avatarPass.points(e, w, h)
+        }
+        return true
+    }
+
+    private fun drawShape(f: BeingFrame) {
         val prev = cur; cur = 1 - cur
         // 1. the scene: last frame x decay (trails, when the category wants them), then the swarm
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, sceneFbo[cur])
@@ -277,7 +326,7 @@ class BeingRenderer {
  * The being's render thread: owns an EGL (OpenGL ES 3) context on the TextureView's surface
  * and draws whenever AvatarView publishes a new frame. Rendering never touches the main thread.
  */
-class BeingThread(private val surface: SurfaceTexture) : Thread("being-render") {
+class BeingThread(private val surface: SurfaceTexture, private val stage: com.hermesvox.avatar.AvatarStage) : Thread("being-render") {
     private val lock = Object()
     private val pending = BeingFrame()
     private val drawing = BeingFrame()
@@ -296,7 +345,8 @@ class BeingThread(private val surface: SurfaceTexture) : Thread("being-render") 
     override fun run() {
         try {
             if (!setupEgl()) return
-            val r = BeingRenderer()
+            stage.renew()
+            val r = BeingRenderer(stage)
             r.init()
             while (!quit) {
                 synchronized(lock) {
@@ -307,16 +357,18 @@ class BeingThread(private val surface: SurfaceTexture) : Thread("being-render") 
                 if (quit) break
                 r.resize(width, height)
                 val t0 = System.nanoTime()
-                r.draw(drawing)
+                if (!r.draw(drawing)) continue
                 // BACK-PRESSURE: wait for the GPU to finish this frame before taking the next.
                 // GL calls return at once and queue work, so without this a slow GPU (every
                 // emulator; a busy phone) falls further behind each frame until the system's
                 // own frames starve and input stops landing. The wait is also the only honest
                 // measure of what a frame costs, which is what the quality steps act on.
-                val fence = GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
-                GLES30.glClientWaitSync(fence, GLES30.GL_SYNC_FLUSH_COMMANDS_BIT, 200_000_000L)
-                GLES30.glDeleteSync(fence)
-                adapt(r, (System.nanoTime() - t0) / 1e6f)
+                // An avatar is worked out on the CPU first, so there the wait comes after that work
+                // (drawAvatar): the GPU draws one frame while the next is being worked out.
+                r.fence()
+                if (drawing.avatar.form == null) r.awaitGpu()
+                val ms = (System.nanoTime() - t0) / 1e6f
+                if (stage.settling()) { ema = 0f; frames = 0 } else adapt(r, ms)
                 EGL14.eglSwapBuffers(display, eglSurface)
             }
         } catch (t: Throwable) {

@@ -2520,7 +2520,7 @@ class SettingsActivity : AppCompatActivity() {
             val (st, label) = previewStates[previewAt % previewStates.size]
             previewAt++
             showPreviewState(v, st, label)
-            previewHandler.postDelayed(this, PREVIEW_STATE_MS)
+            previewHandler.postDelayed(this, if (avatarWorn() && st == "thinking") PREVIEW_WORK_MS else PREVIEW_STATE_MS)
         }
     }
     private val lookListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, _ ->
@@ -2530,9 +2530,13 @@ class SettingsActivity : AppCompatActivity() {
     }
     private var previewBound = false
 
+    private fun avatarWorn() = com.hermesvox.avatar.AvatarForms.of(com.hermesvox.avatar.AvatarControls.avatar(prefs)) != null
+
     /** Put the preview in [st] and say which state it is showing. */
     private fun showPreviewState(v: AvatarView, st: String, label: String) {
-        v.setPresent(st, null, if (st == "thinking") 0.7f else 0.15f,
+        // an avatar is shown at work with an object, so the preview has to name a tool
+        v.setToolName(if (avatarWorn()) "web_search" else null)
+        v.setPresent(st, if (avatarWorn()) "web" else null, if (st == "thinking") 0.7f else 0.15f,
             if (st == "speaking") 0.55f else 0.2f)
         findViewById<TextView>(R.id.set_being_preview_state)?.text = label
     }
@@ -2544,6 +2548,7 @@ class SettingsActivity : AppCompatActivity() {
         // dark panel in light mode.
         val night = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
         v.setLightSurface(night != android.content.res.Configuration.UI_MODE_NIGHT_YES, ContextCompat.getColor(this, R.color.hv_bg))
+        v.previewing = true
         v.applyLookPrefs(prefs)
         if (!previewBound) {
             previewBound = true
@@ -2616,6 +2621,15 @@ class SettingsActivity : AppCompatActivity() {
             })
     }
 
+    /** The avatar's own rows. The shapes' rows are only there while the being is a shape. */
+    private val avatarPanel by lazy {
+        com.hermesvox.avatar.AvatarSettingsPanel(this, prefs, findViewById(R.id.avatar_panel)) { avatar ->
+            findViewById<android.view.View>(R.id.shapes_panel).visibility =
+                if (avatar == com.hermesvox.avatar.AvatarForms.SHAPES) android.view.View.VISIBLE else android.view.View.GONE
+            syncPreview()
+        }
+    }
+
     private fun bindVisuals() {
         val catVals = VisualStyle.TOKENS
         val catLabels = VisualStyle.LABELS
@@ -2642,6 +2656,7 @@ class SettingsActivity : AppCompatActivity() {
         // says it writes. Energy and glow ride it too (see the table's own note).
         bindLookControls()
         bindBeingPreview()
+        avatarPanel.show()
 
         // video-statewire: WHICH SHAPE FIRES IN EACH ACTIVE STATE. Three pickers over the
         // SAME SHAPE vocabulary as the presence-shape picker below — so the user can put
@@ -3134,6 +3149,7 @@ class SettingsActivity : AppCompatActivity() {
                 .remove(AvatarView.KEY_SHAPE_SPEAKING)
                 .remove(AvatarView.KEY_SHAPE_LISTENING)
                 .remove(AvatarView.KEY_SHAPE_THINKING)
+                .let { com.hermesvox.avatar.AvatarControls.reset(it) }
             GROUP_ABOUT -> e
                 .putBoolean("dev_console", false)
                 .putBoolean("log_transcripts", false)
@@ -3175,6 +3191,7 @@ class SettingsActivity : AppCompatActivity() {
         const val GROUP_PRESENCE = "presence"
         /** #225: how long the preview holds each state before the next. */
         const val PREVIEW_STATE_MS = 2800L
+        const val PREVIEW_WORK_MS = 12_000L
         const val GROUP_ABOUT = "about"
 
         /** The fr-FR voices (#477): previewed with a French sentence, since an English
