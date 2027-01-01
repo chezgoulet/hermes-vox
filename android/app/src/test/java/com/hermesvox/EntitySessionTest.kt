@@ -76,7 +76,8 @@ class EntitySessionTest {
             TestServer { _, w ->
                 w.send(200, "OK", """{"id":"resp_v","output":[{"type":"message","content":[{"type":"output_text","text":"ok"}]}]}""")
             }.use { srv ->
-                val s = EntitySession.of(srv.url, "k", "profile-a-model", "profile-a-provider", "agent:vox:profile-a")
+                val s = EntitySession.of(srv.url, "k", "profile-a-model", "profile-a-provider", "agent:vox:profile-a",
+                    "test-profile", com.hermesvox.core.MtlsConfig.generation())
                 s.turnStored("[[vox:author]]")
                 val r = srv.requests.single()
                 assertEquals("agent:vox:profile-a", r.header(Entity.SESSION_KEY_HEADER))

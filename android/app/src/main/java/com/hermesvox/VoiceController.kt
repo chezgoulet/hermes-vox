@@ -4345,64 +4345,40 @@ class VoiceController(private val context: Context, private val session: HermesS
      * turn (M2): the POST is a stream-off, no-input probe, reachability + auth only.
      */
     fun probeConnection(includeStream: Boolean): ConnectionPhase.Probe {
+        // Capture the profile and connection generation ONCE, at probe start. Both legs
+        // below present only this profile's certificate and are fenced if a profile switch
+        // lands before they open: the old URL/key must never meet the new profile's cert.
+        // Generation first, so a switch between the two reads is caught as stale.
+        val probePrefs = context.getSharedPreferences("hv", Context.MODE_PRIVATE)
+        val probeGeneration = com.hermesvox.core.MtlsConfig.generation()
+        val probeProfileId = Profiles.activeId { probePrefs.getString(it, "").orEmpty() }
         // The DECRYPTED key — the same credential the live stream sends. See
         // [gatewayKey]: sending the stored ciphertext here is what produced the
         // field log's false 401.
         val u = prefString("url", ""); val k = gatewayKey()
         if (u.isBlank() || k.isBlank()) return ConnectionPhase.Probe.NOT_TESTED
         var pingCode = ConnectionPhase.NO_RESPONSE; var pingRe = ""; var pingBody = ""
-        try {
-            val c = java.net.URL(u.trimEnd('/') + "/v1/models").openConnection() as java.net.HttpURLConnection
-            if (c is javax.net.ssl.HttpsURLConnection) com.hermesvox.core.MtlsConfig.applyIfConfigured(c, u)
-            c.requestMethod = "GET"; c.connectTimeout = 8000; c.readTimeout = 8000
-            c.setRequestProperty("Authorization", "Bearer " + k)
-            pingCode = c.responseCode
-            pingBody = try {
-                Entity.body(c)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
-            } catch (_: Throwable) { "" }
+        val ping = com.hermesvox.core.GatewayProbe.ping(
+            u.trimEnd('/') + "/v1/models", k, probePrefs, probeProfileId, probeGeneration)
+        pingCode = ping.code; pingRe = ping.error; pingBody = ping.body
+        if (!ping.fenced) {
             // A 200 here is the proof that clears "the host has no profile called <name>";
             // the missing-profile 404 records it. Other answers leave the state alone.
             if (pingCode == 200) ProfileReach.clearedByModels(u.trimEnd('/') + "/v1/models")
             else ProfileReach.observe(pingCode, pingBody, u.trimEnd('/'), StreamRoute.currentProfile())
-        } catch (e: Throwable) {
-            // A refused server certificate names why; otherwise the CLASS NAME is the
-            // diagnosis when there is no message. Never "unknown".
-            pingRe = com.hermesvox.core.ServerTrust.explain(e)
-                ?: ConnectionPhase.reason(e.javaClass.simpleName, e.message)
         }
         var streamCode = ConnectionPhase.NOT_RUN; var streamRe = ""
-        if (includeStream) {
-            try {
-                val c = java.net.URL(u.trimEnd('/') + "/v1/responses").openConnection() as java.net.HttpURLConnection
-                if (c is javax.net.ssl.HttpsURLConnection) com.hermesvox.core.MtlsConfig.applyIfConfigured(c, u)
-                try {
-                    c.requestMethod = "POST"; c.connectTimeout = 8000; c.readTimeout = 8000; c.doOutput = true
-                    c.setRequestProperty("Authorization", "Bearer " + k)
-                    c.setRequestProperty("Content-Type", "application/json")
-                    // M2: the probe must NOT make the entity think. The old payload
-                    // {"model":"","input":"hello","stream":true} POSTed a REAL generation
-                    // (empty-model route -> the default entity answers "hello") and then
-                    // abandoned it. Now: stream OFF and no input — reachability + auth
-                    // only, nothing for the model to respond to.
-                    val payload = "{\"model\":\"\",\"stream\":false}"
-                    c.outputStream.use { it.write(payload.toByteArray()) }
-                    streamCode = c.responseCode
-                    // Read the body (bounded) so a missing-profile 404 is recognised here
-                    // too, then close it so no server-side run is left streaming for nobody.
-                    val streamBody = try {
-                        Entity.body(c)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
-                    } catch (_: Throwable) { "" }
-                    ProfileReach.observe(streamCode, streamBody, u.trimEnd('/'), StreamRoute.currentProfile())
-                } finally {
-                    c.disconnect()
-                }
-            } catch (e: Throwable) {
-                streamRe = com.hermesvox.core.ServerTrust.explain(e)
-                    ?: ConnectionPhase.reason(e.javaClass.simpleName, e.message)
-            }
+        var fenced = ping.fenced
+        if (includeStream && !fenced) {
+            val stream = com.hermesvox.core.GatewayProbe.stream(
+                u.trimEnd('/') + "/v1/responses", k, probePrefs, probeProfileId, probeGeneration)
+            streamCode = stream.code; streamRe = stream.error
+            fenced = stream.fenced
+            if (!fenced) ProfileReach.observe(streamCode, stream.body, u.trimEnd('/'), StreamRoute.currentProfile())
         }
         // The host's missing-profile 404 is its own state — not a bad route, key or network.
-        val raw = if (ProfileReach.isMissingAnswer(pingCode, pingBody)) ConnectionPhase.Probe.PROFILE_MISSING
+        val raw = if (fenced) ConnectionPhase.Probe.BLOCKED
+            else if (ProfileReach.isMissingAnswer(pingCode, pingBody)) ConnectionPhase.Probe.PROFILE_MISSING
             else ConnectionPhase.classify(pingCode, pingRe, streamCode, streamRe)
         // ...and the second half of the fix: the one-shot probe never gets the last
         // word on auth. If the LIVE voice channel has authorized (a real stream

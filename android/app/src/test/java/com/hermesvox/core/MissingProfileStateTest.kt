@@ -100,7 +100,7 @@ class MissingProfileStateTest {
     @Test fun aFakeGatewaySayingThat404PutsTheAppInTheStateAndALater200ClearsIt() {
         FakeGateway().use { gw ->
             val url = gw.url + "/p/gone"
-            val s = HermesSession(url, "k", "m")
+            val s = HermesSession(url, "k", "m", "test-profile", MtlsConfig.generation())
             s.setProfile("gone")
 
             gw.profileMissing = true
@@ -126,7 +126,7 @@ class MissingProfileStateTest {
 
     @Test fun theMissing404OnRunsIsNotMistakenForTheNoRunsRouteFallback() {
         FakeGateway(FakeGateway.Faults.UNKNOWN_PROFILE).use { gw ->
-            val s = HermesSession(gw.url + "/p/gone", "k", "m")
+            val s = HermesSession(gw.url + "/p/gone", "k", "m", "test-profile", MtlsConfig.generation())
             s.setProfile("gone")
             val err = failure { s.turnStored("hi") }
             assertTrue("the turn failed with the host's missing-profile answer: $err",
@@ -142,7 +142,7 @@ class MissingProfileStateTest {
     @Test fun theMissing404OnResponsesAlsoSetsIt() {
         StreamRoute.active = TurnRoute.RESPONSES
         FakeGateway(FakeGateway.Faults.UNKNOWN_PROFILE).use { gw ->
-            val s = HermesSession(gw.url + "/p/gone", "k", "m")
+            val s = HermesSession(gw.url + "/p/gone", "k", "m", "test-profile", MtlsConfig.generation())
             s.setProfile("gone")
             val err = failure { s.turnStored("hi") }
             assertTrue("the stored turn surfaces the host's answer: $err",

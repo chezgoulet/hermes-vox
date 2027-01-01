@@ -35,6 +35,14 @@ class VoxApplication : Application() {
         // background probe makes before any activity exists — and an uninitialised
         // MtlsConfig means "send no certificate", silently. Install it here, once.
         com.hermesvox.core.MtlsConfig.init(this, prefs)
+        // One-time move of the pre-0.11 device-wide per-origin alias onto the active profile's
+        // explicit (profileId, origin) record. Inactive profiles never inherit it; the fallback
+        // id used here is persisted as the live K_ID copy so first seeding converges on it
+        // even if a host probe later adopts a different agent name.
+        com.hermesvox.core.MtlsConfig.migrateLegacy(
+            prefs,
+            Profiles.activeId { k -> prefs.getString(k, "").orEmpty() },
+        )
         com.hermesvox.core.ServerTrust.init(this)
         com.hermesvox.core.ServerTrust.logSink = { VoxLog.w(it) }
         // #402: the Alpha gate first — it tells an upgrade from a fresh install by the Presence

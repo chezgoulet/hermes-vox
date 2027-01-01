@@ -184,8 +184,10 @@ class OnboardingActivity : AppCompatActivity() {
         val pendingClear = (com.hermesvox.core.ServerTrust.addressEdit(initialOrigin, approvedFor, finalOrigin)
             as? com.hermesvox.core.ServerTrust.AddressEdit.Clear)?.origins.orEmpty()
         val btn = findViewById<Button>(R.id.connect); btn.isEnabled = false; btn.text = getString(R.string.hv_onboard_verifying)
+        val probeGeneration = com.hermesvox.core.MtlsConfig.generation()
+        val probeProfileId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
         thread {
-            val session = HermesSession(u, k, route)
+            val session = HermesSession(u, k, route, probeProfileId, probeGeneration)
             var certificateProblem: String? = null
             val probe = com.hermesvox.core.ServerTrust.withSuppressed(pendingClear) {
                 try {

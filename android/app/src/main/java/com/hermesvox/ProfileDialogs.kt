@@ -115,7 +115,11 @@ class ProfileDialogs(
             ScopedPrefs.reader(prefs),
         )
         save(listOf(first))
-        prefs.edit().putString(Profiles.PREF_ACTIVE, first.name).apply()
+        prefs.edit()
+            .putString(Profiles.PREF_ACTIVE, first.name)
+            .putString(Profiles.K_ID, first.id)
+            .apply()
+        com.hermesvox.core.MtlsConfig.migrateLegacy(prefs, first.id)
         return listOf(first)
     }
 
@@ -338,6 +342,7 @@ class ProfileDialogs(
             isDefault = false,
             keyEnc = primary,
             fallbackKeyEnc = fallback,
+            profileId = Profiles.withId(p).id,
         )
         val local = list()
         val host = ProfileRefusals.hostOf(p.url)
@@ -425,6 +430,7 @@ class ProfileDialogs(
         // A Named answer's completed probes replace the refusal snapshot in settle(); a
         // refresh with no answer keeps the last proven snapshot, mirroring `gone`.
         val local = seeded()
+        val activeId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
         val scope = SessionScope.normalize(prefs.getString(SessionScope.PREF, "").orEmpty())
         val model = prefs.getString(Profiles.K_MODEL, "").orEmpty()
         thread {
@@ -432,14 +438,14 @@ class ProfileDialogs(
                 val started = System.currentTimeMillis()
                 // 1. The #382 route, opportunistically: one request, and the day Hermes ships it
                 //    nothing here changes.
-                val (fastCode, fastBody) = try { fetch(base, key, scope) } catch (_: Throwable) { -1 to "" }
+                val (fastCode, fastBody) = try { fetch(base, key, scope, activeId) } catch (_: Throwable) { -1 to "" }
                 // 2. The route comes first, always. Only the Step.Ask branch may send the
                 //    conversational turn: a fast-path answer suppresses it entirely.
                 var answeredBy = "root"
                 val result: ProfilesAsk.Result = when (val step = ProfilesAsk.step(fastCode, fastBody)) {
                     is ProfilesAsk.Step.Answered -> step.result
                     ProfilesAsk.Step.Ask -> {
-                        val r = ask(base, key, model)
+                        val r = ask(base, key, model, activeId)
                         answeredBy = r.answeredBy
                         ProfilesAsk.fromChat(r.code, r.body, r.timedOut)
                     }
@@ -567,17 +573,24 @@ class ProfileDialogs(
         is ProfilesAsk.Result.Failed -> a.seen
     }
 
-    /** A connection to the gateway with the owner's TLS choices for its origin, like every other
-     *  gateway request. */
-    private fun gateway(url: String): HttpURLConnection {
+    /**
+     * A connection to the gateway with this profile's TLS choices for its origin, like every
+     * other gateway request. The profile id is explicit (active profile for fetch/post, the
+     * candidate's own id for a probe) so a probe can never borrow the active profile's
+     * certificate, and every request closes its connection after use.
+     */
+    private fun gateway(url: String, profileId: String): HttpURLConnection {
         val c = URL(url).openConnection() as HttpURLConnection
-        if (c is javax.net.ssl.HttpsURLConnection) com.hermesvox.core.MtlsConfig.applyIfConfigured(c, url)
+        c.setRequestProperty("Connection", "close")
+        if (c is javax.net.ssl.HttpsURLConnection) {
+            com.hermesvox.core.MtlsConfig.applyIfConfigured(c, url, prefs, profileId)
+        }
         return c
     }
 
     /** `GET <base>/v1/profiles` with this connection's own key: status and body, or -1. */
-    private fun fetch(base: String, key: String, scope: String): Pair<Int, String> = try {
-        val c = gateway(HostProfiles.rootBase(base).trimEnd('/') + HostProfiles.PATH)
+    private fun fetch(base: String, key: String, scope: String, profileId: String): Pair<Int, String> = try {
+        val c = gateway(HostProfiles.rootBase(base).trimEnd('/') + HostProfiles.PATH, profileId)
         try {
             c.requestMethod = "GET"
             c.connectTimeout = HostProfiles.TIMEOUT_MS
@@ -616,13 +629,13 @@ class ProfileDialogs(
      * inert, so asking the profile is safe. The session scope is deliberately not sent: this
      * is not a conversation, and it must not write into the user's memory scope.
      */
-    private fun ask(base: String, key: String, model: String): Chat {
+    private fun ask(base: String, key: String, model: String, profileId: String): Chat {
         val root = HostProfiles.rootBase(base)
-        val first = post(root, base, key, model, "root")
+        val first = post(root, base, key, model, "root", profileId)
         if (first.code != 401 && first.code != 404) return first
         val own = HostProfiles.address(base)
         if (own.isBlank() || own == root) return first
-        return post(own, base, key, model, "profile")
+        return post(own, base, key, model, "profile", profileId)
     }
 
     private fun post(
@@ -631,13 +644,14 @@ class ProfileDialogs(
         key: String,
         model: String,
         answeredBy: String,
+        profileId: String,
     ): Chat {
         // Field-2, item 3: `status=-1` used to be every transport failure at once. The phase,
         // the exception class and the bytes read now say which one it was.
         var phase = "connect"
         val t0 = System.currentTimeMillis()
         return try {
-            val c = gateway(urlBase.trimEnd('/') + ProfilesAsk.PATH)
+            val c = gateway(urlBase.trimEnd('/') + ProfilesAsk.PATH, profileId)
             try {
                 c.requestMethod = "POST"
                 c.connectTimeout = ProfilesAsk.TIMEOUT_MS
@@ -733,10 +747,10 @@ class ProfileDialogs(
         local: List<Profiles.Profile>,
     ): ProfilesAsk.Probed {
         val t0 = System.currentTimeMillis()
-        val final = ProfilesAsk.runProbe(
+        val final = ProfilesAsk.runProbeFor(
             p, local,
             resolve = { enc -> GatewayKey.resolve(enc) { SecureStore.decrypt(it) } },
-            probeOnce = { url, key -> probeOnce(url, key) },
+            probeOnce = { probe, url, key -> probeOnce(probe.profileId, url, key) },
         )
         VoxLog.d(ProfilesAsk.probeLine(final, System.currentTimeMillis() - t0))
         return final
@@ -748,8 +762,10 @@ class ProfileDialogs(
      * missing route, so a 404 is read, not just counted. A blank key sends no Authorization
      * header (never `Bearer ` with an empty credential).
      */
-    private fun probeOnce(url: String, key: String): Pair<Int, String> = try {
-        val c = gateway(url)
+    private fun probeOnce(profileId: String, url: String, key: String): Pair<Int, String> = try {
+        // Each candidate probe presents that candidate's own certificate for this origin,
+        // never the active profile's, and closes its connection after the probe.
+        val c = gateway(url, profileId)
         try {
             c.requestMethod = "GET"
             c.connectTimeout = ProfilesAsk.PROBE_TIMEOUT_MS

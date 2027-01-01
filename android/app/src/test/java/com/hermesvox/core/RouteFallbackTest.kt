@@ -37,7 +37,7 @@ class RouteFallbackTest {
     }
 
     private fun session(fake: FakeGateway, name: String = profile): HermesSession =
-        HermesSession(fake.url, "testkey", "hermes-agent").also {
+        HermesSession(fake.url, "testkey", "hermes-agent", "test-profile", MtlsConfig.generation()).also {
             it.setSessionKey("agent:vox:route-fallback")
             it.setProfile(name)
         }

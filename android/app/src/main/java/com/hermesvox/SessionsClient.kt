@@ -30,21 +30,39 @@ object SessionsClient {
     const val BODY_MAX = 512 * 1024
 
     /** One page of the host's session list. */
-    fun list(profileBase: String, key: String, limit: Int = Sessions.LIMIT, offset: Int = 0): Fetched =
-        get(profileBase, key, Sessions.listPath(limit, offset))
+    fun list(
+        profileBase: String,
+        key: String,
+        limit: Int = Sessions.LIMIT,
+        offset: Int = 0,
+        profileId: String,
+        generation: Long,
+    ): Fetched = get(profileBase, key, Sessions.listPath(limit, offset), profileId, generation)
 
     /** One session's transcript. */
-    fun messages(profileBase: String, key: String, id: String): Fetched =
-        get(profileBase, key, Sessions.messagesPath(id))
+    fun messages(
+        profileBase: String,
+        key: String,
+        id: String,
+        profileId: String,
+        generation: Long,
+    ): Fetched = get(profileBase, key, Sessions.messagesPath(id), profileId, generation)
 
     /**
      * One GET at the host. A transport failure, a timeout and the cleartext refusal are all
      * -1 — the caller's [Sessions.NoAnswer] — because the card has one line for "the host did
      * not answer" and it is not helped by the exception's class name.
      */
-    private fun get(profileBase: String, key: String, path: String): Fetched = try {
+    private fun get(
+        profileBase: String,
+        key: String,
+        path: String,
+        profileId: String,
+        generation: Long,
+    ): Fetched = try {
         val url = Entity.url(Sessions.rootBase(profileBase), path)
-        val c = Entity.open("GET", url, Entity.headers(key, ""), Sessions.TIMEOUT_MS, Sessions.TIMEOUT_MS)
+        val c = Entity.open("GET", url, Entity.headers(key, ""), Sessions.TIMEOUT_MS, Sessions.TIMEOUT_MS,
+            profileId, generation)
         Entity.exchange(c, Sessions.TIMEOUT_MS.toLong(), "hermes sessions") {
             val code = c.responseCode
             val body = Entity.body(c)?.use { it.readBytes().toString(Charsets.UTF_8) }

@@ -1,5 +1,6 @@
 package com.hermesvox.core
 
+import com.hermesvox.Profiles
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,6 +34,7 @@ import javax.net.ssl.TrustManagerFactory
  */
 class ServerTrustTest {
     private val prefs = FakeSharedPreferences()
+    private fun active(): String = Profiles.activeId { prefs.getString(it, "").orEmpty() }
     private val lines = Collections.synchronizedList(mutableListOf<String>())
     private val servers = mutableListOf<Server>()
 
@@ -121,7 +123,7 @@ class ServerTrustTest {
         ServerTrust.save(prefs, origin(s, host), aliases.map { cert(it) })
 
     private fun get(url: String): Int {
-        val c = Entity.open("GET", url, mapOf("Authorization" to "Bearer secret"), 5000, 5000)
+        val c = Entity.open("GET", url, mapOf("Authorization" to "Bearer secret"), 5000, 5000, active(), MtlsConfig.generation())
         try { return c.responseCode } finally { c.disconnect() }
     }
 
@@ -190,7 +192,7 @@ class ServerTrustTest {
 
     @Test fun itComposesWithAClientCertificate() {
         val s = server("user", clientAuth = true)
-        MtlsConfig.setAlias(prefs, origin(s), "first")
+        MtlsConfig.setAlias(prefs, active(), origin(s), "first")
         failure(url(s))
         trust(s, "user-ca")
         assertEquals(200, get(url(s)))
@@ -204,13 +206,13 @@ class ServerTrustTest {
     @Test fun aProbeAndALiveRequestUseTheSameApprovedTrust() {
         val s = server("user", clientAuth = true)
         val o = origin(s)
-        MtlsConfig.setAlias(prefs, o, "first")
+        MtlsConfig.setAlias(prefs, active(), o, "first")
         // Probe-style GET /v1/models and the live /v1/responses route both go through
         // Entity.open -> MtlsConfig.applyIfConfigured -> ServerTrust, with the same client cert.
         assertNull(refusal(failure(url(s))))
         trust(s, "user-ca")
         assertEquals(200, get(url(s)))
-        val probeConn = Entity.open("GET", url(s), mapOf("Authorization" to "Bearer secret"), 5000, 5000)
+        val probeConn = Entity.open("GET", url(s), mapOf("Authorization" to "Bearer secret"), 5000, 5000, active(), MtlsConfig.generation())
         try { assertEquals(200, probeConn.responseCode) } finally { probeConn.disconnect() }
         assertEquals("CN=first-client", s.client)
         assertTrue(s.requests.size >= 2)
@@ -225,13 +227,15 @@ class ServerTrustTest {
                 "${file.name}:${i + 1}" to text.subList(i, minOf(i + 4, text.size)).any { "applyIfConfigured(" in it }
             }
         }
-        assertTrue(opened.size >= 5)
+        assertEquals("every classified open site is pinned (the probe's two legs share one opener)",
+            setOf("RemoteStt.kt", "GatewayProbe.kt", "Entity.kt", "ProfileDialogs.kt"),
+            opened.map { it.first.substringBefore(':') }.toSet())
         assertEquals(emptyList<String>(), opened.filterNot { it.second }.map { it.first })
-        val voice = File("src/main/java/com/hermesvox/VoiceController.kt").readText()
-        val probeSrc = voice.substringAfter("fun probeConnection(").substringBefore("fun testConnectionAsync(")
-        assertTrue("the probe's ping leg applies the origin trust", probeSrc.contains("MtlsConfig.applyIfConfigured(c, u)"))
-        assertEquals("both probe legs apply the origin trust", 2,
-            Regex("MtlsConfig\\.applyIfConfigured\\(c, u\\)").findAll(probeSrc).count())
+        val probeSrc = File("src/main/java/com/hermesvox/core/GatewayProbe.kt").readText()
+        assertTrue("the probe's shared opener applies the origin trust",
+            probeSrc.contains("MtlsConfig.applyIfConfigured(c, url, prefs, profileId, generation)"))
+        assertEquals("both probe legs open through the one trust-applying opener", 2,
+            Regex("openFenced\\(url, prefs, profileId, generation\\)").findAll(probeSrc).count())
     }
 
     // ---- what it refuses -------------------------------------------------------------------
@@ -387,7 +391,7 @@ class ServerTrustTest {
     @Test fun aProbeSuppressesPendingClearsWithoutDeletingStoredApprovals() {
         val s = server("user", clientAuth = true)
         val o = origin(s)
-        MtlsConfig.setAlias(prefs, o, "first")
+        MtlsConfig.setAlias(prefs, active(), o, "first")
         trust(s, "user-ca")
         val stored = ServerTrust.stored(prefs, o)
         assertNotNull(stored)
@@ -531,7 +535,7 @@ class ServerTrustTest {
     @Test fun namedErrorsReachTheLiveExchangeAndStatusSurfaces() {
         val s = server("user")
         trust(s, "unknown-ca")
-        val c = Entity.open("GET", url(s), mapOf("Authorization" to "Bearer secret"), 5000, 5000)
+        val c = Entity.open("GET", url(s), mapOf("Authorization" to "Bearer secret"), 5000, 5000, active(), MtlsConfig.generation())
         try {
             try {
                 Entity.exchange(c, 5000, "probe") { it.responseCode }
@@ -541,8 +545,7 @@ class ServerTrustTest {
                 assertEquals(ServerTrust.Reason.NOT_TRUSTED, ServerTrust.reasonOf(e))
             }
         } finally { c.disconnect() }
-        val voice = File("src/main/java/com/hermesvox/VoiceController.kt").readText()
-        val probe = voice.substringAfter("fun probeConnection(").substringBefore("fun testConnectionAsync(")
+        val probe = File("src/main/java/com/hermesvox/core/GatewayProbe.kt").readText()
         assertEquals("both probe legs map the named certificate error", 2,
             Regex("ServerTrust\\.explain\\(e\\)").findAll(probe).count())
         val stream = File("src/main/java/com/hermesvox/core/Stream.kt").readText()

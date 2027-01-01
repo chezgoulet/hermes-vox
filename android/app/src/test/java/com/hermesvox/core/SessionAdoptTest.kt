@@ -27,7 +27,7 @@ class SessionAdoptTest {
     }
 
     private fun session(srv: TestServer) =
-        HermesSession(srv.url, "testkey", "hermes-agent").also { it.setSessionKey("agent:vox:runs") }
+        HermesSession(srv.url, "testkey", "hermes-agent", "test-profile", MtlsConfig.generation()).also { it.setSessionKey("agent:vox:runs") }
 
     /** A gateway whose every run answers "compacted" — enough to complete a streamed and a
      *  stored turn without modelling a conversation. */
