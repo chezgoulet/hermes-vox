@@ -13,8 +13,11 @@ object AvatarForms {
     /** The avatars, in the order Settings lists them. This list is the only place to add one. */
     val ALL: List<AvatarForm> = listOf(Axolotl)
 
-    /** What a phone that has never chosen shows: the shapes it has always had. */
+    /** What an app from before the avatars keeps showing, and the fallback for an id this build lacks. */
     const val DEFAULT = SHAPES
+
+    /** What a new install starts with. */
+    val STARTER: String = Axolotl.id
 
     /** The avatar with this id, or null for a way of having none (or an id this build lacks). */
     fun of(id: String?): AvatarForm? = ALL.firstOrNull { it.id == id }

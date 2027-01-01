@@ -450,6 +450,12 @@ voice replies at all) stays device-wide: it is about how you use the phone, not 
 | Theme | `theme` | `system` | System / Dark / Light | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `label("theme", "system") + " · " + label("layout_mode", "presence") + " · " +`)`) |
 | Screen layout | `layout_mode` | `presence` | "Being" (avatar fills the screen) or "Transcript" | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `label("theme", "system") + " · " + label("layout_mode", "presence") + " · " +`) |
 | Keep screen on during calls | `keep_screen_on` | true | A window flag while a call is open; no wake lock | (android/app/src/main/java/com/hermesvox/ScreenAwake.kt `KEEP_SCREEN_ON_DEFAULT = true`) |
+| Avatar | `avatar` | `axolotl` on a new install; `shapes` after an update from a version without avatars | What the being is drawn as: an avatar (Axolotl), "Shapes only" (no creature) or "Nothing" (words and buttons only). With an avatar on, the shape rows below are hidden and the avatar's own rows take their place | (android/app/src/main/java/com/hermesvox/avatar/AvatarControls.kt `fun settle`) |
+| When it works | `avatar_work` | `auto` | "Decides by itself" becomes the object for short jobs and, when a job runs long, reforms and plays with it; or always "Becomes the object" / "Plays with it" | (android/app/src/main/java/com/hermesvox/avatar/AvatarSettings.kt `AUTO("auto")`) |
+| Starts to play after | `avatar_after` | 20 s | How long a job runs before "Decides by itself" switches from being the object to playing | (android/app/src/main/java/com/hermesvox/avatar/AvatarControls.kt `Slider(KEY_AFTER, 5f, 90f, 5f, 20f)`) |
+| Movement, and its fine-tuning | `avatar_looseness`, `avatar_voice`, `avatar_hands`, `avatar_head`, `avatar_smell`, `avatar_tail`, `avatar_pace`, `avatar_habits` | Natural (each 100 %) | Still / Calm / Natural / Wild set all eight; the sliders show only what the chosen avatar can do. Android's reduced motion always wins: the picture then holds still | (android/app/src/main/java/com/hermesvox/avatar/AvatarControls.kt `fun movementFor`) |
+| Comes to your touch / Shows helpers as young ones | `avatar_notice` / `avatar_helpers` | true / true | It looks where the screen is tapped (the tap still interrupts a reply); small ones swim along while work is handed to helper agents | (android/app/src/main/java/com/hermesvox/avatar/AvatarControls.kt `listOf(KEY_NOTICE, KEY_HELPERS)`) |
+| Body colour, Accent colour, Glow, Size, Particles | `avatar_body`, `avatar_accent`, `avatar_glow`, `avatar_size`, `avatar_detail` | cyan, coral, 100 % | The avatar's look; fewer particles use less battery | (android/app/src/main/java/com/hermesvox/avatar/AvatarControls.kt `val LOOK = listOf(GLOW, SIZE, DETAIL)`) |
 | Visual category | `visual_category` | `lumen` | Re-colours/re-lights/re-paces the being in every state | (android/app/src/main/java/com/hermesvox/VisualStyle.kt `DEFAULT = "lumen"`) |
 | Cycle all categories | `visual_cycle_all` | false | Rotates through every visual family while idle | (android/app/src/main/java/com/hermesvox/VisualStyle.kt `DEFAULT_CYCLE_ALL = false`) |
 | Energy | `visual_energy` | 1.0× | Motion energy multiplier | (android/app/src/main/java/com/hermesvox/VisualStyle.kt `DEFAULT_ENERGY = 1f`) |
@@ -473,7 +479,7 @@ voice replies at all) stays device-wide: it is about how you use the phone, not 
 
 **The being's rows are the profile's; the screen's are the phone's.** Visual category, its five
 scalars, cycle-all, the resting shape and its rotation, and the three state shapes carry "· profile
-<name>" and travel with the profile — switching profiles redraws the being at once. Theme, screen
+<name>" and travel with the profile, and so does everything about the avatar — switching profiles redraws the being at once. Theme, screen
 layout and keep-screen-on stay device-wide: they are about the phone the agent is on.
 
 ### The phone's assistant

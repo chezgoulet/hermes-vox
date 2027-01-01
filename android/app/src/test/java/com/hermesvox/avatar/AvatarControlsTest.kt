@@ -19,6 +19,33 @@ class AvatarControlsTest {
 
     @Test fun nothingStoredReadsAsTheDefaults() = assertEquals(AvatarSettings(), AvatarControls.read(FakeSharedPreferences()))
 
+    @Test fun aNewInstallStartsWithTheAxolotl() {
+        val p = FakeSharedPreferences()
+        AvatarControls.settle(p)
+        assertEquals("axolotl", AvatarControls.avatar(p))
+        p.edit().putString("url", "x").apply()
+        AvatarControls.settle(p)   // every later start, when it is no longer empty
+        assertEquals("axolotl", AvatarControls.avatar(p))
+        p.edit().putString(AvatarControls.KEY_AVATAR, AvatarForms.NOTHING).apply()
+        assertEquals(AvatarForms.NOTHING, AvatarControls.avatar(p))
+        AvatarControls.reset(p.edit()).apply()
+        assertEquals("axolotl", AvatarControls.avatar(p))
+    }
+
+    @Test fun anUpdateKeepsTheShapes() {
+        val p = FakeSharedPreferences()
+        p.edit().putInt("last_seen_version_code", 150).apply()
+        AvatarControls.settle(p)
+        assertEquals(AvatarForms.SHAPES, AvatarControls.avatar(p))
+    }
+
+    /** The rule only works while nothing has written a preference before it. */
+    @Test fun theStarterIsSettledBeforeAnythingElse() {
+        val body = File("src/main/java/com/hermesvox/VoxApplication.kt").readText().substringAfter("super.onCreate()")
+        val first = body.lines().map { it.trim() }.first { it.isNotEmpty() && !it.startsWith("//") }
+        assertTrue(first, "AvatarControls.settle(" in first)
+    }
+
     @Test fun everySliderLandsOnItsDefaultAndStaysInRange() {
         for (s in AvatarControls.SLIDERS) {
             assertEquals(s.key, s.default, s.at(s.progressOf(s.default)), 1e-4f)

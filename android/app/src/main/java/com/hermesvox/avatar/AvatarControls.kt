@@ -14,6 +14,9 @@ import kotlin.math.roundToInt
  */
 object AvatarControls {
     const val KEY_AVATAR = "avatar"
+
+    /** What this install shows until somebody chooses. It belongs to the phone, not to a profile. */
+    const val KEY_START = "avatar_start"
     const val KEY_WORK = "avatar_work"
     const val KEY_AFTER = "avatar_after"
     const val KEY_LOOSENESS = "avatar_looseness"
@@ -78,7 +81,17 @@ object AvatarControls {
     }
 
     /** The chosen avatar's id, or [AvatarForms.SHAPES] or [AvatarForms.NOTHING]. */
-    fun avatar(p: SharedPreferences): String = AvatarForms.known(p.getString(KEY_AVATAR, AvatarForms.DEFAULT))
+    fun avatar(p: SharedPreferences): String = AvatarForms.known(p.getString(KEY_AVATAR, null) ?: p.getString(KEY_START, null))
+
+    /**
+     * Decide once what this install starts with. A new install gets an avatar; an app that is being
+     * updated keeps its shapes. They are told apart by the preferences being empty, so this has to
+     * run before anything else in the process writes one.
+     */
+    fun settle(p: SharedPreferences) {
+        if (p.contains(KEY_START)) return
+        p.edit().putString(KEY_START, if (p.all.isEmpty()) AvatarForms.STARTER else AvatarForms.SHAPES).apply()
+    }
 
     fun read(p: SharedPreferences): AvatarSettings {
         fun of(s: Slider) = s.safe(p.getFloat(s.key, s.default))
