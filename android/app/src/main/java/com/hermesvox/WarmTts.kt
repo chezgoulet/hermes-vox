@@ -104,7 +104,7 @@ class SystemTts(private val context: Context) : VoxTts {
     override val speechVoice get() = "system"
     override val appliedRate: Float
         get() = SpeechRate.systemSpeechFor(
-            storedSpeechRate(context), currentVoiceRegister(context)).speed
+            storedSpeechRate(context), currentVoiceRegister(context), profile.speechRateBase).speed
     override fun init(onReady: (Boolean) -> Unit) {
         try {
             currentFinish = null
@@ -122,7 +122,7 @@ class SystemTts(private val context: Context) : VoxTts {
                     onReady(false)
                 } else {
                     val speech = SpeechRate.systemSpeechFor(
-                        storedSpeechRate(context), currentVoiceRegister(context))
+                        storedSpeechRate(context), currentVoiceRegister(context), profile.speechRateBase)
                     tts?.setPitch(speech.pitch)
                     tts?.setSpeechRate(speech.speed)
                     val wanted = AppLocale.locale(context)
@@ -186,7 +186,7 @@ class SystemTts(private val context: Context) : VoxTts {
         // register multiplier, so a Delivery change moves exactly the axis it names.
         try {
             val speech = SpeechRate.systemSpeechFor(
-                storedSpeechRate(context), currentVoiceRegister(context))
+                storedSpeechRate(context), currentVoiceRegister(context), profile.speechRateBase)
             t.setPitch(speech.pitch)
             t.setSpeechRate(speech.speed)
         } catch (_: Throwable) {}

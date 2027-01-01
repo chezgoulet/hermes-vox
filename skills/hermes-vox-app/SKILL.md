@@ -412,7 +412,8 @@ the section's own refusal cannot disagree.
 | UI | Key | Default | What it changes | Reference |
 |---|---|---|---|---|
 | Text-to-speech | `tts` | unset → best installed (`supertonic` → `piper` → a fr-FR Piper voice → `system`); a stored choice is never rewritten | Which engine speaks | (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `fun defaultTts(`) (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `"supertonic" to "supertonic",`) (android/app/src/main/java/com/hermesvox/ModelCatalog.kt `"piper-lessac" to "piper",`) |
-| Delivery | `voice` | `system` (shown as "Natural") | Synthesis register: Natural / Bright / Deep | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `private fun deliveryLabel(): String = when (prefs.getString("voice", "system")) {`) |
+| Delivery | `voice` | `system` (shown as "Natural") | Synthesis register: Natural / Bright / Deep; picking one moves the one `speech_rate` axis (Natural 1.0, Bright 1.1, Deep 0.9) | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `private fun deliveryLabel(): String = when (prefs.getString("voice", "system")) {`) |
+| Speech playback speed | `speech_rate` | 1.0 | The one per-profile speed axis: 0.7–2.0 in 0.1 steps, formatted per locale, shown as a slider with release preview; Delivery presets move the same slider | (android/app/src/main/java/com/hermesvox/SpeechRate.kt `const val PREF = "speech_rate"`) (android/app/src/main/java/com/hermesvox/SpeechRateControl.kt `object SpeechRateControl`) (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `private fun bindSpeechRate()`) |
 | Speaker | `tts_speaker_<model>` | Supertonic F2 (id 1), Piper 0 | The engine's built-in voice, per engine. UPMC has two (Jessica, Pierre); Siwis and Tom have one, so their row hides | (android/app/src/main/java/com/hermesvox/VoiceSpeakers.kt `fun defaultId(engine: SherpaVoice): Int = when (engine) {`) |
 | Speak responses | `speak_responses` | true | Whether replies are voiced at all | (android/app/src/main/java/com/hermesvox/SettingsActivity.kt `speak.isChecked = prefs.getBoolean("speak_responses", true)`) |
 
@@ -420,9 +421,9 @@ A selected voice whose declared languages do not include the resolved app langua
 (Settings toast and `event=voice-language-mismatch`); it still speaks. The capability set is
 Piper, Supertonic and system (android/app/src/main/java/com/hermesvox/VoiceCapability.kt `val ENGINES: List<String> = listOf(PIPER, SUPERTONIC, SYSTEM)`).
 
-**Engine, register and speaker belong to the profile.** All three rows carry "· profile <name>", are
+**Engine, register, speed and speaker belong to the profile.** All four rows carry "· profile <name>", are
 recorded into the profile you are on when you switch away, and are written from the profile you switch
-to — so two profiles can speak in different voices on the same phone. `speak_responses` (whether to
+to — so two profiles can speak in different voices and at different speeds on the same phone. `speak_responses` (whether to
 voice replies at all) stays device-wide: it is about how you use the phone, not who you are talking to.
 
 ### Presence

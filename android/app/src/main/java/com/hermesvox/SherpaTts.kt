@@ -216,7 +216,7 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
                     // only when it is absent), then mood. The register is not a second
                     // speed multiplier; #651 keeps the profile's base silenceScale with
                     // VoiceMood's relative pause change.
-                    speed = SpeechRate.supertonicSpeed(storedRate, register, m)
+                    speed = SpeechRate.supertonicSpeed(storedRate, register, m, p.speechRateBase)
                     silenceScale = p.silenceScale * (m.silenceScale / VoiceMood.WARM.silenceScale)
                 })
             }
@@ -256,8 +256,10 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
         get() {
             val storedRate = storedSpeechRate(context)
             val register = currentVoiceRegister(context)
-            return if (voice.isSupertonic) SpeechRate.supertonicSpeed(storedRate, register, mood)
-            else SpeechRate.piperSpeed(storedRate, register)
+            return if (voice.isSupertonic) {
+                val p = profile ?: TtsProfiles.SUPERTONIC
+                SpeechRate.supertonicSpeed(storedRate, register, mood, p.speechRateBase)
+            } else SpeechRate.piperSpeed(storedRate, register)
         }
     /** The TTS thread count (VoxThreads): the Settings override, else a modest 2.
      *  This shortens the synthesis gap between streamed sentences. Baked in at

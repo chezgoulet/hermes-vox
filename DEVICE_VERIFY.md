@@ -206,7 +206,23 @@ a second or two while the models warm, then the line opens and it goes.
    The change lands on the next voice-model load.
 10. **Keep-awake** — the screen stays on during a call and times out normally after it
    (Settings → Appearance & Layout).
-11. **A headset becomes the route (#149)** — pair a Bluetooth headset, open a call, and read
+11. **Speech playback speed (#388)** — Settings → Voice & sounds → **Speech playback speed**
+   shows 1.0× (range 0.7–2.0 ×) on the 0.1 grid.
+   - Drag to 1.5× and release: the label reads 1.5× (1,5× in fr/es), the chosen voice previews
+     once at the new speed, and the log line from `event=voice-preview` carries `rate=1.5000`
+     (or the effective rate for the chosen mood). Leave and reopen Settings: the slider still
+     shows 1.5×; a live turn speaks at that speed.
+   - Pick Delivery **Bright** and then **Deep**, then **Natural**: the slider and value move to
+     1.1×, 0.9× and 1.0× in turn, and the same axis is applied by Supertonic, Piper and System.
+     Delivery must not multiply the slider value a second time.
+   - Give profile A 1.4× and profile B 0.8×; switching profiles switches the slider/value and
+     the spoken rate. Restore defaults in Voice & sounds returns the slider to 1.0×.
+   - With TalkBack on, the seekbar announces "Speech playback speed: <value> · 0.7–2.0 ×" as
+     it moves; the row's hint says it belongs to the active profile.
+   - With System TTS selected, a reply at 0.7× and at 2.0× is audibly slower/faster; changing
+     mood (or `VoiceMood`) never changes the System voice's speed — only its `voice` register
+     changes pitch and the slider changes speed.
+12. **A headset becomes the route (#149)** — pair a Bluetooth headset, open a call, and read
    the log: `event=comm-route action=set ok=true type=BT_SCO` (or `BLE_HEADSET`) listing the
    devices it could see, and `event=comm-route action=cleared` when you hang up. Talk with
    the phone's own mic covered — what Hermes reports has to come from the headset. A USB or
@@ -237,4 +253,4 @@ a second or two while the models warm, then the line opens and it goes.
   (a headset connected for media only is not a microphone), and `action=set ok=false` means
   the route was refused. Check that Android's own dialer uses the headset mic — if it does
   not, the pairing is the problem, not the app. With hardware AEC/NS off, capture is a raw
-  phone mic by design (verify step 11).
+  phone mic by design (verify step 12).

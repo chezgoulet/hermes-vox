@@ -1704,4 +1704,7 @@ device-wide adoption, the active profile's live pref is backfilled, and the back
 an already-migrated install (`PREF_SCOPED` already set). The shipped engines (SherpaTts for
 Supertonic and Piper, System TTS) consume this one policy through `SpeechRate`, the Delivery
 picker moves the axis rather than multiplying it, and profile/live-pref backfill treats a
-present-but-unreadable value as the default 1.0 everywhere.
+present-but-unreadable value as the default 1.0 everywhere. The Settings → Voice & sounds
+screen shows the axis as Speech playback speed (0.1 steps, per profile, label and accessibility
+follow the formatted value), resyncs it when a Delivery preset is picked, and previews the
+chosen voice on slider release.

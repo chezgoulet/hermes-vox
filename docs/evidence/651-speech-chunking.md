@@ -22,8 +22,9 @@ until the separate piper-restore lane adds its measured profile; Piper stays on 
   profile uses the conservative lower bound **12.0**, not the host point or the mean.
 - French/Spanish rate: no checked-in render measurement; **9.6** is the Lane 0 declared bound
   (0.80 × 12.0), kept labelled as a bound, not a measurement.
-- Effective speed: Delivery Deep **0.88** (current `WarmTts.voiceRegister`, stricter than Lane
-  0's modeled 0.9) × mood TENSE **0.92** × user `speech_rate` **0.7** = **0.56672**.
+- Effective speed for the conservative track sizing: pre-#388 Deep **0.88** (stricter than the
+  shipped 0.9 and Lane 0's modeled 0.9) × mood TENSE **0.92** × user `speech_rate` **0.7** =
+  **0.56672**. The shipped engines apply the one `SpeechRate` axis (Bright 1.1, Deep 0.9).
 - Worst-case chunk audio: `max(1.1 s, 60 / (9.6 × 0.56672)) = 11.028 s`.
 - Required track at 1.5× headroom: `11.028 × 1.5 = 16.543 s`; rounded up to **17.0 s**.
   Actual headroom: `17.0 / 11.028 = 1.54×`.
@@ -51,9 +52,10 @@ kept silence (never touching voiced samples), and prepends the 30 ms seam gap to
 chunk after the first so the speech cursor's phrase sample counts stay consistent. One-shot
 `play()` and `speakBlocking()` use the same trim with no inter-chunk gap. `speech_rate` (pref
 `speech_rate`, 0.7–2.0 in 0.1 steps, default 1.0) is read per synthesis for Supertonic/Piper
-(`voiceSpeed × mood.speed × speech_rate`) and System TTS (register × `speech_rate`).
-No settings writer/UI ships in this lane yet, so the pref stays at its 1.0 default until the
-settings lane lands; the sizing/tuning path is wired, not a shipped user control.
+through `SpeechRate` (`user × mood × base` for Supertonic, `user × base` for Piper) and System
+TTS (`user × base` plus register pitch; mood never moves it). The Settings → Voice & sounds
+lane adds the visible **Speech playback speed** slider and release preview on this same axis;
+this lane's fixture numbers still describe the chunker/profile path.
 
 ## Acceptance evidence paths
 

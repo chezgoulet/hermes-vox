@@ -462,3 +462,21 @@
   doc: docs/DECISIONS.md
   file: android/app/src/main/java/com/hermesvox/ProfileScope.kt
   match: 'Scoped\(SpeechRate\.PREF, Kind\.NUMBER, Group\.VOICE\)'
+
+- id: speech-rate-settings-slider
+  says: "Speech playback speed"
+  doc: docs/ARCHITECTURE.md
+  file: android/app/src/main/java/com/hermesvox/SettingsActivity.kt
+  match: 'private fun bindSpeechRate\(\)'
+
+- id: speech-rate-provider-seam
+  says: "base comes from `TtsProfile`"
+  doc: docs/ARCHITECTURE.md
+  file: android/app/src/main/java/com/hermesvox/TtsProfile.kt
+  match: 'val speechRateBase: Float'
+
+- id: speech-rate-settings-decision
+  says: "resyncs it when a Delivery preset is picked"
+  doc: docs/DECISIONS.md
+  file: android/app/src/main/java/com/hermesvox/SettingsActivity.kt
+  match: 'speechRateBinding\?\.sync\(\)'

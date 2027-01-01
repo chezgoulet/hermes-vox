@@ -26,13 +26,15 @@ history are untouched.
   voice-capability checks; preliminary French and Spanish coverage with full L4 native approval
   still pending (`LocalisationTest`, `LocalisationCoverageTest`, `docs/LOCALISATION.md`, literal
   ratchet unchanged at 1813 Kotlin sentence literals).
-- **Sentence-aware speech and per-provider profile (D63/#651).** Supertonic 3 replies use
-  `SpeechChunker` and the compiled `TtsProfiles.SUPERTONIC` profile (24-char first piece, bounded
-  growth to 60 chars, 17 s track); Piper stays on the legacy `StreamTextChunker` until a measured
-  Piper profile lands. `SpeechRate` is the single per-profile `speech_rate` axis (0.7–2.0, default
-  1.0; Delivery presets Natural 1.0 / Bright 1.1 / Deep 0.9), applied by Supertonic, Piper and
-  System TTS (`SpeechChunkerTest`, `TtsProfileTest`, `SpeechRateTest`,
-  `scripts/speech_profile_bench.py --check`).
+- **Sentence-aware speech, speed control and per-provider profile (D63/#651/#388).** Supertonic 3
+  replies use `SpeechChunker` and the compiled `TtsProfiles.SUPERTONIC` profile (24-char first
+  piece, bounded growth to 60 chars, 17 s track); Piper stays on the legacy `StreamTextChunker`
+  until a measured Piper profile lands. `SpeechRate` is the single per-profile `speech_rate` axis
+  (0.7–2.0 in 0.1 steps, default 1.0; Delivery presets Natural 1.0 / Bright 1.1 / Deep 0.9),
+  applied by Supertonic, Piper and System TTS; Settings → Voice & sounds shows the same axis as
+  the **Speech playback speed** slider (localised label/a11y, release preview, Delivery resync)
+  (`SpeechChunkerTest`, `TtsProfileTest`, `SpeechRateTest`, `SpeechRateWiringTest`,
+  `SpeechRateUiTest`, `scripts/speech_profile_bench.py --check`).
 - **Per-origin server certificate trust (#629, D66).** A private CA or pinned leaf certificate can
   be approved for one HTTPS origin by SHA-256, fails closed, keeps host-name/validity checks, and
   clears on address edit (`ServerTrustTest` 32 cases; `docs/SERVER-CERTIFICATE.md`).
@@ -99,8 +101,8 @@ history are untouched.
 
 - [x] `bash scripts/gate.sh` prints `GATE-GREEN` on this branch (based on `testing` @ `2bb153f2`,
   with the preparation and locked-phone approval changes): observed 2027-01-01 — pinned runtime
-  fetched/verified, all instrument self-tests OK, `check-skill-claims` 454 claims (0 stale),
-  `check-doc-truth` 70 invariants hold, docs tree 52 current / 130 archived / 0 stray (cap 60),
+  fetched/verified, all instrument self-tests OK, `check-skill-claims` 458 claims (0 stale),
+  `check-doc-truth` 73 invariants hold, docs tree 52 current / 130 archived / 0 stray (cap 60),
   literal ratchet OK (`1813/52/26/53`), debug APK `hermes-vox-0.11.0.apk` built, stream parity 17
   fixtures, `StreamParityTest` 2, `MtlsConfigTest` 11, `MtlsKeyManagerTest` 6, `MtlsHandshakeTest`
   3, `MtlsEntityTest` 2, `ServerTrustTest` 32, `LiveGatewayTest` 7, `LockedApprovalTest` 5, last
@@ -173,7 +175,8 @@ Every cell is the log line that proves it, or `not run — <why>`. Filled rows l
   check, or is listed as pending/blocked in this document.
 - [x] Every defect fixed by the landed 0.11 lanes arrived with its catcher in the same lane:
   `PhoneToolsRetiredTest`, `AlphaGateTest`/`SettingsAlphaBlockTest`, `LocalisationTest`/
-  `LocalisationCoverageTest`, `SpeechChunkerTest`/`TtsProfileTest`/`SpeechRateTest`,
+  `LocalisationCoverageTest`, `SpeechChunkerTest`/`TtsProfileTest`/`SpeechRateTest`/
+  `SpeechRateWiringTest`/`SpeechRateUiTest`,
   `ServerTrustTest`, `ContinuousCaptureTest`/`FrenchEndpointBenchTest`, `LockedApprovalTest`,
   `ReleaseNotesTest`, and the existing profile/mTLS suites.
 
