@@ -1,0 +1,5 @@
+# synthetic legacy fixture: natural reply, audio far too short for its text
+10-20 14:20:51.480 [D] supertonic chunk 4410 smp @44100Hz (60 ch)
+10-20 14:20:51.490 [D] event=tts-drain result=played forced=false writtenMs=100 headMs=100 waitedMs=20
+10-20 14:20:51.500 [D] event=tts-retire gen=11 chunks=1 ms=300 queued=1 wrote=1 full=true
+10-20 14:20:51.510 [D] event=reply-end gen=11 reason=done

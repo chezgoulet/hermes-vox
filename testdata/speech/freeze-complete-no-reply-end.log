@@ -1,0 +1,4 @@
+# synthetic legacy fixture: freeze at the end (30/30) with a retire, no reply-end line
+10-20 14:20:51.480 [D] supertonic chunk 88200 smp @44100Hz (30 ch)
+10-20 14:20:51.490 [D] event=reveal-freeze reason=done chars=30 of=30
+10-20 14:20:51.500 [D] event=tts-retire gen=6 chunks=1 ms=2100

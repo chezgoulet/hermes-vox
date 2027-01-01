@@ -749,4 +749,7 @@
     <string name="hv_release_0_11_0_7">Une AC privée ou un certificat de serveur peut être approuvé pour une seule origine HTTPS avec une empreinte SHA-256, et l\'approbation s\'efface quand l\'adresse change.</string>
     <string name="hv_release_0_11_0_8">Présence reste désactivée par défaut et expérimentale ; la capture continue et le point de fin provisoire sont câblés derrière elle et attendent les preuves sur appareil.</string>
     <string name="hv_release_0_11_0_title">Plus petit et honnête</string>
+    <string name="hv_s_copy_speech_report">Copier le rapport vocal</string>
+    <string name="hv_s_speech_report_copied">Rapport vocal copié — vérifiez-le avant de le partager publiquement</string>
+    <string name="hv_s_speech_report_failed">Impossible de copier le rapport vocal</string>
 </resources>

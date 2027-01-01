@@ -1,0 +1,45 @@
+{
+  "schema":1,
+  "source":"SpeechChunker.chunkAll(TtsProfiles.SUPERTONIC)",
+  "fixture":"synthetic",
+  "profile":{
+    "id":"supertonic",
+    "provider":"SUPERTONIC",
+    "chunked":true,
+    "wholeUtterance":false,
+    "measuredCharsPerSecond":12,
+    "multilingualCharsPerSecond":9.6,
+    "firstChunkTarget":24,
+    "minChunkChars":12,
+    "maxChunkChars":60,
+    "growth":3,
+    "silenceScale":0.2,
+    "leadTrimMs":20,
+    "tailTrimMs":30,
+    "seamGapMs":30,
+    "audioTrackSeconds":17,
+    "minHeadroomRatio":1.5,
+    "worstEffectiveSpeed":0.56672,
+    "fragmentFloorSeconds":1.1
+  },
+  "utterances":[
+    {
+      "id":"en-synthetic",
+      "language":"en",
+      "text":"Hello there. This is a synthetic sentence with a comma, and it continues for a little while so the chunker has to grow its target and settle a sentence seam before the end.",
+      "chunks":["Hello there. This is a","synthetic sentence with a comma,","and it continues for a little while so the chunker has to","grow its target and settle a sentence seam before the end."]
+    },
+    {
+      "id":"fr-synthetic",
+      "language":"fr",
+      "text":"Bonjour tout le monde. Voici une phrase de test avec une virgule, puis la suite arrive après un petit moment pour vérifier la croissance des morceaux et la fin de la phrase.",
+      "chunks":["Bonjour tout le monde.","Voici une phrase de test avec une virgule,","puis la suite arrive après un petit moment pour vérifier la","croissance des morceaux et la fin de la phrase."]
+    },
+    {
+      "id":"es-synthetic",
+      "language":"es",
+      "text":"Hola a todos. Esta es una frase sintética con una coma, y sigue un poco más para que el troceador crezca y termine la frase antes del final.",
+      "chunks":["Hola a todos.","Esta es una frase sintética con una","coma, y sigue un poco más para que el troceador crezca y","termine la frase antes del final."]
+    }
+  ]
+}

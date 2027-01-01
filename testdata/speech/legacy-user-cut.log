@@ -1,0 +1,5 @@
+# synthetic legacy fixture: user barge cuts the reply
+10-20 14:20:51.480 [D] supertonic chunk 44100 smp @44100Hz (20 ch)
+10-20 14:20:51.500 [D] event=tts-stop reason=barge-in msSinceBarge=40 cancelToSilenceMs=3
+10-20 14:20:51.510 [D] event=reveal-freeze reason=barge-in chars=10 of=60
+10-20 14:20:51.520 [D] event=reply-end gen=4 reason=cancelled cause=barge-in

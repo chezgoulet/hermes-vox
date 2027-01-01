@@ -34,6 +34,10 @@ internal class TtsEngineHost(
      *  missing — can be asserted in a unit test instead of only read off a device. */
     private val warn: (String) -> Unit = {},
     private val debug: (String) -> Unit = {},
+    /** #202: supplies profile/engine/voice/rate/route/volume/presence for a live utterance. */
+    private val environment: (String, VoxTts) -> SpeechEnv = { engine, tts ->
+        SpeechEnv.fallback(engine, tts.speechVoice)
+    },
 ) {
 
     /** What the call screen and the log need to know about the leg right now. */
@@ -94,6 +98,7 @@ internal class TtsEngineHost(
 
     @Volatile var state: State = State()
         private set
+    private var utteranceSeq = 0L
 
     /** Make sure an engine is loaded. Starts the load when there is none; a no-op once
      *  ready, while an init is in flight, after a steady-state failure, or after [release]. */
@@ -122,6 +127,7 @@ internal class TtsEngineHost(
         val e: VoxTts
         val engineToken: String
         synchronized(lock) {
+            val utt = "u" + (++utteranceSeq)
             val cur = engine
             if (cur == null || !state.speaking) {
                 val why = when {
@@ -132,7 +138,8 @@ internal class TtsEngineHost(
                     else -> "engine-not-ready"
                 }
                 // The line that was missing from every field report: nothing spoke, and why.
-                warn("event=tts-speak engine=none reason=$why chars=${text.length}")
+                warn("event=tts-speak engine=none reason=$why chars=${text.length}" +
+                    SpeechEnv.fallback("none", "none").withIds(utt, 1).fields())
                 // Repair for the NEXT utterance rather than leaving the leg dead. A speak
                 // during an in-flight re-warm must not count as another failure (that is
                 // how a single bad turn used to burn the whole retry budget).
@@ -141,9 +148,14 @@ internal class TtsEngineHost(
             }
             e = cur
             engineToken = state.engine
+            val env = try { environment(engineToken, e) } catch (_: Throwable) {
+                SpeechEnv.fallback(engineToken, e.speechVoice)
+            }.withIds(utt, 1)
+            e.setUtteranceId(utt)
+            debug(env.envLine())
             debug(
                 "event=tts-speak engine=$engineToken chars=${text.length} " +
-                    "reason=${state.note.ifBlank { "ok" }}"
+                    "reason=${state.note.ifBlank { "ok" }}" + env.fields()
             )
         }
         // An engine that reports SPOKEN without ever becoming audible did not speak: that

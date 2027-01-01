@@ -1,0 +1,5 @@
+# synthetic legacy fixture: a queued chunk was dropped
+10-20 14:20:51.480 [D] supertonic chunk 88200 smp @44100Hz (30 ch)
+10-20 14:20:51.490 [D] event=tts-drop reason=reply-ended gen=9 source=queue current=9
+10-20 14:20:51.500 [D] event=tts-retire gen=9 chunks=1 ms=2100 queued=2 wrote=1 full=false
+10-20 14:20:51.510 [D] event=reply-end gen=9 reason=done
