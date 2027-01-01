@@ -1,5 +1,6 @@
 package com.hermesvox.core
 
+import com.hermesvox.Profiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -11,6 +12,9 @@ import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLSocketFactory
 
 class MtlsConfigTest {
+    private fun active(prefs: FakeSharedPreferences): String =
+        Profiles.activeId { prefs.getString(it, "").orEmpty() }
+
 
     /** A connection is not opened: [MtlsConfig.applyIfConfigured] only sets the factory,
      *  so the test sees exactly what the request would have carried. */
@@ -48,25 +52,25 @@ class MtlsConfigTest {
 
         // A URL that is not an HTTPS origin.
         assertEquals(MtlsConfig.Reason.ORIGIN_UNPARSEABLE,
-            MtlsConfig.applyIfConfigured(FakeHttps(), "http://gateway.example:8642"))
+            MtlsConfig.applyIfConfigured(FakeHttps(), "http://gateway.example:8642", profileId = "test-profile"))
         // Nothing chosen for this origin.
         assertEquals(MtlsConfig.Reason.NO_ALIAS,
-            MtlsConfig.applyIfConfigured(FakeHttps(), "https://gateway.example/"))
+            MtlsConfig.applyIfConfigured(FakeHttps(), "https://gateway.example/", profileId = active(prefs)))
         // Asked twice: the second time is the same state, so it is not logged again.
         assertEquals(MtlsConfig.Reason.NO_ALIAS,
-            MtlsConfig.applyIfConfigured(FakeHttps(), "https://gateway.example/"))
+            MtlsConfig.applyIfConfigured(FakeHttps(), "https://gateway.example/", profileId = active(prefs)))
 
         // A chosen alias builds the factory through the production path.
         val origin = MtlsConfig.originOf("https://gateway.example/")!!
-        MtlsConfig.setAlias(prefs, origin, "first")
+        MtlsConfig.setAlias(prefs, active(prefs), origin, "first")
         val conn = FakeHttps()
-        assertNull(MtlsConfig.applyIfConfigured(conn, "https://gateway.example/"))
+        assertNull(MtlsConfig.applyIfConfigured(conn, "https://gateway.example/", profileId = active(prefs)))
         assertNotNull("the configured certificate must be attached", conn.applied)
 
         // A revoked/missing certificate cannot even build a factory: no provider.
         MtlsConfig.setProviderForTest(null)
         assertEquals(MtlsConfig.Reason.NO_PROVIDER,
-            MtlsConfig.applyIfConfigured(FakeHttps(), "https://gateway.example/"))
+            MtlsConfig.applyIfConfigured(FakeHttps(), "https://gateway.example/", profileId = active(prefs)))
 
         assertEquals(1, lines.count { it.contains("reason=no-alias") })
         assertEquals(listOf(
@@ -83,7 +87,7 @@ class MtlsConfigTest {
         MtlsConfig.setLogSinkForTest { }
         // No prefs, no context: the store this decision needs was never installed.
         assertEquals(MtlsConfig.Reason.NO_CONTEXT,
-            MtlsConfig.applyIfConfigured(FakeHttps(), "https://gateway.example/"))
+            MtlsConfig.applyIfConfigured(FakeHttps(), "https://gateway.example/", profileId = "test-profile"))
     }
 
     @Test
@@ -93,11 +97,11 @@ class MtlsConfigTest {
         MtlsConfig.setProviderForTest(TestKeyProvider())
         MtlsConfig.setLogSinkForTest { }
         val origin = MtlsConfig.originOf("https://gateway.example/")!!
-        MtlsConfig.applyIfConfigured(FakeHttps(), "https://gateway.example/")
+        MtlsConfig.applyIfConfigured(FakeHttps(), "https://gateway.example/", profileId = active(prefs))
         assertEquals(MtlsConfig.Reason.NO_ALIAS, MtlsConfig.failureFor(origin))
 
-        MtlsConfig.setAlias(prefs, origin, "first")
-        assertNull(MtlsConfig.applyIfConfigured(FakeHttps(), "https://gateway.example/"))
+        MtlsConfig.setAlias(prefs, active(prefs), origin, "first")
+        assertNull(MtlsConfig.applyIfConfigured(FakeHttps(), "https://gateway.example/", profileId = active(prefs)))
         assertNull("a working certificate clears the stale reason", MtlsConfig.failureFor(origin))
     }
 
@@ -248,15 +252,15 @@ class MtlsConfigTest {
         val provider = TestKeyProvider()
         val origin = MtlsConfig.Origin("gateway.example.com", 8443)
 
-        val sf1 = MtlsConfig.getSocketFactory(origin, "first", provider)
+        val sf1 = MtlsConfig.getSocketFactory(origin, "first", provider, profileId = "test-profile")
         assertNotNull("Socket factory should be created with provider", sf1)
 
-        val sf2 = MtlsConfig.getSocketFactory(origin, "first", provider)
+        val sf2 = MtlsConfig.getSocketFactory(origin, "first", provider, profileId = "test-profile")
         assertEquals("Socket factory should be cached for same origin and alias", sf1, sf2)
 
         // Invalidate cache
         MtlsConfig.invalidateCache()
-        val sf3 = MtlsConfig.getSocketFactory(origin, "first", provider)
+        val sf3 = MtlsConfig.getSocketFactory(origin, "first", provider, profileId = "test-profile")
         assertNotNull(sf3)
     }
 }

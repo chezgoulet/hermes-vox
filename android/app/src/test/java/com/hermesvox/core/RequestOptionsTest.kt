@@ -52,7 +52,7 @@ class RequestOptionsTest {
     }
 
     @Test fun the_body_sends_instructions_even_when_empty_but_only_sends_reasoning_when_asked() {
-        val client = ResponsesClient("http://127.0.0.1:1", "k", "m")
+        val client = ResponsesClient("http://127.0.0.1:1", "k", "m", "test-profile", MtlsConfig.generation())
         val plain = Json.parse(String(client.buildBody("hi", "", true), Charsets.UTF_8)) as JObj
         assertEquals("the field is always present, so a chained turn cannot inherit one",
             "", Json.str(plain, "instructions"))
@@ -69,7 +69,7 @@ class RequestOptionsTest {
     }
 
     @Test fun the_runs_body_carries_the_same_two_fields() {
-        val client = ResponsesClient("http://127.0.0.1:1", "k", "m")
+        val client = ResponsesClient("http://127.0.0.1:1", "k", "m", "test-profile", MtlsConfig.generation())
         client.setConversationId("vox_test")
         val voice = Json.parse(String(
             client.buildRunBody("hi", "You are on a call.", ResponsesClient.reasoningOption("high")),

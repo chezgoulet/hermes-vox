@@ -103,7 +103,7 @@ class ApprovalTransportTest {
 
     @Test
     fun `an approval on the live stream is answered once and the run continues`() {
-        val session = HermesSession(url(), "fake-key", "hermes-agent")
+        val session = HermesSession(url(), "fake-key", "hermes-agent", "test-profile", MtlsConfig.generation())
         val sid = session.startStream("trigger the approval")
         var approval: ApprovalRequest? = null
         var done: JObj? = null

@@ -1,5 +1,6 @@
 package com.hermesvox.core
 
+import com.hermesvox.Profiles
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -48,6 +49,7 @@ import javax.net.ssl.TrustManagerFactory
  */
 class MtlsEntityTest {
     private val prefs = FakeSharedPreferences()
+    private fun active(): String = Profiles.activeId { prefs.getString(it, "").orEmpty() }
     private val lines = mutableListOf<String>()
 
     @Before
@@ -158,7 +160,7 @@ class MtlsEntityTest {
     }
 
     private fun get(url: String): javax.net.ssl.HttpsURLConnection =
-        Entity.open("GET", url, emptyMap(), CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS)
+        Entity.open("GET", url, emptyMap(), CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS, active(), MtlsConfig.generation())
             as javax.net.ssl.HttpsURLConnection
 
     // ---- the two cases ---------------------------------------------------------------
@@ -176,7 +178,7 @@ class MtlsEntityTest {
         val port = server.localPort
         serve(server, attempt) { HTTP_OK }
         val origin = MtlsConfig.originOf("https://localhost:$port/")!!
-        MtlsConfig.setAlias(prefs, origin, "first")
+        MtlsConfig.setAlias(prefs, active(), origin, "first")
 
         val conn = get("https://localhost:$port/v1/models")
         try {
@@ -236,7 +238,7 @@ class MtlsEntityTest {
         }, "mtls-test-redirect").apply { isDaemon = true; start() }
 
         val origin = MtlsConfig.originOf("https://localhost:$port/")!!
-        MtlsConfig.setAlias(prefs, origin, "first")
+        MtlsConfig.setAlias(prefs, active(), origin, "first")
 
         val conn = get("https://localhost:$port/start")
         try {

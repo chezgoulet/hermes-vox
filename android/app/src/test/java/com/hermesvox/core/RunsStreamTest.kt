@@ -28,7 +28,7 @@ class RunsStreamTest {
 
     /** A scoped session: the key rides as the memory scope beside the run's session_id. */
     private fun session(srv: TestServer) =
-        HermesSession(srv.url, "testkey", "hermes-agent").also { it.setSessionKey("agent:vox:runs") }
+        HermesSession(srv.url, "testkey", "hermes-agent", "test-profile", MtlsConfig.generation()).also { it.setSessionKey("agent:vox:runs") }
 
     private fun drain(s: HermesSession, sid: String, budgetMs: Long = 5000): JObj {
         val deadline = System.currentTimeMillis() + budgetMs
@@ -276,7 +276,7 @@ data: {"event":"run.completed","run_id":"run_c","seq":0,"completed":true,"partia
     @Test
     fun `with no session key a turn rides runs and keeps its conversation`() = withRuns {
         completingRuns("kept").use { srv ->
-            val s = HermesSession(srv.url, "testkey", "hermes-agent")
+            val s = HermesSession(srv.url, "testkey", "hermes-agent", "test-profile", MtlsConfig.generation())
             s.lastID = "resp_prev"
             drain(s, s.startStream("one"))
             drain(s, s.startStream("two"))
@@ -487,8 +487,8 @@ data: {"event":"run.completed","seq":0,"output":"$reply"}
 
     @Test
     fun `two sessions never share a transcript id`() {
-        val a = HermesSession("http://127.0.0.1:1", "k", "m")
-        val b = HermesSession("http://127.0.0.1:1", "k", "m")
+        val a = HermesSession("http://127.0.0.1:1", "k", "m", "test-profile", MtlsConfig.generation())
+        val b = HermesSession("http://127.0.0.1:1", "k", "m", "test-profile", MtlsConfig.generation())
         assertTrue(a.conversationId() != b.conversationId())
     }
 
@@ -527,7 +527,7 @@ data: {"event":"run.completed","seq":0,"output":"$reply"}
                 r.method == "GET" -> { w.sse(); w.write(": keepalive\n\n"); w.holdUntilClientCloses(5000) }
             }
         }.use { srv ->
-            val client = ResponsesClient(srv.url, "testkey", "hermes-agent").also { it.setSessionKey("agent:vox:runs") }
+            val client = ResponsesClient(srv.url, "testkey", "hermes-agent", "test-profile", MtlsConfig.generation()).also { it.setSessionKey("agent:vox:runs") }
             try {
                 Streams.complete(client, "/compress", 300)
                 error("a silent run must not produce a reply")

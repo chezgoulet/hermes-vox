@@ -400,7 +400,7 @@ internal object Streams {
         val body = client.buildBody(input, previousResponseId, true, options.instructions, options.reasoning)
         val c = Entity.open("POST", Entity.url(client.baseURL, "/v1/responses"),
             client.entityHeaders() + mapOf("Content-Type" to "application/json", "Accept" to "text/event-stream"),
-            CONNECT_TIMEOUT_MS, idleTimeoutMs)
+            CONNECT_TIMEOUT_MS, idleTimeoutMs, client.profileId, client.generation)
         if (!st.attach(c)) return
         var clean = false
         try {
@@ -615,7 +615,7 @@ internal object Streams {
     /** The run's `status` from `GET /v1/runs/{id}` ("" when the answer has none). */
     private fun runStatus(client: ResponsesClient, runId: String): String {
         val c = Entity.open("GET", Entity.url(client.baseURL, "/v1/runs/${segment(runId)}"),
-            client.entityHeaders(), CONNECT_TIMEOUT_MS, GatewayClient.TIMEOUT_MS)
+            client.entityHeaders(), CONNECT_TIMEOUT_MS, GatewayClient.TIMEOUT_MS, client.profileId, client.generation)
         try {
             val code = c.responseCode
             val body = Entity.body(c)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
@@ -729,7 +729,7 @@ internal object Streams {
         val c = Entity.open("POST", Entity.url(client.baseURL, "/v1/runs"),
             client.entityHeaders() + mapOf("Content-Type" to "application/json",
                 "Idempotency-Key" to st.idempotencyKey),
-            CONNECT_TIMEOUT_MS, idleTimeoutMs)
+            CONNECT_TIMEOUT_MS, idleTimeoutMs, client.profileId, client.generation)
         try {
             c.doOutput = true
             c.setFixedLengthStreamingMode(body.size)
@@ -795,7 +795,7 @@ internal object Streams {
         val c = Entity.open("GET",
             Entity.url(client.baseURL, "/v1/runs/${segment(runId)}/events$query"),
             client.entityHeaders() + ("Accept" to "text/event-stream"),
-            CONNECT_TIMEOUT_MS, idleTimeoutMs)
+            CONNECT_TIMEOUT_MS, idleTimeoutMs, client.profileId, client.generation)
         if (!st.attach(c)) return
         var clean = false
         try {
@@ -872,7 +872,7 @@ internal object Streams {
     private fun stopRunNow(client: ResponsesClient, runId: String): String {
         val outcome = try {
             val c = Entity.open("POST", Entity.url(client.baseURL, "/v1/runs/${segment(runId)}/stop"),
-                client.entityHeaders(), CONNECT_TIMEOUT_MS, GatewayClient.TIMEOUT_MS)
+                client.entityHeaders(), CONNECT_TIMEOUT_MS, GatewayClient.TIMEOUT_MS, client.profileId, client.generation)
             try { stopVerdict(c.responseCode) } finally { c.disconnect() }
         } catch (e: Exception) {
             "unreachable: ${e.javaClass.simpleName}"

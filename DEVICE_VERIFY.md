@@ -85,6 +85,12 @@ unaffected.
 5. With a client certificate also configured, repeat step 2: both the server approval and the
    client certificate must apply (the gateway sees `CN=gateway-client`). Try a wrong host name in
    the address: it must refuse with a host-name error, not accept the certificate.
+5b. Per-profile mTLS: put two profiles on the same HTTPS origin, choose certificate A in Settings
+   → Entity for the first and certificate B for the second. Switch A → B → A and make a request
+   after each switch: the gateway must see A, B, A on three fresh TLS handshakes, and the log
+   must show `Connection: close` semantics (no reused socket). A third profile on the same origin
+   with no record must send no certificate (`no-alias`), even while A/B have one. A legacy
+   `mtls_alias_<origin>` upgrade moves only to the active profile.
 6. Approve a certificate whose validity window has passed or starts in the future: it is rejected
    at approval (`That certificate is expired or not valid yet`), and a stored expired/not-yet-valid
    anchor refuses the connection as `server-cert-expired`.

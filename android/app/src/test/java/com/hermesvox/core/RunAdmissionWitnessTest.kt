@@ -35,7 +35,7 @@ class RunAdmissionWitnessTest {
         error("stream never reported done")
     }
 
-    private fun session(fake: FakeGateway) = HermesSession(fake.url, "testkey", "hermes-agent").also {
+    private fun session(fake: FakeGateway) = HermesSession(fake.url, "testkey", "hermes-agent", "test-profile", MtlsConfig.generation()).also {
         it.setSessionKey("agent:vox:admission-witness")
         it.setProfile("admission-witness")
     }

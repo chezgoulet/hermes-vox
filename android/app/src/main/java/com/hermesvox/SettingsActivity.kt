@@ -448,10 +448,10 @@ class SettingsActivity : AppCompatActivity() {
         }
         findViewById<LinearLayout>(R.id.row_entity).setOnClickListener {
             val view = layoutInflater.inflate(R.layout.dialog_entity, null)
-            // The client-certificate row is added HERE, not in dialog_entity.xml: the
-            // profile editor inflates that layout too, and a certificate is per gateway
-            // origin (one device setting), not per profile. In the editor the row would do
-            // nothing and describe a value unrelated to the profile being edited.
+            // The client-certificate row is added HERE, not in dialog_entity.xml. Since
+            // 0.11 the certificate is bound to (profileId, origin): this dialog edits the
+            // active profile, so the row shows and writes that profile's binding for the
+            // address beside it.
             (view as android.view.ViewGroup)
                 .addView(layoutInflater.inflate(R.layout.mtls_certificate, view, false))
             // The server certificate is per origin too, and is added here for the same reason.
@@ -483,12 +483,15 @@ class SettingsActivity : AppCompatActivity() {
                 refreshEntityVal()
             }
             val initialOrigin = com.hermesvox.core.MtlsConfig.originOf(initialUrl)
+            // Certificates bind to the active profile's stable id + this origin, never a
+            // device-wide origin alias; another profile on the same origin keeps its own.
+            val profileId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
             // The origin the certificate on screen was chosen FOR — not the origin the
             // address field happens to spell. An alias may only ever be set by an explicit
             // act on that origin, so editing the URL must leave the old certificate where
             // it belongs instead of silently becoming the new host's credential.
             var chosenFor = initialOrigin
-            var currentAlias = initialOrigin?.let { com.hermesvox.core.MtlsConfig.getAlias(prefs, it) }
+            var currentAlias = initialOrigin?.let { com.hermesvox.core.MtlsConfig.getAlias(prefs, profileId, it) }
             // The alias is opaque; what the user is approving is a subject and an expiry.
             // Read from the certificate, off the UI thread (KeyChain is a blocking IPC).
             var aliasDetail: String? = null
@@ -509,7 +512,7 @@ class SettingsActivity : AppCompatActivity() {
                 // under the old address) or one the new address already holds, which Save
                 // clears so it cannot be used without being chosen again.
                 val stale = changed && (!currentAlias.isNullOrBlank() ||
-                    (typed != null && com.hermesvox.core.MtlsConfig.getAlias(prefs, typed) != null))
+                    (typed != null && com.hermesvox.core.MtlsConfig.getAlias(prefs, profileId, typed) != null))
                 when {
                     stale -> {
                         // Say it here, before Save: neither certificate will follow this change.
@@ -632,14 +635,14 @@ class SettingsActivity : AppCompatActivity() {
                         // the new origin already held? Either way the address changed, and
                         // the user has to choose again; say so rather than let the row go
                         // quietly back to "None".
-                        val dropped = com.hermesvox.core.MtlsConfig.getAlias(prefs, finalOrigin)
+                        val dropped = com.hermesvox.core.MtlsConfig.getAlias(prefs, profileId, finalOrigin)
                         val addressChanged = finalOrigin != chosenFor && finalOrigin != initialOrigin
-                        when (val d = com.hermesvox.core.MtlsConfig.saveAlias(
-                            initialOrigin, chosenFor, currentAlias, finalOrigin)) {
-                            is com.hermesvox.core.MtlsConfig.SaveAlias.Write ->
-                                com.hermesvox.core.MtlsConfig.setAlias(prefs, finalOrigin, d.alias)
-                            com.hermesvox.core.MtlsConfig.SaveAlias.Leave -> Unit
-                        }
+                        // One rule owns both the write and the seed: a Write stores its
+                        // resolved alias and seeds that; a Leave seeds null (letting an
+                        // active-profile legacy migration run) and never the on-screen
+                        // choice that was made for a different origin.
+                        com.hermesvox.core.MtlsConfig.saveAndSeed(
+                            prefs, profileId, initialOrigin, chosenFor, currentAlias, finalOrigin)
                         if (addressChanged && (dropped != null || !currentAlias.isNullOrBlank())) {
                             Toast.makeText(this,
                                 getString(R.string.hv_s_cert_changed_toast),
@@ -662,6 +665,7 @@ class SettingsActivity : AppCompatActivity() {
                     if (sealed.degraded) Toast.makeText(this, SecureStore.DEGRADED_LINE, Toast.LENGTH_LONG).show()
                     prefs.edit().putString("url", u)
                         .putString("key", sealed.stored)
+                        .putString(Profiles.K_ID, profileId)
                         .putString(SessionScope.PREF, SessionScope.normalize(escope.text.toString())).apply()
                     // L9 (0.9.1 review): a live call belonged to the connection it opened
                     // on. Saving Entity ends it, exactly as a profile switch does, and the
@@ -715,11 +719,12 @@ class SettingsActivity : AppCompatActivity() {
                 // The address changed too: the entry must carry the connection that is now
                 // live, or its name would keep pointing at the address it had before the edit.
                 val live = Profiles.fromPrefs(newName) { prefs.getString(it, "").orEmpty() }
-                    .copy(own = ProfileScope.capture(ScopedPrefs.reader(prefs)))
+                    .copy(id = profile.id, own = ProfileScope.capture(ScopedPrefs.reader(prefs)))
                 val adopted = Profiles.adoptConnection(r.list, newName, live)
                 prefs.edit()
                     .putString(Profiles.PREF_LIST, Profiles.encode(adopted))
                     .putString(Profiles.PREF_ACTIVE, r.active)
+                    .putString(Profiles.K_ID, live.id)
                     .apply()
                 if (moved == VoxMirror.RenameSlot.FAILED) {
                     Toast.makeText(this, "Renamed. Its VOX.md could not be moved; resync it from the profile.", Toast.LENGTH_LONG).show()
@@ -1086,13 +1091,15 @@ class SettingsActivity : AppCompatActivity() {
         val model = prefs.getString("model", "hermes-agent").orEmpty().ifBlank { "hermes-agent" }
         val provider = prefs.getString("provider", "").orEmpty()
         val scope = prefs.getString(SessionScope.PREF, "").orEmpty()
+        val generation = com.hermesvox.core.MtlsConfig.generation()
+        val profileId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
         val label = findViewById<TextView>(R.id.set_vox_val)
         label.text = getString(R.string.hv_s_asking_entity)
         // Off the UI thread: the directive turn is a real /v1/responses call
         // (turnStored blocks up to 120s) — same shape as /compress.
         kotlin.concurrent.thread {
             // M6: declared like the live session (scope + provider), not a bare one.
-            val s = EntitySession.of(u, SecureStore.decrypt(k) ?: k, model, provider, scope)
+            val s = EntitySession.of(u, SecureStore.decrypt(k) ?: k, model, provider, scope, profileId, generation)
             // #220: one call does extract → repair → validate, so a document that arrives
             // inside a fence or behind a courtesy line is mirrored on the FIRST attempt
             // instead of costing the user a second button press. The retry below stays as
@@ -1151,7 +1158,8 @@ class SettingsActivity : AppCompatActivity() {
         // named reason says why none is being sent. The reason token is the same one the
         // log line carries, so a report ("it says cert-unavailable") can be grepped.
         val origin = com.hermesvox.core.MtlsConfig.originOf(u)
-        val alias = origin?.let { com.hermesvox.core.MtlsConfig.getAlias(prefs, it) }
+        val profileId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
+        val alias = origin?.let { com.hermesvox.core.MtlsConfig.getAlias(prefs, profileId, it) }
         val reason = origin?.let { com.hermesvox.core.MtlsConfig.failureFor(it) }
         val mtls = when {
             origin == null -> ""
@@ -1196,10 +1204,13 @@ class SettingsActivity : AppCompatActivity() {
         if (u.isBlank() || key.isBlank()) return
         note.text = getString(R.string.hv_s_asking_host)
         note.visibility = android.view.View.VISIBLE
+        val probeGeneration = com.hermesvox.core.MtlsConfig.generation()
+        val probeProfileId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
         kotlin.concurrent.thread {
             val answer = try {
                 val body = com.hermesvox.core.HermesSession(
                     u, key, prefs.getString("model", "hermes-agent").orEmpty().ifBlank { "hermes-agent" },
+                    probeProfileId, probeGeneration,
                 ).ping()
                 HostEntity.answer(200, body)
             } catch (_: Throwable) {
@@ -1919,9 +1930,12 @@ class SettingsActivity : AppCompatActivity() {
         showCommandIcon(CommandGlyph.current(this))
         bindKeepScreenOn()
         findViewById<android.view.View>(R.id.row_test_conn)?.setOnClickListener {
+            val testGeneration = com.hermesvox.core.MtlsConfig.generation()
+            val testProfileId = Profiles.activeId { prefs.getString(it, "").orEmpty() }
             val c = com.hermesvox.VoiceController(this, com.hermesvox.core.HermesSession(
                 prefs.getString("url", "").orEmpty(),
-                SecureStore.decrypt(prefs.getString("key", "").orEmpty()).orEmpty(), ""))
+                SecureStore.decrypt(prefs.getString("key", "").orEmpty()).orEmpty(), "",
+                testProfileId, testGeneration))
             // 0.5.1: the test runs OFF the UI thread. Run on it — as this handler used
             // to — and Android refuses the socket outright (NetworkOnMainThreadException,
             // no message), which is exactly the field log's `ping=false(unknown)

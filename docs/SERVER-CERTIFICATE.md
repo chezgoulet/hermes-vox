@@ -58,8 +58,9 @@ file holding both root and intermediate. Sending the full chain is the better fi
 - **It fails closed.** A different certificate, a redirect to another host, or a stored value that
   cannot be read refuses the connection before the API key is sent.
 - **Every other address is unchanged**, on the platform's rules.
-- **It works together with a client certificate** ([MTLS-PER-ORIGIN.md](MTLS-PER-ORIGIN.md)), and
-  probes and live connections select the same per-origin choices.
+- **It works together with a client certificate** ([MTLS-PER-ORIGIN.md](MTLS-PER-ORIGIN.md)).
+  Server trust stays per origin for every profile on that address; the client certificate is
+  bound to `(profileId, origin)`, and probes and live connections select both choices.
 
 ## When a connection is refused
 

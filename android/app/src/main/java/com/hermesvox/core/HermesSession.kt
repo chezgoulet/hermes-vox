@@ -13,9 +13,15 @@ package com.hermesvox.core
  * @param apiKey the Hermes API_SERVER_KEY (user-entered, never committed)
  * @param model the model route (usually "hermes-agent" → the real profile agent)
  */
-class HermesSession(baseURL: String, apiKey: String, model: String) {
-    private val responses = ResponsesClient(baseURL, apiKey, model)
-    private val gateway = GatewayClient(baseURL, apiKey)
+class HermesSession(
+    baseURL: String,
+    apiKey: String,
+    model: String,
+    profileId: String,
+    generation: Long,
+) {
+    private val responses = ResponsesClient(baseURL, apiKey, model, profileId, generation)
+    private val gateway = GatewayClient(baseURL, apiKey, profileId, generation)
 
     /**
      * The server-side chain head: the latest response id, sent as
