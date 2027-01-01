@@ -126,6 +126,7 @@ class OnboardingActivity : AppCompatActivity() {
     private fun applyAvatarSize() {
         findViewById<AvatarView>(R.id.ob_avatar).apply {
             setPortalShape(-1f)   // the being greets you through a portal
+            applyLookPrefs(getSharedPreferences("hv", MODE_PRIVATE))   // as the avatar it will be
             // #275: on the light theme, as ink on the page rather than light in a black hole.
             val night = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
             setLightSurface(night != android.content.res.Configuration.UI_MODE_NIGHT_YES,

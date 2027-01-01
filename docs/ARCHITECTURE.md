@@ -171,7 +171,11 @@ morphs between any two, two-level bloom, a filmic tone curve and an authored lig
 It targets 60 fps, pauses when not visible, and steps quality down — fewer points, a smaller
 buffer, one bloom level — if a device cannot keep up.
 
-`AvatarView` maps state and tool to shape. `CrawlView` renders the reply and holds the scrollback;
+`AvatarView` maps state and tool to shape. With an avatar chosen (Settings → Appearance) the same
+state drives a body instead: `AvatarDirector` turns it into a mood and an object, `AvatarEngine`
+moves 11,000 particles on the CPU, and `AvatarPass` draws them far to near, each covering part of
+what is behind it. An avatar is a form the agent wears, never a persona; `docs/AVATARS.md` says how
+to add one. A new install starts with the axolotl; an update keeps the shapes until somebody chooses. `CrawlView` renders the reply and holds the scrollback;
 both sit on true black in the dark theme and on paper in the light theme.
 
 **It cannot** show what the agent did not report. State narration never enters the scrollback, and

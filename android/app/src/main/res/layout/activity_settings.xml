@@ -1921,6 +1921,20 @@
                     android:text="@string/hv_ui_resting"
                     style="@style/HvRowValue" />
 
+                <!-- The avatar's rows (AvatarSettingsPanel), built from what the chosen one can do. -->
+                <LinearLayout
+                    android:id="@+id/avatar_panel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <!-- The shapes' rows: shown while the being is a shape. -->
+                <LinearLayout
+                    android:id="@+id/shapes_panel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
                 <LinearLayout
                     android:id="@+id/row_visual_category"
                     style="@style/HvRow"
@@ -2357,6 +2371,7 @@
                         android:layout_height="wrap_content" />
                 </LinearLayout>
 
+                </LinearLayout>
                 </LinearLayout>
 
 

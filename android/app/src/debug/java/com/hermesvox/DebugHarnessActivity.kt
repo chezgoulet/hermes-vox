@@ -133,6 +133,15 @@ class DebugHarnessActivity : MainActivity() {
             prefs.edit().putString(VisualStyle.KEY_CATEGORY, VisualStyle.of(cat).token).apply()
             applyParticlePrefs()
         }
+        // The avatar: `avatar` picks one (an AvatarForms id), `avatar_work` how it works
+        // (auto|become|play), and `being_tool` names the tool it is working with.
+        for (k in arrayOf(com.hermesvox.avatar.AvatarControls.KEY_AVATAR, com.hermesvox.avatar.AvatarControls.KEY_WORK)) {
+            intent.getStringExtra(k)?.let { prefs.edit().putString(k, it).apply(); avatar.applyLookPrefs(prefs) }
+        }
+        if (intent.hasExtra("being")) {
+            avatar.setToolName(intent.getStringExtra("being_tool"))
+            avatar.setAsking(intent.getBooleanExtra("being_asking", false))
+        }
         intent.getStringExtra("being")?.let { want ->
             // Past onCreate (the harness is posted 800 ms in), the call screen's avatar exists.
             val b = want.lowercase()

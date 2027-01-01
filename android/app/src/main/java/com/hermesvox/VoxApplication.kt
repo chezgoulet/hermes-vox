@@ -18,6 +18,8 @@ import android.app.Application
 class VoxApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        // First of all: it tells a new install from an update by the preferences being empty.
+        com.hermesvox.avatar.AvatarControls.settle(getSharedPreferences("hv", MODE_PRIVATE))
         // The file log belongs to the process, not to a screen. Installed here so an export
         // from Settings — or a log written by a service before any activity exists — has
         // something to export. (It was in MainActivity.onCreate alone; see VoxLog.init.)
