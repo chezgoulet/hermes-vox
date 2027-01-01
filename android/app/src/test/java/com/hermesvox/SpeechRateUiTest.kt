@@ -80,11 +80,17 @@ class SpeechRateUiTest {
         assertTrue("Settings must bind the speed row", settings.contains("bindSpeechRate()"))
         assertTrue("the binding uses SpeechRate.PREF, not a second key",
             settings.contains("R.id.set_seek_speech_rate, R.id.set_speech_rate_val, SpeechRate.PREF"))
-        assertTrue(settings.contains("SpeechRate.MIN, SpeechRate.MAX, SpeechRate.STEP, SpeechRate.DEFAULT"))
-        assertTrue(settings.contains("SpeechRate.format(rate)"))
-        assertTrue(settings.contains("SpeechRate.sanitize(rate)"))
-        assertTrue(settings.contains("normalize = { SpeechRate.snap(it) }"))
+        assertTrue("the slider steps come from the control", settings.contains("SpeechRateControl.STEPS"))
+        assertTrue("position -> rate is SpeechRateControl.rateAt",
+            settings.contains("fromProgress = SpeechRateControl::rateAt"))
+        assertTrue("rate -> position is SpeechRateControl.progressOf",
+            settings.contains("toProgress = SpeechRateControl::progressOf"))
+        assertTrue("the label is SpeechRateControl.label",
+            settings.contains("SpeechRateControl.label(rate, AppLocale.current(this, prefs))"))
         assertTrue(settings.contains("read = { SpeechRate.resolve(storedSpeechRate(this), currentVoiceRegister(this)) }"))
+        assertFalse("Settings must not re-implement the slider mapping",
+            settings.substringAfter("private fun bindSpeechRate()")
+                .substringBefore("private fun speechRateLabel").contains("SpeechRate.snap"))
         // The row says it is the active profile's, and the key is in the profile registry.
         assertTrue("row_speech_rate is a profile setting", "row_speech_rate" in SettingsHints.SCOPED)
         assertTrue(ProfileScope.KEYS.any { it.key == SpeechRate.PREF && it.kind == ProfileScope.Kind.NUMBER && it.group == ProfileScope.Group.VOICE })
@@ -95,6 +101,9 @@ class SpeechRateUiTest {
     @Test
     fun deliveryPresetsMoveTheSliderAndTheBindingResyncsWithoutWriting() {
         assertTrue(settings.contains("speechRateBinding?.sync()"))
+        val resume = settings.substringAfter("override fun onResume()").substringBefore("override fun onPause()")
+        assertTrue("onResume resyncs the speed slider after an external profile switch",
+            resume.contains("speechRateBinding?.sync()"))
         val pick = settings.substringAfter("private fun pickDelivery()").substringBefore("/** The `voice` pref")
         assertTrue("Delivery writes the one axis", pick.contains(".putFloat(SpeechRate.PREF, SpeechRate.presetFor(token))"))
         assertTrue("Delivery resyncs the visible slider/value", pick.contains("speechRateBinding?.sync()"))
@@ -166,8 +175,9 @@ class SpeechRateUiTest {
         for (locale in listOf("values", "values-fr", "values-es")) {
             val table = strings(locale)
             for (key in listOf(
-                "hv_ui_speech_rate", "hv_s_speech_rate_default", "hv_s_speech_rate_label",
-                "hv_s_speech_rate_range", "hv_s_speech_rate_a11y", "hv_hint_row_speech_rate",
+                "hv_ui_speech_rate", "hv_s_speech_rate_default", "hv_s_speech_rate_value",
+                "hv_s_speech_rate_label", "hv_s_speech_rate_range", "hv_s_speech_rate_a11y",
+                "hv_hint_row_speech_rate",
             )) assertNotNull("$locale missing $key", table[key])
         }
         assertEquals("Speech playback speed", strings("values")["hv_ui_speech_rate"])

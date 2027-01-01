@@ -13,11 +13,6 @@ import kotlin.math.roundToInt
  */
 object SpeechRateControl {
 
-    /** Layout resource names, named once so the screen and its static tests agree. */
-    const val ROW = "row_speech_rate"
-    const val SEEK = "set_seek_speech_rate"
-    const val VALUE = "set_speech_rate_val"
-
     /** Slider positions: 0.7..2.0 in 0.1 steps is 13 moves. */
     val STEPS: Int = ((SpeechRate.MAX - SpeechRate.MIN) / SpeechRate.STEP).roundToInt()
 

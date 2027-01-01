@@ -754,7 +754,7 @@
     <string name="hv_s_speech_report_copied">Informe de voz copiado — revísalo antes de compartirlo públicamente</string>
     <string name="hv_s_speech_report_failed">No se pudo copiar el informe de voz</string>
     <string name="hv_ui_speech_rate">Velocidad de lectura de voz</string>
-    <string name="hv_s_speech_rate_value">%1$s×</string>
+    <string name="hv_s_speech_rate_value">%1$s</string>
     <string name="hv_s_speech_rate_default">1,0× · 0,7–2,0 ×</string>
     <string name="hv_s_speech_rate_label">%1$s · %2$s</string>
     <string name="hv_s_speech_rate_range">0,7–2,0 ×</string>

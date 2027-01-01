@@ -1666,6 +1666,9 @@ class SettingsActivity : AppCompatActivity() {
         // The profile can have been switched elsewhere; a scoped row must name the one that is
         // active now, not the one that was active when this screen was built.
         applyHints()
+        // #388: a profile switch made elsewhere can change the active profile's rate;
+        // resync the slider/value with the same scope line applyHints() just refreshed.
+        speechRateBinding?.sync()
         refreshAgentModel()
         // #225: re-read the look (a theme change recreates the screen; a pref may have moved
         // elsewhere) and restart the preview only if the Being section is the one on screen.
@@ -2327,19 +2330,34 @@ class SettingsActivity : AppCompatActivity() {
                                  normalize: (Float) -> Float = { it },
                                  onShown: ((Float) -> Unit)? = null,
                                  fmt: (Float) -> String): SeekBinding {
-        val seek = findViewById<SeekBar>(seekId)
         val steps = ((max - min) / step).roundToInt().coerceAtLeast(1)
+        return bindRangedSeekBar(seekId, valId, key, def, steps, onRelease, read, onShown, fmt,
+            toProgress = { current -> snapFloat(normalize(current.coerceIn(min, max)), min, step, steps) },
+            fromProgress = { p -> normalize(min + p * step) })
+    }
+
+    /**
+     * The shared seekbar body. [toProgress] and [fromProgress] are the only place a
+     * policy-backed slider maps position <-> value, so one rule (e.g. [SpeechRateControl])
+     * owns both directions; [sync] never writes the pref back.
+     */
+    private fun bindRangedSeekBar(seekId: Int, valId: Int, key: String, def: Float, steps: Int,
+                                  onRelease: (() -> Unit)?, read: (() -> Float)?,
+                                  onShown: ((Float) -> Unit)?, fmt: (Float) -> String,
+                                  toProgress: (Float) -> Int,
+                                  fromProgress: (Int) -> Float): SeekBinding {
+        val seek = findViewById<SeekBar>(seekId)
         seek.max = steps
         val tv = findViewById<TextView>(valId)
-        fun valueAt(p: Int): Float = normalize(min + p * step)
+        fun valueAt(p: Int): Float = fromProgress(p)
         fun render(p: Int) {
             val v = valueAt(p)
             tv.text = fmt(v)
             onShown?.invoke(v)
         }
         val sync = {
-            val current = (read?.invoke() ?: prefs.getFloat(key, def)).coerceIn(min, max)
-            val p = snapFloat(normalize(current), min, step, steps)
+            val current = read?.invoke() ?: prefs.getFloat(key, def)
+            val p = toProgress(current).coerceIn(0, steps)
             seek.progress = p
             render(p)
         }
@@ -2748,25 +2766,24 @@ class SettingsActivity : AppCompatActivity() {
      * voice when the finger lifts. Displayed value = stored float = effective at WARM.
      */
     private fun bindSpeechRate() {
-        speechRateBinding = bindFloatSeekBar(
-            R.id.set_seek_speech_rate, R.id.set_speech_rate_val, SpeechRate.PREF,
-            SpeechRate.MIN, SpeechRate.MAX, SpeechRate.STEP, SpeechRate.DEFAULT,
+        speechRateBinding = bindRangedSeekBar(
+            R.id.set_seek_speech_rate, R.id.set_speech_rate_val, SpeechRate.PREF, SpeechRate.DEFAULT,
+            SpeechRateControl.STEPS,
             onRelease = { previewVoice() },
             read = { SpeechRate.resolve(storedSpeechRate(this), currentVoiceRegister(this)) },
-            normalize = { SpeechRate.snap(it) },
             onShown = { rate ->
                 findViewById<SeekBar>(R.id.set_seek_speech_rate)?.contentDescription =
                     getString(R.string.hv_s_speech_rate_a11y, speechRateLine(rate))
             },
-        ) { rate -> speechRateLine(rate) }
+            toProgress = SpeechRateControl::progressOf,
+            fromProgress = SpeechRateControl::rateAt,
+            fmt = { rate -> speechRateLine(rate) },
+        )
     }
 
-    private fun speechRateLabel(rate: Float): String {
-        val locale = AppLocale.current(this, prefs)
-        val shown = if (locale == "en") SpeechRate.format(rate)
-        else AppText.decimal(SpeechRate.sanitize(rate).toDouble(), locale)
-        return getString(R.string.hv_s_speech_rate_value, shown)
-    }
+    private fun speechRateLabel(rate: Float): String =
+        getString(R.string.hv_s_speech_rate_value,
+            SpeechRateControl.label(rate, AppLocale.current(this, prefs)))
 
     private fun speechRateLine(rate: Float): String = getString(
         R.string.hv_s_speech_rate_label,
