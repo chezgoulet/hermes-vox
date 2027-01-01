@@ -750,6 +750,6 @@
     <string name="hv_release_0_11_0_8">Presencia sigue desactivada por defecto y experimental; la captura continua y el punto final provisional están cableados detrás y esperan evidencia en dispositivo.</string>
     <string name="hv_release_0_11_0_title">Más pequeño y honesto</string>
     <string name="hv_s_copy_speech_report">Copiar informe de voz</string>
-    <string name="hv_s_speech_report_copied">Informe de voz copiado — seguro para un informe público</string>
+    <string name="hv_s_speech_report_copied">Informe de voz copiado — revísalo antes de compartirlo públicamente</string>
     <string name="hv_s_speech_report_failed">No se pudo copiar el informe de voz</string>
 </resources>

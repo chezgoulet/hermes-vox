@@ -750,6 +750,6 @@
     <string name="hv_release_0_11_0_8">Presence stays default-off and experimental; continuous capture and provisional endpointing are wired behind it and wait for device evidence.</string>
     <string name="hv_release_0_11_0_title">Smaller and honest</string>
     <string name="hv_s_copy_speech_report">Copy speech report</string>
-    <string name="hv_s_speech_report_copied">Speech report copied — safe to paste in a public report</string>
+    <string name="hv_s_speech_report_copied">Speech report copied — review it before sharing publicly</string>
     <string name="hv_s_speech_report_failed">Could not copy the speech report</string>
 </resources>

@@ -146,6 +146,8 @@ EXPECTED = {
     "legacy-short-audio.log": "synthesis",
     "legacy-not-enough.log": "not-enough-log",
     "enriched-env-cut.log": "user-cut",
+    "freeze-complete-no-reply-end.log": "heard-whole",
+    "freeze-short-no-retire.log": "not-enough-log",
 }
 for name, want in EXPECTED.items():
     got = [x[0] for x in tt.triage((FIXTURES / name).read_text().splitlines())]

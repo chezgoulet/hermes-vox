@@ -19,6 +19,10 @@ Python/Kotlin parity tests, not for device claims.
   effective-speed formula; verdict `synthesis`.
 - `legacy-not-enough.log` — missing evidence; verdict `not-enough-log`.
 - `enriched-env-cut.log` — the enriched `speech-env`/`utt=`/`chunk`/`rate` line shape.
+- `freeze-complete-no-reply-end.log` — freeze at the end (`chars=30 of=30`) with a
+  `tts-retire` but no `reply-end`; verdict `heard-whole` in both implementations.
+- `freeze-short-no-retire.log` — froze short with a chunk line but no `tts-retire` witness;
+  verdict `not-enough-log` (missing `tts-retire`) in both implementations.
 
 No fixture claims an S24, a Piper measurement, or a listener result. Piper measurement and
 acceptance belong to the piper-restore lane (#653); the reporter's S24 claims in #635 need

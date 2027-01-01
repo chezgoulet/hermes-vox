@@ -1967,13 +1967,15 @@ class SettingsActivity : AppCompatActivity() {
                 val pad = (16 * resources.displayMetrics.density).toInt()
                 setPadding(pad, pad / 2, pad, pad / 2)
             }
-            val body = TextView(this).apply { text = log; setTextIsSelectable(true) }
-            content.addView(body)
+            // Keep the speech-report action above the 60 KB log body: the dialog opens at
+            // the top of the scroll, so a button below the log would need scrolling to reach.
             val copySpeech = android.widget.Button(this).apply {
                 setText(R.string.hv_s_copy_speech_report)
                 setOnClickListener { SpeechReportClipboard.copy(this@SettingsActivity, prefs) }
             }
             content.addView(copySpeech)
+            val body = TextView(this).apply { text = log; setTextIsSelectable(true) }
+            content.addView(body)
             val scroll = android.widget.ScrollView(this).apply { addView(content) }
             androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle(R.string.hv_s_debug_logs)
@@ -2678,7 +2680,8 @@ class SettingsActivity : AppCompatActivity() {
                 "Hi — this is how I'll sound when we talk."
             val env = SpeechEnvCollect.capture(
                 context = this, profile = t.profile, engine = t.speechEngine, voice = t.speechVoice,
-                mood = VoiceMood.WARM, utteranceId = uid, chunkIdx = 1, chunkId = "$uid-c1",
+                mood = VoiceMood.WARM, appliedRate = t.appliedRate,
+                utteranceId = uid, chunkIdx = 1, chunkId = "$uid-c1",
             )
             VoxLog.d(env.envLine())
             t.setUtteranceId(uid)

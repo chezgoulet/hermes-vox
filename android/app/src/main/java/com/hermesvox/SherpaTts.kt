@@ -179,7 +179,7 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
     private fun speechEnv(utt: String, idx: Int, chunk: String = ""): SpeechEnv =
         SpeechEnvCollect.capture(
             context = context, profile = profile, engine = speechEngine, voice = speechVoice,
-            mood = mood, utteranceId = utt, chunkIdx = idx, chunkId = chunk,
+            mood = mood, appliedRate = appliedRate, utteranceId = utt, chunkIdx = idx, chunkId = chunk,
         )
 
     /** Which of the engine's built-in voices speaks. Stored per engine and clamped to
@@ -238,6 +238,14 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
 
+    /** #202: the rate synth() applies to this engine, using the same policy as synthesis. */
+    override val appliedRate: Float
+        get() {
+            val storedRate = storedSpeechRate(context)
+            val register = currentVoiceRegister(context)
+            return if (voice.isSupertonic) SpeechRate.supertonicSpeed(storedRate, register, mood)
+            else SpeechRate.piperSpeed(storedRate, register)
+        }
     /** The TTS thread count (VoxThreads): the Settings override, else a modest 2.
      *  This shortens the synthesis gap between streamed sentences. Baked in at
      *  construction; applies on reload. */

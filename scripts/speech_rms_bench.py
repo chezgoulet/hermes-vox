@@ -35,6 +35,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCHEDULE = ROOT / "testdata" / "speech" / "chunk-schedule.json"
 SCHEDULE_REL = "testdata/speech/chunk-schedule.json"
+RESULTS_JSON = ROOT / "results" / "speech" / "0.11-profile-rms.json"
+RESULTS_MD = ROOT / "results" / "speech" / "0.11-profile-rms.md"
 
 FRAME_MS = 20
 ABSOLUTE_FLOOR = 0.003
@@ -397,6 +399,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--owner-listening", choices=["pending", "accept", "reject"], default="pending",
                     help="owner listening pass decision; numeric values never decide it")
     ap.add_argument("--owner-note", default="", help="optional owner listening note")
+    ap.add_argument("--check", action="store_true",
+                    help="verify results/speech/0.11-profile-rms.{json,md} match current output")
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args(argv)
     if args.selftest:
@@ -408,6 +412,19 @@ def main(argv: list[str] | None = None) -> int:
         effective_speed=args.effective_speed,
         sample_rate=args.sample_rate,
     )
+    if args.check:
+        expected_json = json.dumps(result, indent=2) + "\n"
+        expected_md = render_markdown(result)
+        mismatches = []
+        for path, expected in ((RESULTS_JSON, expected_json), (RESULTS_MD, expected_md)):
+            actual = path.read_text(encoding="utf-8") if path.is_file() else None
+            if actual != expected:
+                mismatches.append(path.relative_to(ROOT).as_posix())
+        if mismatches:
+            print("speech-rms-bench --check: DRIFT in " + ", ".join(mismatches), file=sys.stderr)
+            return 1
+        print("speech-rms-bench --check: OK (checked-in RMS results match current bench output)")
+        return 0
     result["acceptance"]["decision"] = {
         "pending": "pending-owner-listening",
         "accept": "accepted-by-owner-listening",

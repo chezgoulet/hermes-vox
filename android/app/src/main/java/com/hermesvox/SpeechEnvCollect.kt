@@ -37,6 +37,7 @@ object SpeechEnvCollect {
         voice: String,
         mood: VoiceMood = VoiceMood.WARM,
         speechRate: Float = currentSpeechRate(context),
+        appliedRate: Float? = null,
         utteranceId: String = "",
         chunkIdx: Int = 0,
         chunkId: String = "",
@@ -44,7 +45,9 @@ object SpeechEnvCollect {
         val prefs = context.getSharedPreferences("hv", Context.MODE_PRIVATE)
         val register = currentVoiceRegister(context)
         val moodApplies = engine == "supertonic" || voice.startsWith("supertonic")
-        val rate = SpeechSpeed.effectiveFor(engine, register, mood, speechRate, moodApplies)
+        // Prefer the engine's cached applied rate so the evidence matches what synthesis used.
+        val rate = appliedRate
+            ?: SpeechSpeed.effectiveFor(engine, register, mood, speechRate, moodApplies)
         return SpeechEnv(
             header = header(context),
             profile = SpeechEnv.profileId(profile, voice, engine),

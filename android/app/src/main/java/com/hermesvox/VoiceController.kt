@@ -690,6 +690,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                     engine = engineImpl.speechEngine,
                     voice = engineImpl.speechVoice,
                     mood = (engineImpl as? SherpaTts)?.mood ?: VoiceMood.WARM,
+                    appliedRate = engineImpl.appliedRate,
                 )
             },
         )
@@ -3309,6 +3310,7 @@ class VoiceController(private val context: Context, private val session: HermesS
         val mood = (cur as? SherpaTts)?.mood ?: VoiceMood.WARM
         return SpeechEnvCollect.capture(
             context = context, profile = cur?.profile, engine = engine, voice = voice, mood = mood,
+            appliedRate = cur?.appliedRate,
             utteranceId = utterance, chunkIdx = chunkIdx,
             chunkId = if (chunkIdx > 0) "$utterance-c$chunkIdx" else "",
         )

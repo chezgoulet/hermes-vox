@@ -45,6 +45,12 @@ interface VoxTts {
     /** #202: stable engine/voice tokens for speech evidence lines. */
     val speechEngine: String get() = name.lowercase()
     val speechVoice: String get() = name
+    /**
+     * #202: the effective rate this engine actually applies on the synthesis path, using the
+     * same cached register/speech-rate values as synthesis rather than re-reading prefs fresh.
+     * Null when the engine cannot say (tests/fakes), so callers fall back to the pref formula.
+     */
+    val appliedRate: Float? get() = null
     fun setUtteranceId(id: String) {}
     fun init(onReady: (Boolean) -> Unit)
     fun speak(text: String, onDone: () -> Unit)
@@ -96,8 +102,9 @@ class SystemTts(private val context: Context) : VoxTts {
     override val profile: TtsProfile get() = TtsProfiles.SYSTEM
     override val speechEngine get() = "system"
     override val speechVoice get() = "system"
-    @Volatile private var utteranceId: String = "u0"
-    override fun setUtteranceId(id: String) { utteranceId = id.ifBlank { "u0" } }
+    override val appliedRate: Float
+        get() = SpeechRate.systemSpeechFor(
+            storedSpeechRate(context), currentVoiceRegister(context)).speed
     override fun init(onReady: (Boolean) -> Unit) {
         try {
             currentFinish = null

@@ -113,6 +113,24 @@ class ScheduleAndAcceptance(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("speech-rms-bench self-test: OK", proc.stdout)
 
+    def test_check_compares_checked_in_results(self):
+        proc = subprocess.run([sys.executable, str(SCRIPT), "--check"],
+                              capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("speech-rms-bench --check: OK", proc.stdout)
+        with tempfile.TemporaryDirectory() as d:
+            data = json.loads(SCHEDULE.read_text())
+            chunks = data["utterances"][0]["chunks"]
+            chunks[0] = chunks[0] + " drift"
+            other = Path(d) / "schedule.json"
+            other.write_text(json.dumps(data))
+            drifted = subprocess.run(
+                [sys.executable, str(SCRIPT), "--schedule", str(other), "--check"],
+                capture_output=True, text=True,
+            )
+            self.assertNotEqual(drifted.returncode, 0)
+            self.assertIn("DRIFT", drifted.stderr)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

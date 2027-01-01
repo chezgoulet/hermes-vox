@@ -46,6 +46,8 @@ data class SpeechVerdictFacts(
     val synthFailures: Int = 0,
     val naturalComplete: Boolean = false,
     val chunksSynthesized: Int = 0,
+    val chunkLineCount: Int = 0,
+    val retireSeen: Boolean = false,
     val chunksQueued: Int? = null,
     val chunksWrote: Int? = null,
     val retireFull: Boolean? = null,
@@ -126,11 +128,16 @@ object SpeechVerdicts {
             return result(SpeechVerdict.WORKER_BREAK, 2, "worker-break/$at")
         }
         val drainBad = f.drainResult?.lowercase() in setOf("timeout", "not-playing")
-        val freezeShort = f.freezeHeardChars != null && f.freezeTotalChars != null &&
-            f.freezeTotalChars > 0 && f.freezeHeardChars < f.freezeTotalChars * MIN_FREEZE_RATIO
-        val allSynthesized = f.freezeHeardChars != null && f.freezeTotalChars != null &&
-            f.freezeTotalChars > 0 && freezeShort && f.chunksSynthesized > 0 &&
-            f.chunksSynthesized >= (f.chunksQueued ?: f.chunksSynthesized)
+        val freezeSeen = f.freezeHeardChars != null && f.freezeTotalChars != null
+        val freezeTotal = f.freezeTotalChars ?: 0
+        val freezeShort = freezeSeen && freezeTotal > 0 &&
+            f.freezeHeardChars!! < freezeTotal * MIN_FREEZE_RATIO
+        // Direct SpeechVerdictFacts callers have no chunk lines, so a synthesized count is
+        // the evidence a retire/drain-witness exists; log reduction fills chunkLineCount.
+        val hasChunks = f.chunkLineCount > 0 || (f.chunkLineCount == 0 && f.chunksSynthesized > 0)
+        val hasRetire = f.retireSeen || (f.chunkLineCount == 0 && f.chunksSynthesized > 0)
+        val allSynthesized = freezeShort && hasRetire && f.chunkLineCount > 0 &&
+            f.chunksSynthesized >= f.chunkLineCount
         if (drainBad || allSynthesized) {
             val why = if (drainBad) "drain=${f.drainResult}" else
                 "freeze=${f.freezeHeardChars}/${f.freezeTotalChars} chunks=${f.chunksSynthesized}"
@@ -146,27 +153,24 @@ object SpeechVerdicts {
                 "s/chars=${f.textChars}"
             return result(SpeechVerdict.SYNTH_FAILURE, 5, why)
         }
-        if (f.freezeHeardChars != null && f.freezeTotalChars != null &&
-            f.freezeTotalChars > 0 && !freezeShort && !f.naturalComplete && f.chunksSynthesized == 0) {
+        if (freezeSeen && freezeTotal > 0 && !freezeShort) {
             return result(SpeechVerdict.NATURAL_COMPLETE, 6,
                 "freeze=${f.freezeHeardChars}/${f.freezeTotalChars}")
         }
-        if (f.naturalComplete) {
-            if (freezeShort) return result(SpeechVerdict.FREEZE_SHORT, 6,
-                "freeze=${f.freezeHeardChars}/${f.freezeTotalChars}")
+        if (hasChunks && hasRetire && !freezeSeen) {
+            return result(SpeechVerdict.NATURAL_COMPLETE, 6,
+                "retired/chunks=${f.chunksSynthesized}")
+        }
+        if (f.naturalComplete && hasChunks && hasRetire) {
             val why = "chunks=${f.chunksSynthesized}" +
                 (f.chunksQueued?.let { " queued=$it" } ?: "") +
                 (f.retireFull?.let { " full=$it" } ?: "")
             return result(SpeechVerdict.NATURAL_COMPLETE, 6, why)
         }
-        if (f.chunksSynthesized > 0 && f.freezeHeardChars == null && f.drainResult == null) {
-            if (f.retireFull == true) return result(SpeechVerdict.NATURAL_COMPLETE, 6,
-                "retired/chunks=${f.chunksSynthesized}/full=true")
-        }
         val missing = ArrayList<String>()
-        if (f.naturalComplete.not() && f.drainResult == null) missing += "drain"
-        if (f.freezeHeardChars == null) missing += "reveal-freeze"
-        if (f.chunksSynthesized == 0) missing += "chunks"
+        if (!freezeSeen) missing += "reveal-freeze"
+        if (!hasRetire) missing += "tts-retire"
+        if (!hasChunks) missing += "chunks"
         return result(SpeechVerdict.NOT_ENOUGH_LOG, 7,
             "missing=" + if (missing.isEmpty()) "evidence" else missing.joinToString(","))
     }
@@ -240,11 +244,11 @@ object SpeechVerdicts {
                     f.freezeReason = kv["reason"]
                 }
                 "tts-retire" -> {
-                    kv["chunks"]?.toIntOrNull()?.let { f.chunksSynthesized = it }
+                    f.retireSeen = true
+                    kv["chunks"]?.toIntOrNull()?.let { f.retireChunks = it }
                     f.chunksQueued = kv["queued"]?.toIntOrNull()
                     f.chunksWrote = kv["wrote"]?.toIntOrNull()
                     kv["full"]?.toBooleanStrictOrNull()?.let { f.retireFull = it }
-                    if (f.retireFull == null) f.retireFull = true
                 }
                 "reply-end" -> {
                     f.ended = true
@@ -279,7 +283,8 @@ object SpeechVerdicts {
         var drops = 0
         var synthFailures = 0
         var naturalComplete = false
-        var chunksSynthesized = 0
+        var retireChunks: Int? = null
+        var retireSeen = false
         var chunksQueued: Int? = null
         var chunksWrote: Int? = null
         var retireFull: Boolean? = null
@@ -306,7 +311,9 @@ object SpeechVerdicts {
                 drops = drops,
                 synthFailures = synthFailures,
                 naturalComplete = naturalComplete,
-                chunksSynthesized = if (chunksSynthesized > 0) chunksSynthesized else chunks,
+                chunksSynthesized = retireChunks ?: chunks,
+                chunkLineCount = chunks,
+                retireSeen = retireSeen,
                 chunksQueued = chunksQueued,
                 chunksWrote = chunksWrote,
                 retireFull = retireFull,

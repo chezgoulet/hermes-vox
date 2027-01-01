@@ -168,6 +168,8 @@ class SpeechEvidenceTest {
             "legacy-short-audio.log" to "synthesis",
             "legacy-not-enough.log" to "not-enough-log",
             "enriched-env-cut.log" to "user-cut",
+            "freeze-complete-no-reply-end.log" to "heard-whole",
+            "freeze-short-no-retire.log" to "not-enough-log",
         )
         for ((name, verdict) in expected) {
             val lines = File("../../testdata/speech/$name").readLines()
