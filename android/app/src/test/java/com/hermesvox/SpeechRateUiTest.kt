@@ -116,11 +116,17 @@ class SpeechRateUiTest {
     }
 
     @Test
-    fun releasingTheSliderPreviewsTheVoiceAtTheNewRateOnce() {
-        val floatBind = settings.substringAfter("private fun bindFloatSeekBar(")
+    fun releasingOrAdjustingTheSliderWithoutTouchPreviewsTheVoiceOnce() {
+        val rangeBind = settings.substringAfter("private fun bindRangedSeekBar(")
             .substringBefore("private fun snapInt")
         assertTrue("onStopTrackingTouch invokes the release callback",
-            floatBind.contains("override fun onStopTrackingTouch(s: SeekBar) { onRelease?.invoke() }"))
+            rangeBind.contains("override fun onStopTrackingTouch(s: SeekBar)") &&
+                rangeBind.contains("onRelease?.invoke()"))
+        assertTrue("touch drags mark tracking so ticks do not preview",
+            rangeBind.contains("var tracking = false") &&
+                rangeBind.contains("override fun onStartTrackingTouch(s: SeekBar) { tracking = true }"))
+        assertTrue("keyboard/switch/TalkBack adjustments preview without touch tracking",
+            rangeBind.contains("if (!tracking) onRelease?.invoke()"))
         assertTrue("the speed slider previews on release", settings.contains("onRelease = { previewVoice() }"))
         val speed = settings.substringAfter("private fun bindSpeechRate()").substringBefore("private fun speechRateLabel")
         assertFalse("the slider must not preview on every drag tick", speed.contains("onProgressChanged"))

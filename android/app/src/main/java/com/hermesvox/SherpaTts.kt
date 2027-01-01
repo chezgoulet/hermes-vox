@@ -229,6 +229,7 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
                     phonemeCodepoints = codepoints
                     sid = speakerFor(eng)
                     // #388: Piper composes the same one axis, with no mood or pitch term.
+                    // There is no Piper TtsProfile yet, so piperSpeed uses its default base 1.0.
                     speed = SpeechRate.piperSpeed(storedRate, register)
                 })
             }

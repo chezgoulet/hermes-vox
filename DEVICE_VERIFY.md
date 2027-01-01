@@ -225,8 +225,9 @@ a second or two while the models warm, then the line opens and it goes.
      the spoken rate. Restore defaults in Voice & sounds returns the slider to 1.0×.
    - With TalkBack on, the seekbar announces "Speech playback speed: <value> · 0.7–2.0 ×" as
      it moves; the row's hint says it belongs to the active profile. Keyboard, switch-access
-     and TalkBack adjustments update the label and persist immediately but (unlike a touch
-     drag) do not play a voice preview on release; only finger-up on the touch path previews.
+     and TalkBack adjustments update the label, persist immediately and preview the chosen
+     voice at the new rate (each non-touch adjustment previews; a touch drag previews once
+     on finger-up).
    - With System TTS selected, a reply at 0.7× and at 2.0× is audibly slower/faster; changing
      mood (or `VoiceMood`) never changes the System voice's speed — only its `voice` register
      changes pitch and the slider changes speed.

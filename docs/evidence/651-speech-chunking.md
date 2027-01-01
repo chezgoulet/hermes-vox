@@ -52,9 +52,10 @@ kept silence (never touching voiced samples), and prepends the 30 ms seam gap to
 chunk after the first so the speech cursor's phrase sample counts stay consistent. One-shot
 `play()` and `speakBlocking()` use the same trim with no inter-chunk gap. `speech_rate` (pref
 `speech_rate`, 0.7–2.0 in 0.1 steps, default 1.0) is read per synthesis for Supertonic/Piper
-through `SpeechRate` (`user × mood × base` for Supertonic, `user × base` for Piper) and System
-TTS (`user × base` plus register pitch; mood never moves it). The Settings → Voice & sounds
-lane adds the visible **Speech playback speed** slider and release preview on this same axis;
+through `SpeechRate` (`user × mood × base` for Supertonic, `user × base` for Piper with its
+base still the default 1.0 because no Piper profile exists yet) and System TTS (`user × base`
+plus register pitch; mood never moves it). The Settings → Voice & sounds lane adds the visible
+**Speech playback speed** slider with release and non-touch preview on this same axis;
 this lane's fixture numbers still describe the chunker/profile path.
 
 ## Acceptance evidence paths

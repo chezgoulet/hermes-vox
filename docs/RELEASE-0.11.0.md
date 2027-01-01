@@ -32,7 +32,8 @@ history are untouched.
   until a measured Piper profile lands. `SpeechRate` is the single per-profile `speech_rate` axis
   (0.7–2.0 in 0.1 steps, default 1.0; Delivery presets Natural 1.0 / Bright 1.1 / Deep 0.9),
   applied by Supertonic, Piper and System TTS; Settings → Voice & sounds shows the same axis as
-  the **Speech playback speed** slider (localised label/a11y, release preview, Delivery resync)
+  the **Speech playback speed** slider (localised label/a11y, release and non-touch preview,
+  Delivery resync)
   (`SpeechChunkerTest`, `TtsProfileTest`, `SpeechRateTest`, `SpeechRateWiringTest`,
   `SpeechRateUiTest`, `scripts/speech_profile_bench.py --check`).
 - **Per-origin server certificate trust (#629, D66).** A private CA or pinned leaf certificate can
@@ -99,10 +100,10 @@ history are untouched.
 
 ## 1. Build gate
 
-- [x] `bash scripts/gate.sh` prints `GATE-GREEN` on this branch (based on `testing` @ `2bb153f2`,
-  with the preparation and locked-phone approval changes): observed 2027-01-01 — pinned runtime
-  fetched/verified, all instrument self-tests OK, `check-skill-claims` 458 claims (0 stale),
-  `check-doc-truth` 73 invariants hold, docs tree 52 current / 130 archived / 0 stray (cap 60),
+- [x] `bash scripts/gate.sh` prints `GATE-GREEN` on this branch (based on `testing` @ `fb337c82`,
+  with the 0.11 lanes including this speed-control branch): observed 2027-01-01 — pinned runtime
+  fetched/verified, all instrument self-tests OK, `check-skill-claims` 459 claims (0 stale),
+  `check-doc-truth` 76 invariants hold, docs tree 52 current / 130 archived / 0 stray (cap 60),
   literal ratchet OK (`1813/52/26/53`), debug APK `hermes-vox-0.11.0.apk` built, stream parity 17
   fixtures, `StreamParityTest` 2, `MtlsConfigTest` 11, `MtlsKeyManagerTest` 6, `MtlsHandshakeTest`
   3, `MtlsEntityTest` 2, `ServerTrustTest` 32, `LiveGatewayTest` 7, `LockedApprovalTest` 5, last
@@ -176,7 +177,7 @@ Every cell is the log line that proves it, or `not run — <why>`. Filled rows l
 - [x] Every defect fixed by the landed 0.11 lanes arrived with its catcher in the same lane:
   `PhoneToolsRetiredTest`, `AlphaGateTest`/`SettingsAlphaBlockTest`, `LocalisationTest`/
   `LocalisationCoverageTest`, `SpeechChunkerTest`/`TtsProfileTest`/`SpeechRateTest`/
-  `SpeechRateWiringTest`/`SpeechRateUiTest`,
+  `SpeechRateWiringTest`/`SpeechRateUiTest`/`SettingsMicSeekBarTest`,
   `ServerTrustTest`, `ContinuousCaptureTest`/`FrenchEndpointBenchTest`, `LockedApprovalTest`,
   `ReleaseNotesTest`, and the existing profile/mTLS suites.
 

@@ -1697,8 +1697,9 @@ steps, default 1.0). Delivery presets move that axis rather than multiplying it:
 Bright 1.1, Deep 0.9. A missing value falls back to the register's legacy rate within 0.02 of the
 old output (Bright 1.12 → 1.1, Deep 0.88 → 0.9), and at WARM mood the displayed value, the stored
 axis and the effective user speed are the same number. Supertonic composes `user × mood × base`;
-Piper composes `user × base` with no mood or pitch term; System TTS composes `user × base` with
-pitch from the `voice` register, and mood never moves system-voice output. Provider defaults and
+Piper composes `user × base` with no mood or pitch term (its base is the default 1.0 until a
+Piper profile lands); System TTS composes `user × base` with pitch from the `voice` register, and
+mood never moves system-voice output. Provider defaults and
 limits stay with #651's future per-provider profile seam, not this policy. `speech_rate` is a `ProfileScope` VOICE key: existing profiles backfill it from each profile's own voice before any
 device-wide adoption, the active profile's live pref is backfilled, and the backfill also runs on
 an already-migrated install (`PREF_SCOPED` already set). The shipped engines (SherpaTts for
@@ -1707,4 +1708,4 @@ picker moves the axis rather than multiplying it, and profile/live-pref backfill
 present-but-unreadable value as the default 1.0 everywhere. The Settings → Voice & sounds
 screen shows the axis as Speech playback speed (0.1 steps, per profile, label and accessibility
 follow the formatted value), resyncs it when a Delivery preset is picked, and previews the
-chosen voice on slider release.
+chosen voice on slider release or a non-touch adjustment.

@@ -19,6 +19,21 @@ import com.hermesvox.core.ProfileReach
 import kotlin.math.roundToInt
 
 /**
+ * Float SeekBar position/value arithmetic shared by Settings' float sliders (speech rate,
+ * VAD threshold, barge-in RMS). Rounding is deliberate: a stored value on a step (0.10 on
+ * the barge 0.01 grid, 0.45 on the VAD 0.05 grid) must land on that step, not one below.
+ */
+internal object SeekBarMath {
+    fun steps(min: Float, max: Float, step: Float): Int =
+        ((max - min) / step).roundToInt().coerceAtLeast(1)
+
+    fun progress(value: Float, min: Float, step: Float, steps: Int): Int =
+        ((value - min) / step).roundToInt().coerceIn(0, steps)
+
+    fun value(progress: Int, min: Float, step: Float): Float = min + progress * step
+}
+
+/**
  * SettingsActivity — a real settings screen. The home list is ordered as the owner asked
  * (2026-11-06): the ordinary sections first (Entity & Connection, Hearing, Voice models,
  * Voice & sounds, Appearance), then the alpha block — every gated section, contiguous, with
@@ -2335,7 +2350,8 @@ class SettingsActivity : AppCompatActivity() {
      * A float SeekBar snapped to [step] between [min]..[max]; writes the pref 1:1.
      * [read]/[normalize] keep a policy-backed slider (speech rate) on its one rounding rule,
      * [onShown] updates accessibility with the same formatted value, [sync] lets a picker
-     * move the control programmatically, and [onRelease] previews once on finger-up.
+     * move the control programmatically, and [onRelease] previews once on finger-up or on
+     * a keyboard/switch/TalkBack adjustment.
      */
     private fun bindFloatSeekBar(seekId: Int, valId: Int, key: String,
                                  min: Float, max: Float, step: Float, def: Float,
@@ -2344,10 +2360,12 @@ class SettingsActivity : AppCompatActivity() {
                                  normalize: (Float) -> Float = { it },
                                  onShown: ((Float) -> Unit)? = null,
                                  fmt: (Float) -> String): SeekBinding {
-        val steps = ((max - min) / step).roundToInt().coerceAtLeast(1)
+        val steps = SeekBarMath.steps(min, max, step)
         return bindRangedSeekBar(seekId, valId, key, def, steps, onRelease, read, onShown, fmt,
-            toProgress = { current -> snapFloat(normalize(current.coerceIn(min, max)), min, step, steps) },
-            fromProgress = { p -> normalize(min + p * step) })
+            toProgress = { current ->
+                SeekBarMath.progress(normalize(current.coerceIn(min, max)), min, step, steps)
+            },
+            fromProgress = { p -> normalize(SeekBarMath.value(p, min, step)) })
     }
 
     /**
@@ -2376,6 +2394,7 @@ class SettingsActivity : AppCompatActivity() {
             render(p)
         }
         sync()
+        var tracking = false
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
                 if (!fromUser) return
@@ -2383,16 +2402,20 @@ class SettingsActivity : AppCompatActivity() {
                 prefs.edit().putFloat(key, v).apply()
                 tv.text = fmt(v)
                 onShown?.invoke(v)
+                // A touch drag previews once on finger-up; keyboard, switch-access and
+                // TalkBack adjustments never start tracking, so preview them here.
+                if (!tracking) onRelease?.invoke()
             }
-            override fun onStartTrackingTouch(s: SeekBar) {}
-            override fun onStopTrackingTouch(s: SeekBar) { onRelease?.invoke() }
+            override fun onStartTrackingTouch(s: SeekBar) { tracking = true }
+            override fun onStopTrackingTouch(s: SeekBar) {
+                tracking = false
+                onRelease?.invoke()
+            }
         })
         return SeekBinding(seek, sync)
     }
 
     private fun snapInt(v: Int, min: Int, step: Int): Int = ((v - min) / step).coerceAtLeast(0)
-    private fun snapFloat(v: Float, min: Float, step: Float, steps: Int): Int =
-        ((v - min) / step).roundToInt().coerceIn(0, steps)
 
     // ---- Visuals: the being's CATEGORY, its richness, and its idle shape ---------
     // The category (VisualStyle) is the 0.5.1 answer to "expose categories of visuals":
@@ -2777,7 +2800,7 @@ class SettingsActivity : AppCompatActivity() {
      * #388: Settings → Voice & sounds → Speech playback speed. It edits the one persisted
      * per-profile `speech_rate` axis (0.7–2.0, 0.1 steps), resolves the legacy register only
      * when the axis is absent, formats/rounds through the policy, and previews the chosen
-     * voice when the finger lifts. Displayed value = stored float = effective at WARM.
+     * voice on release or a non-touch adjustment. Displayed value = stored float = effective at WARM.
      */
     private fun bindSpeechRate() {
         speechRateBinding = bindRangedSeekBar(
