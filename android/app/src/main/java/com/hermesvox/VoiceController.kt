@@ -1,5 +1,6 @@
 package com.hermesvox
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.media.AudioFormat
@@ -13,6 +14,7 @@ import android.speech.SpeechRecognizer
 import com.hermesvox.core.ApprovalAnswer
 import com.hermesvox.core.ApprovalArm
 import com.hermesvox.core.ApprovalGate
+import com.hermesvox.core.ApprovalLock
 import com.hermesvox.core.ApprovalRequest
 import com.hermesvox.core.ApprovalNudge
 import com.hermesvox.core.ApprovalVoice
@@ -73,6 +75,9 @@ class VoiceController(private val context: Context, private val session: HermesS
         /** #282: the run stopped for an approval. [prompt.choices] is exactly what the
          *  gateway offered; answer with [answerApproval]. */
         fun onApproval(prompt: ApprovalPrompt) {}
+        /** 0.11: the answer was refused because the phone is locked. [message] is the
+         *  localised reason; the request is still pending and answerable after unlock. */
+        fun onApprovalLocked(prompt: ApprovalPrompt, message: String) {}
         /** #282: the request was answered (touch/voice) or timed out. The host keeps the
          *  request visible in the transcript; [timedOut] means the automatic deny won. */
         fun onApprovalResolved(prompt: ApprovalPrompt, choice: String, timedOut: Boolean) {}
@@ -1875,6 +1880,7 @@ class VoiceController(private val context: Context, private val session: HermesS
      *  gateway did not offer) is a local no-op and never a second POST. */
     fun answerApproval(choice: String) {
         val request = approvalGate.current() ?: return
+        if (approvalRefusedWhileLocked(request, choice, "touch")) return
         val answer = approvalGate.answer(request.key(), choice, "touch") ?: run {
             VoxLog.d("event=approval ignored reason=duplicate-or-unoffered choice=$choice request=${request.key()}")
             return
@@ -1884,8 +1890,9 @@ class VoiceController(private val context: Context, private val session: HermesS
 
     /**
      * Voice: interpret [text] while a request is up. True when the utterance was an
-     * approval answer (even a duplicate), so the capture loop must NOT start a turn.
-     * "approve" takes the least-privilege yes the gateway offered; "no" is always deny.
+     * approval answer (even a duplicate or a locked refusal), so the capture loop must
+     * NOT start a turn. "approve" takes the least-privilege yes the gateway offered;
+     * "no" is always deny.
      */
     fun approvalVoice(text: String): Boolean {
         // The wait card is answered by the SAME recogniser and allowlist shape, but its
@@ -1896,9 +1903,35 @@ class VoiceController(private val context: Context, private val session: HermesS
             if (text.isNotBlank()) approvalNoAnswer(request)
             return false
         }
+        if (approvalRefusedWhileLocked(request, choice, "voice")) return true
         val answer = approvalGate.answer(request.key(), choice, "voice") ?: return true
         submitApproval(answer)
         return true
+    }
+
+    /**
+     * 0.11 locked-phone rule: a yes needs an unlocked phone. A refusal is a local no-op
+     * on [approvalGate], so the request stays pending until the phone is unlocked. The
+     * card and (during a call) the voice say why in the app's locale.
+     */
+    private fun approvalRefusedWhileLocked(request: ApprovalRequest, choice: String, source: String): Boolean {
+        if (!ApprovalLock.refuses(choice, phoneLocked())) return false
+        val key = request.key()
+        VoxLog.d(ApprovalLock.logLine(key, source))
+        main.post {
+            if (approvalGate.current()?.key() != key) return@post
+            val message = context.getString(R.string.hv_approval_locked)
+            listener?.onApprovalLocked(promptOf(request), message)
+            speakGlue(message, critical = true, source = SOURCE_APPROVAL_LOCKED)
+        }
+        return true
+    }
+
+    /** The phone's lock state; a missing keyguard service reads as unlocked. */
+    private fun phoneLocked(): Boolean {
+        val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+            ?: return false
+        return keyguard.isKeyguardLocked || keyguard.isDeviceLocked
     }
 
     /** True while an approval card is up, so the mic answers instead of starting a turn. */
@@ -2391,7 +2424,9 @@ class VoiceController(private val context: Context, private val session: HermesS
                         "request=${request.key()} choice=${choice ?: "none"} " +
                         "text=${if (logTranscripts()) said.take(80) else "<hidden>"}")
                     if (choice != null) {
-                        approvalGate.answer(request.key(), choice, "voice")?.let { submitApproval(it) }
+                        if (!approvalRefusedWhileLocked(request, choice, "voice")) {
+                            approvalGate.answer(request.key(), choice, "voice")?.let { submitApproval(it) }
+                        }
                     } else {
                         approvalNoAnswer(request)
                     }
@@ -4520,6 +4555,8 @@ class VoiceController(private val context: Context, private val session: HermesS
         const val PENDING_RETRY_MS = 400L
         /** 0.9.1 soak: the once-per-card "say approve or no". */
         const val SOURCE_APPROVAL_PROMPT = "approval-prompt"
+        /** 0.11: the locked-phone refusal reason, spoken during a call. */
+        const val SOURCE_APPROVAL_LOCKED = "approval-locked"
         /** F8: the mind's own progress narration, spoken as the working line. */
         const val SOURCE_COMMENTARY = "mind-commentary"
         /** L3: the transcript line for a truncated reattach replay. */

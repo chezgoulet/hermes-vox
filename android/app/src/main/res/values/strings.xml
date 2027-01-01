@@ -260,6 +260,7 @@
     <string name="hv_approval_convo_ended">! Approval ended with the run: %1$s</string>
     <string name="hv_approval_timeout_stream">// approval timed out — denied</string>
     <string name="hv_approval_nudge">Say approve or no</string>
+    <string name="hv_approval_locked">Unlock your phone to approve.</string>
     <string name="hv_wait_title">STILL WORKING</string>
     <string name="hv_wait_question">This is taking a while — keep waiting, or stop?</string>
     <string name="hv_wait_keep">KEEP WAITING</string>

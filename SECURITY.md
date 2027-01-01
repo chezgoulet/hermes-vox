@@ -192,10 +192,10 @@ present even when the gateway's list is malformed.
   hedge or thinking aloud is no answer: the card stays up and the app says "say
   approve or no" once. A positive answer takes the least privilege the gateway
   offered (`once`, then `session`, then `always`).
-- **A locked phone can still approve in this tree.** During a call, a spoken or tapped yes counts
-  even when the screen is locked. The 0.11 roadmap rule refusing a yes while locked
-  (`ROADMAP.md`) is not implemented in this tree; the 0.11 release tracker lists it as
-  outstanding.
+- **A locked phone cannot approve.** While the keyguard is up or the device is locked, a spoken
+  or tapped yes to an approval request is refused and changes nothing: the request stays pending
+  until the phone is unlocked, and the app says why (the card's state line and, during a call, a
+  spoken line from `R.string.hv_approval_locked`). A plain denial stays available while locked.
 - **Nothing else approves.** A dropped socket, a finished run, a hung-up call or a
   withdrawn request closes the card without answering it. There is no code path that
   turns silence into a yes.

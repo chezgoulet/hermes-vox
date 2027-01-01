@@ -260,6 +260,7 @@
     <string name="hv_approval_convo_ended">! Aprobación terminada con la ejecución: %1$s</string>
     <string name="hv_approval_timeout_stream">// aprobación agotada — denegada</string>
     <string name="hv_approval_nudge">Di aprueba o no</string>
+    <string name="hv_approval_locked">Desbloquea tu teléfono para aprobar.</string>
     <string name="hv_wait_title">SIGUE EN MARCHA</string>
     <string name="hv_wait_question">Esto está tardando — ¿seguir esperando o parar?</string>
     <string name="hv_wait_keep">SEGUIR ESPERANDO</string>

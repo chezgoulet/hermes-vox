@@ -40,6 +40,9 @@ history are untouched.
   refused-key snapshot honest by address, and localises the switcher copy. Per-origin client
   certificates select the same origin's certificate for probes and live connections
   (`MtlsConfigTest`, `ProfilesAsk`/`ProfileSheet` tests).
+- **Locked-phone approval refusal (Roadmap 0.11, D-unit).** A spoken or tapped yes to the agent's
+  own approval request is refused while the phone is locked; the request stays pending and
+  answerable after unlock, and the app says why in en/fr/es (`ApprovalLock`, `LockedApprovalTest`).
 - **Presence bundle behind the gate (D68, #228/#229).** Continuous capture keeps one recorder
   session across turns; semantic endpointing keeps `PROVISIONAL` snapshots internal and commits
   once. The bundle remains default-off and experimental until the device evidence checklist in
@@ -55,15 +58,13 @@ history are untouched.
 
 ## Known limits and outstanding items before a stable cut
 
-- **Locked-phone approval refusal is not implemented in this tree.** The 0.11 roadmap unit says a
-  spoken yes to the agent's own approval request must be refused while the phone is locked and the
-  app must say why; this tree still allows a spoken or tapped yes while locked (`SECURITY.md`).
-  The candidate must not be tagged until the owner either lands that rule or explicitly descopes
-  it.
+- **Locked-phone approval refusal is implemented in code, not device-verified.** The keyguard
+  check refuses a spoken or tapped yes while locked, leaves the request pending, and says why in
+  en/fr/es (`LockedApprovalTest`); no phone was used to exercise it in this lane.
 - **Device and owner evidence is still pending** for the 0.11 units: the twelve regression paths,
-  #208 matrix row, #209 baseline diff, F5 soak, F8 ten utterances, Presence bundle device
-  checklist (#228/#229), speech listening pass (#651/D69) and the approved-server-certificate
-  device pass (#629). None is claimed as passed here.
+  #208 matrix row, #209 baseline diff, F5 soak, F8 ten utterances, the locked-phone refusal device
+  pass, Presence bundle device checklist (#228/#229), speech listening pass (#651/D69) and the
+  approved-server-certificate device pass (#629). None is claimed as passed here.
 - **The public removal note is still a draft.** `docs/NOTE-0.11-PHONE-TOOLS.md` is prepared for the
   owner to post before the candidate (D45); this lane cannot post it.
 - **Channel names in CI still use the legacy nightly filenames/tag prefix.** The process documents
@@ -76,10 +77,10 @@ history are untouched.
   retirement cleanup, independence disclaimer, one Presence alpha set, localisation foundation and
   preliminary French/Spanish coverage, sentence-aware chunking and per-provider profile, one
   speech-rate axis, per-origin server certificate trust, profile honesty/per-origin mTLS,
-  Presence bundle code behind the gate (default-off), docs truth pass, and release metadata for
-  154 / 0.11.0. Explicitly not in: tag, release build, artifact publication, site dispatch, the
-  owner/device pass, the locked-phone approval refusal (not implemented in this tree), and any edit
-  to 0.10.0 or earlier release notes/history.
+  Presence bundle code behind the gate (default-off), locked-phone approval refusal, docs truth
+  pass, and release metadata for 154 / 0.11.0. Explicitly not in: tag, release build, artifact
+  publication, site dispatch, the owner/device pass, and any edit to 0.10.0 or earlier release
+  notes/history.
 - [x] **What does this touch that a phone can see?** Covered by **the regression path for every
   audio / lifecycle / network / UI change**: 1 (install over previous: settings migration, phone
   tools retirement, alpha selection, localisation), 3/4/5/6 (call, short/long replies, barge-in
@@ -97,12 +98,13 @@ history are untouched.
 ## 1. Build gate
 
 - [x] `bash scripts/gate.sh` prints `GATE-GREEN` on this branch (based on `testing` @ `2bb153f2`,
-  with the preparation changes): observed 2026-12-31 — pinned runtime fetched/verified, all
-  instrument self-tests OK, `check-skill-claims` 453 claims (0 stale), `check-doc-truth` 70
-  invariants hold, docs tree 52 current / 130 archived / 0 stray (cap 60), literal ratchet OK
-  (`1813/52/26/53`), debug APK `hermes-vox-0.11.0.apk` built, stream parity 17 fixtures,
-  `StreamParityTest` 2, `MtlsConfigTest` 11, `MtlsKeyManagerTest` 6, `MtlsHandshakeTest` 3,
-  `MtlsEntityTest` 2, `ServerTrustTest` 32, `LiveGatewayTest` 7, last line `GATE-GREEN`.
+  with the preparation and locked-phone approval changes): observed 2027-01-01 — pinned runtime
+  fetched/verified, all instrument self-tests OK, `check-skill-claims` 454 claims (0 stale),
+  `check-doc-truth` 70 invariants hold, docs tree 52 current / 130 archived / 0 stray (cap 60),
+  literal ratchet OK (`1813/52/26/53`), debug APK `hermes-vox-0.11.0.apk` built, stream parity 17
+  fixtures, `StreamParityTest` 2, `MtlsConfigTest` 11, `MtlsKeyManagerTest` 6, `MtlsHandshakeTest`
+  3, `MtlsEntityTest` 2, `ServerTrustTest` 32, `LiveGatewayTest` 7, `LockedApprovalTest` 5, last
+  line `GATE-GREEN`.
 - [x] Every test that failed during the cut was investigated, not re-run. (No test failed in the
   gate run above; nothing was skipped, weakened or deleted.)
 - [x] `bash scripts/check-version-code.sh --release` prints `a release may be cut` — observed:
@@ -129,8 +131,9 @@ history are untouched.
 - [ ] **Speech listening pass** — pending owner listening pass (#651, D69); no phone was used.
 - [ ] **Approved server certificate device pass** — pending owner/device pass (#629;
   `DEVICE_VERIFY.md`).
-- [ ] **Locked-phone approval refusal** — **blocked:** the 0.11 roadmap unit is not implemented in
-  this tree (§ Known limits); owner to land or descope before a stable cut.
+- [ ] **Locked-phone approval refusal device check** — code and off-device tests landed
+  (`LockedApprovalTest`); pending owner/device pass (locked refuses a yes and says why, unlocked
+  still approves, the pending request survives).
 
 ### 2a. Behaviour matrix (#208)
 
@@ -171,14 +174,13 @@ Every cell is the log line that proves it, or `not run — <why>`. Filled rows l
 - [x] Every defect fixed by the landed 0.11 lanes arrived with its catcher in the same lane:
   `PhoneToolsRetiredTest`, `AlphaGateTest`/`SettingsAlphaBlockTest`, `LocalisationTest`/
   `LocalisationCoverageTest`, `SpeechChunkerTest`/`TtsProfileTest`/`SpeechRateTest`,
-  `ServerTrustTest`, `ContinuousCaptureTest`/`FrenchEndpointBenchTest`, `ReleaseNotesTest`,
-  and the existing profile/mTLS suites.
+  `ServerTrustTest`, `ContinuousCaptureTest`/`FrenchEndpointBenchTest`, `LockedApprovalTest`,
+  `ReleaseNotesTest`, and the existing profile/mTLS suites.
 
 ## 4. Record
 
 - [x] No issue is claimed closed by this preparation; the cut closes each landed issue with its
-  evidence line, and the outstanding locked-phone and device items stay open until their evidence
-  exists.
+  evidence line, and the outstanding device items stay open until their evidence exists.
 - [ ] This checklist has no unticked line except those explicitly waived, with a reason and a
   linked issue. — **not yet true:** §2 and §5 carry the pending owner/device/cut items above; no
   waiver is invented for them.

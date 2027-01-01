@@ -333,6 +333,23 @@ internal class ApprovalAnswer(
 }
 
 /**
+ * 0.11 locked-phone rule (Roadmap D-unit): a yes to an approval needs an unlocked phone.
+ *
+ * A plain deny grants nothing and stays answerable while locked. A refusal is a local
+ * no-op on [ApprovalGate]: the request stays pending, keeps its timeout, and is still
+ * answerable once the phone is unlocked.
+ */
+internal object ApprovalLock {
+    /** True when [choice] is a yes that must wait for the phone to be unlocked. */
+    fun refuses(choice: String, locked: Boolean): Boolean =
+        locked && choice.trim().lowercase() != "deny"
+
+    /** Field-log line for a refused answer; carries ids, never command or transcript. */
+    fun logLine(requestKey: String, source: String): String =
+        "event=approval-locked request=$requestKey source=$source"
+}
+
+/**
  * The exactly-once answer gate.
  *
  * A request is pending until it is answered or times out; the first answer removes it

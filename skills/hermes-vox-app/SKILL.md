@@ -140,7 +140,9 @@ answer. State it plainly, in these words; none of them is a bug report.
 - **No approval by silence.** Only the choices the gateway offered can be answered, and an unanswered
   request is denied when its time runs out
   (android/app/src/main/java/com/hermesvox/core/Approval.kt `DEFAULT_TIMEOUT_MS = 290_000L`). A locked
-  screen does **not** block an answer: a spoken yes during a call counts even with the phone locked.
+  phone refuses a spoken or tapped yes and says why, leaving the request pending until unlocked
+  (android/app/src/main/java/com/hermesvox/core/Approval.kt `fun refuses(choice: String, locked: Boolean)`);
+  a plain deny stays available while locked.
 - **No automatic install on the gateway.** The app offers to ask the agent to install this
   skill once, and the answer is remembered; it never installs anything on the gateway by
   itself, and a skill the owner disabled for the API server stays off
