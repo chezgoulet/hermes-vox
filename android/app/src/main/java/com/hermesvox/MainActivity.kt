@@ -2706,7 +2706,9 @@ open class MainActivity : AppCompatActivity() {
                 // (#413 nit: a `presence` boolean pref used to be read here too. Nothing has
                 // ever written it, so it was always true; PresenceGate via presenceActive() is
                 // the one switch.)
-                val narrationWanted = presenceActive() && liveController?.glueBlocked() != true
+                val narrationWanted = presenceActive() &&
+                    liveController?.presenceSpeechAllowed() == true &&
+                    liveController?.glueBlocked() != true
                 if (narrationWanted) {
                     val args = line.removePrefix("◆ tool: ").substringAfter(' ', "").take(60)
                     // 0.6.2: async render — the Gemma generation must never run on
@@ -2714,7 +2716,10 @@ open class MainActivity : AppCompatActivity() {
                     orch.expressAsync(VoiceOrchestrator.INTENT_SOUL_NARRATE, ErSoulTurn.narrationDirective(nm, args), "calm") { glue ->
                         val said = (ErSoulTurn.parse(glue) as? ErSoulTurn.Outcome.Spoken)?.text
                         if (said.isNullOrBlank()) return@expressAsync
-                        runOnUiThread { liveController?.speakGlue(said, source = "tool-narration") }
+                        runOnUiThread {
+                            if (liveController?.presenceSpeechAllowed() == true)
+                                liveController?.speakGlue(said, source = "tool-narration")
+                        }
                     }
                 }
             } else if (line.startsWith("◆ tool · ")) {

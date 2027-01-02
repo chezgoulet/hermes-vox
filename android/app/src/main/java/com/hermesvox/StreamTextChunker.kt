@@ -97,6 +97,15 @@ internal object StreamTextChunker {
         return out
     }
 
+    /**
+     * A text/tool boundary inside a live stream: emit the held tail with settled dot
+     * handling, without ending the reply. A tool before any text is a no-op.
+     */
+    fun flushBoundary(acc: StringBuilder): List<String> {
+        if (acc.isBlank()) return emptyList()
+        return flush(acc)
+    }
+
     /** Test/tooling helper: the chunks of a whole string, including the tail. */
     fun chunkAll(text: String): List<String> {
         val acc = StringBuilder(text)

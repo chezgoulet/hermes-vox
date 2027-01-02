@@ -138,6 +138,17 @@ class SpeechChunker(initialProfile: TtsProfile = TtsProfiles.SUPERTONIC) {
         return out
     }
 
+    /**
+     * A text/tool boundary inside one live stream: emit the held tail (including a buffer-end
+     * dot that would otherwise wait for the next delta) and restart the schedule for the
+     * post-tool text, without ending the stream. A tool before any text is a no-op: the empty
+     * buffer is left untouched and the schedule is not reset.
+     */
+    fun flushBoundary(acc: StringBuilder): List<String> {
+        if (acc.isBlank()) return emptyList()
+        return flush(acc)
+    }
+
     /** Test/tooling helper: chunks of a whole string, deterministic from a fresh schedule. */
     fun chunkAll(text: String): List<String> {
         reset()

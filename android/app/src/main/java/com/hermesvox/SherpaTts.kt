@@ -88,6 +88,21 @@ class SherpaTts(private val context: Context, private val voice: SherpaVoice = S
      *  written when there is no track (not started / torn down). Never throws. */
     fun playedSamples(): Int = try { streamTrack?.playbackHeadPosition ?: streamWritten } catch (_: Throwable) { streamWritten }
 
+    /**
+     * True while the persistent stream track still has written audio waiting to play.
+     * Used by a tool-gap Presence line: the reply may be between chunks, but the pre-tool
+     * chunk must finish playing before Presence takes the floor, and it must not start a
+     * one-shot track on top of active reply audio.
+     */
+    fun streamAudible(): Boolean = synchronized(trackLock) {
+        val t = streamTrack ?: return@synchronized false
+        if (!streamFence.allowed) return@synchronized false
+        try {
+            val head = t.playbackHeadPosition.toLong() and 0xFFFFFFFFL
+            head < streamWritten.toLong() && t.playState == AudioTrack.PLAYSTATE_PLAYING
+        } catch (_: Throwable) { false }
+    }
+
     /** RMS of the ~20ms of audio the track is rendering RIGHT NOW, scaled to 0..1.
      *  0 when nothing is playing, when the head is outside the live buffer (the gap
      *  between phrases), or on any failure — silence reads as silence. Sampled on

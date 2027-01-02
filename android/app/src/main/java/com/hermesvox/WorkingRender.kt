@@ -64,4 +64,28 @@ class WorkingRender(
         fun late(firstTextAtMs: Long, deliveredAtMs: Long): Boolean =
             firstTextAtMs > 0L && deliveredAtMs >= firstTextAtMs
     }
+
+    /**
+     * The current working window's first-text witness. A turn opens one at turn start; a
+     * `function_call` after pre-tool text opens a new one (reset) so a line for that tool gap
+     * is measured against POST-tool text, not the pre-tool first text. Once actual reply text
+     * lands in the window, every later aside is late — the ordinary no-late-line rule holds.
+     */
+    class TextAnchor {
+        @Volatile private var textAtMs = 0L
+
+        /** A new working window started: no reply text has landed in it yet. */
+        fun reset() { textAtMs = 0L }
+
+        /** Reply text landed in this window; the first text is the witness. */
+        fun textLanded(nowMs: Long) {
+            if (textAtMs == 0L) textAtMs = nowMs
+        }
+
+        /** The existing `late` rule, measured against this window's own first text. */
+        fun late(deliveredAtMs: Long): Boolean = late(textAtMs, deliveredAtMs)
+
+        /** The window's first-text time, or 0 while no text has landed in it. */
+        fun textAtMs(): Long = textAtMs
+    }
 }

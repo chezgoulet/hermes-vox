@@ -210,6 +210,15 @@ class VoiceController(private val context: Context, private val session: HermesS
     // When that first text landed, for the working lane's `late` witness (milliseconds since).
     // 0 until it lands; reset with the latch at every turn.
     @Volatile private var firstTextAtMs = 0L
+    /** The current working window's first-text witness: resets at every tool gap so a line for
+        the new window is late only after post-tool reply text lands. */
+    private val workingAnchor = WorkingRender.TextAnchor()
+    /** A tool wait inside a streamed turn is its own Presence window (pure state). */
+    private val toolGap = ToolGap()
+    /** Who owns the streaming reply's track across a glue one-shot (pure state). */
+    private val replyFloor = ReplyFloor()
+    /** True while the streaming worker holds/dequeues a chunk; a tool-gap cue waits for it. */
+    @Volatile private var streamWorkerBusy = false
     @Volatile private var firstAudioPushed = false  // C4: one first-audio push per turn (real audio)
     @Volatile private var firstSoundPushed = false  // one speech-end → first-sound push per turn
     // C4: wall-clock launch (t0) of the current streamed turn — the streaming worker
@@ -283,6 +292,7 @@ class VoiceController(private val context: Context, private val session: HermesS
         { glue, source -> if (erPresenceOn) speakGlue(glue, source = source) },
         { presenceDensity().fillerCap },
         { presenceDensity() },
+        { presenceMaySpeak() },
     ).also { p ->
         p.clipContext = context
         p.voiceMode = prefString("er_presence_voice", "sounds")
@@ -353,7 +363,7 @@ class VoiceController(private val context: Context, private val session: HermesS
      */
     private fun requestWorkingLine(slot: ErPresence.Slot) {
         val decide = soulDecide
-        if (decide == null || !erMindLive || glueBlocked()) {
+        if (decide == null || !erPresenceOn || !erMindLive || glueBlocked() || !presenceMaySpeak()) {
             erPresence.noteWorkingSkip(slot, if (decide == null) "no-soul" else "blocked")
             return
         }
@@ -421,7 +431,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                 line == null -> "silent"
                 // Unchanged rule: a line that lands once the mind's first text is in is late.
                 // The timestamp is the same edge the latch marked; it also gives the witness.
-                gen != turnGen || WorkingRender.late(firstTextAtMs, now) ||
+                gen != turnGen || workingAnchor.late(now) ||
                     !erPresence.cadenceLive(slot.runId) -> "late"
                 glueSpeaking -> "glue-playing"   // one line at a time, never two at once
                 !canDeliverSoulLine(line) -> "undeliverable"
@@ -438,7 +448,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                 val delta = if (skip == "late") {
                     // -1: the skip was not the first-text rule (a new turn, or a dead cadence),
                     // so "milliseconds since the first text" has no meaning.
-                    val since = if (gen == turnGen && firstTextAtMs > 0L) (now - firstTextAtMs).toString() else "-1"
+                    val since = if (gen == turnGen && workingAnchor.textAtMs() > 0L) (now - workingAnchor.textAtMs()).toString() else "-1"
                     " deltaMs=$since"
                 } else ""
                 VoxLog.er(
@@ -2656,6 +2666,8 @@ class VoiceController(private val context: Context, private val session: HermesS
         // other metric is measured from, so firstAudio is comparable to firstByte/Text.
         firstTextLatch = false
         firstTextAtMs = 0L
+        workingAnchor.reset()
+        toolGap.newTurn()
         firstAudioPushed = false
         firstSoundPushed = false
         turnToolCalls = 0; turnToolOutputs = 0
@@ -3069,6 +3081,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                 noteHandoff(gen, false, ErHandoff.REASON_NO_STREAM, soulDecision, text.length)
                 // ER Phase 4/5: the mind has answered (or failed) — the presence
                 // window closes; the reply's speech owns the floor now.
+                toolGap.endTurn()
                 if (erActive || erMindLive) {
                     erActive = false; erMindLive = false; turnUtterance = null
                     erPresence.onMindReply()
@@ -3107,6 +3120,20 @@ class VoiceController(private val context: Context, private val session: HermesS
                         val name = e.optString("name")
                         val args = e.optString("arguments")
                         mindTool = if (args.isBlank()) name else "$name (${args.take(60)})"
+                        // Text/tool boundary: speak the held pre-tool tail BEFORE the wait, and
+                        // reopen a mind-work window for the gap when pre-tool text existed.
+                        streamBoundary(gen)
+                        val now = android.os.SystemClock.uptimeMillis()
+                        val gapStart = toolGap.toolCall(now)
+                        if (gapStart > 0L) {
+                            workingAnchor.reset()
+                            if (erPresenceOn && erActive && !genCancelled && shouldSpeak()) {
+                                erPresence.onToolGap(gapStart)
+                            }
+                            // A fresh gap gets its own pre-rendered aside (one per window).
+                            workingWarm = null
+                            main.postDelayed({ prewarmWorkingLine(gen) }, ErFillers.LAG_AFTER_MS)
+                        }
                         main.post { listener?.onLog("◆ tool: $name ${args.take(80)}"); listener?.onTool(name, args) }
                     }
                     "function_call_output" -> {
@@ -3119,11 +3146,18 @@ class VoiceController(private val context: Context, private val session: HermesS
                 "response.output_text.delta" -> {
                     val d = e.optString("delta")
                     if (d.isNotBlank()) {
+                        val now = android.os.SystemClock.uptimeMillis()
+                        // Post-tool text ends the gap window: the reply is the voice again.
+                        if (toolGap.text()) {
+                            erPresence.endToolGap("reply")
+                            workingAnchor.reset()
+                        }
+                        workingAnchor.textLanded(now)
                         // C4 K1: push firstTEXT once per turn (time from launch to the first
                         // text delta) — the OLD firstAudio site was a lie (it measured text).
                         // firstAudio now lives at the real-audio seam in the streaming worker.
                         if (!firstTextLatch) {
-                            firstTextAtMs = android.os.SystemClock.uptimeMillis()
+                            firstTextAtMs = now
                             firstTextLatch = true; LatencyStats.pushFirstText(firstTextAtMs - t0)
                             // Phase 1: the same instant, from the end of speech. This is the
                             // first field D18's 700 ms is about (the caller is already waiting).
@@ -3367,7 +3401,8 @@ class VoiceController(private val context: Context, private val session: HermesS
         }
         streamed = false   // clear before arming a new streaming turn
         streamReplyGen = gen
-        replyOwnsTrack = false
+        replyFloor.streamBegin()
+        streamWorkerBusy = false
         if (sRunning && sClosed) sRunning = false   // re-arm a drained worker (stuck sRunning) so this new turn can start
         synchronized(sLock) {
             sAccum.setLength(0); sQueue.clear(); sQueued = 0; sClosed = false; sFinal = false
@@ -3417,12 +3452,14 @@ class VoiceController(private val context: Context, private val session: HermesS
                         val chunk = synchronized(sLock) {
                             var c = sQueue.poll()
                             while (c == null && StreamRetirementState.decide(sFinal, sClosed, queueEmpty = true) == Retirement.WAIT) {
+                                streamWorkerBusy = false
                                 try { sLock.wait(200) } catch (_: Throwable) {}; c = sQueue.poll()
                             }
+                            if (c != null) streamWorkerBusy = true
                             if (c == null) retiring = StreamRetirementState.decide(sFinal, sClosed, queueEmpty = true) == Retirement.RETIRE
                             c
                         }
-                        if (chunk == null) break            // final+drained (RETIRE) or closed (ABORT)
+                        if (chunk == null) { streamWorkerBusy = false; break }            // final+drained (RETIRE) or closed (ABORT)
                         // #240: a sentence of a reply that already ended (cut, or done) never plays.
                         if (!replies.accepts(chunk.gen)) { VoxLog.d("event=tts-drop reason=reply-ended gen=${chunk.gen} source=queue current=$replyGen"); continue }
                         // Race rule: a barge/hush/stop that landed while the previous chunk
@@ -3461,7 +3498,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                                 try { tts?.setUtteranceId(streamUtteranceId) } catch (_: Throwable) {}
                                 VoxLog.er("event=er-audio-handoff gen=$turnGen waitedMs=${android.os.SystemClock.uptimeMillis() - t0h} cut=$cut heard=$heard chunkIdx=$chunkIdx")
                             }
-                            replyOwnsTrack = true   // from here a glue's late reopen must not reset the track
+                            replyFloor.replyChunk()   // from here a glue's late reopen must not reset the track
                             speaking = true
                             // B1 single-capture: no watch to arm — the capture loop's drain
                             // is already running on the SAME recorder and takes over the
@@ -3526,6 +3563,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                     }
                 } finally {
                     speaking = false
+                    streamWorkerBusy = false
                     if (retiring) {
                         // Natural exit: this worker waits for the playback head of the LAST
                         // written chunk (the whole tail plays out — no premature close mid
@@ -3595,6 +3633,24 @@ class VoiceController(private val context: Context, private val session: HermesS
             sLock.notifyAll()
         }
     }
+    /**
+     * A text/tool boundary inside a live reply (a `function_call` event): flush the chunker's
+     * held pre-tool tail into the TTS queue as a NON-final boundary — the stream stays open,
+     * sFinal untouched, the reply continues into the post-tool text. A boundary with no
+     * buffered text (a tool before any text) is a no-op, including the chunker schedule.
+     */
+    private fun streamBoundary(gen: Long) {
+        if (!replies.accepts(gen)) return
+        if (!streamed || sClosed || sFinal) return
+        if (tts?.supportsStreaming != true) return
+        synchronized(sLock) {
+            if (sAccum.isBlank()) return
+            val tails = if (sChunkProfile != null) sChunker.flushBoundary(sAccum)
+            else StreamTextChunker.flushBoundary(sAccum)
+            for (tail in tails) { sQueue.add(Chunk(gen, tail)); sQueued++ }
+            sLock.notifyAll()
+        }
+    }
     private fun streamFinish(gen: Long) {
         // R1: natural end of a streamed reply (done=true, ok text). Flush any leftover
         // tail into the queue, then mark it FINAL — NOT closed. This only says "no more
@@ -3618,6 +3674,8 @@ class VoiceController(private val context: Context, private val session: HermesS
     }
     private fun stopStreaming() {
         streamed = false
+        streamWorkerBusy = false
+        replyFloor.streamAborted()
         synchronized(sLock) {
             sQueue.clear(); sQueued = 0; sClosed = true; sFinal = false; sAccum.setLength(0)
             sChunker.reset(); sChunkProfile = null
@@ -3811,8 +3869,6 @@ class VoiceController(private val context: Context, private val session: HermesS
     // it ends. The ER greeting plays before any turn exists, so the half-duplex gate is
     // not yet closed and the loop would otherwise transcribe the being's own greeting.
     private val glueWindow = GlueWindow()
-    /** Set once this turn's reply has begun writing to the stream track (reset per turn). */
-    @Volatile private var replyOwnsTrack = false
     /** The glue playing is a mid-run aside: the reply's first audio cuts it without waiting. */
     @Volatile private var glueCutAtHandoff = false
     /** The glue line has reached the speaker (its TTS start callback fired). A beat that is
@@ -3866,7 +3922,50 @@ class VoiceController(private val context: Context, private val session: HermesS
      *  the rest — and clips (the default presence mode) were never affected at all
      *  because ErClips owns a private track and touches neither the fence nor streamWritten. */
     private fun streamingReplyLive() =
-        streamed && !sClosed && (sRunning || sFinal) && firstTextLatch
+        streamed && !sClosed && (sRunning || sFinal) && firstTextLatch && !toolGapAllowsGlue()
+
+    /** Presence may speak at all right now: enabled, voice on, live voice turn, no card/cancel. */
+    private fun presenceGateOpen(): Boolean =
+        presenceSpeechAllowed() && erActive && erMindLive
+
+    /** The host's narration guard: Presence on, voice on, turn live, not cancelled, no card. */
+    fun presenceSpeechAllowed(): Boolean =
+        erPresenceOn && turnInFlight && !genCancelled && !approvalPending() && shouldSpeak()
+
+    /** True while pre-tool reply audio or a queued/synthesizing reply chunk still owns the floor. */
+    private fun replyFloorBusy(): Boolean {
+        if (streamWorkerBusy) return true
+        if (synchronized(sLock) { sQueue.isNotEmpty() }) return true
+        if (!speaking) return false
+        if (!streamed) return true
+        return (tts as? SherpaTts)?.streamAudible() == true
+    }
+
+    /**
+     * May a Presence line take the floor in the current tool gap? One pure rule: open gap,
+     * Presence/voice on, live uncancelled turn, no approval card, and the pre-tool reply
+     * chunk finished (not queued, synthesizing, or audible).
+     */
+    private fun toolGapAllowsGlue(): Boolean = toolGap.deliveryAllowed(
+        presenceOn = erPresenceOn,
+        voiceOn = shouldSpeak(),
+        turnLive = turnInFlight && erActive && erMindLive,
+        cancelled = genCancelled,
+        approvalWaiting = approvalPending(),
+        replyBusy = replyFloorBusy(),
+    )
+
+    /** The live gate handed to [ErPresence] (tick clips, fillers and cadence). */
+    private fun presenceMaySpeak(): Boolean =
+        presenceGateOpen() && !(toolGap.isOpen() && replyFloorBusy())
+
+    /** Re-open the streaming reply's fence/track after a glue line when no reply chunk claimed it. */
+    private fun reopenReplyStreamAfterGlue() {
+        if (!streamed || sClosed) return
+        resetSegmentTrackClock()
+        try { (tts as? SherpaTts)?.startStreaming() } catch (_: Throwable) {}
+        VoxLog.er("event=er-fence-reopen after-glue")
+    }
 
     /**
      * 0.8/M2.2: would [speakGlue] reject a non-critical glue right now?
@@ -3880,7 +3979,8 @@ class VoiceController(private val context: Context, private val session: HermesS
      *
      * Mirrors [speakGlue]'s guards exactly — one condition, not a second copy.
      */
-    fun glueBlocked(): Boolean = !shouldSpeak() || speaking || streamingReplyLive()
+    fun glueBlocked(): Boolean =
+        !shouldSpeak() || (speaking && !toolGapAllowsGlue()) || streamingReplyLive()
 
     /**
      * #156: will this turn be voiced? The cue layer asks before playing the
@@ -3933,7 +4033,9 @@ class VoiceController(private val context: Context, private val session: HermesS
             recentGlue.add(text to nowGlue)
         }
         if (!shouldSpeak()) return   // voice channel closed (or voice toggle off)
-        if (speaking) return          // the authoritative reply has precedence — never talk over it
+        // The authoritative reply has precedence — never talk over active reply audio. A tool
+        // gap is the exception once the pre-tool chunk has finished and the worker is waiting.
+        if (speaking && !toolGapAllowsGlue()) return
         // 0.6.5 (the field silence bug): while the streaming worker is actively
         // writing the reply's chunks, a glue one-shot is FORBIDDEN — SherpaTts
         // one-shot play() REPLACES streamTrack and resets streamWritten mid-reply,
@@ -3966,10 +4068,17 @@ class VoiceController(private val context: Context, private val session: HermesS
             // before the new one so we never get two concurrent TTS.
             stopTts()
         }
+        // A tool-gap line may replace the reply's idle track. Record the ownership handoff so
+        // the glue's completion re-opens the stream if no reply chunk arrives first.
+        val detachReplyTrack = replyFloor.glueStarted()
+        if (detachReplyTrack) {
+            stopTts()
+            VoxLog.er("event=er-audio-detach reason=tool-gap-glue source=$source")
+        }
         glueSpeaking = true
         glueAudible = false
         glueSource = source
-        glueCutAtHandoff = source == SOURCE_WORKING || source == SOURCE_WAIT
+        glueCutAtHandoff = source == SOURCE_WORKING || source == SOURCE_WAIT || toolGap.isOpen()
         // #223: every line the presence layer actually voices is conversation, in the
         // order it was said. This is the one funnel all of them pass through (soul answer,
         // beat, working aside, filler, greeting, tool narration), so the transcript cannot
@@ -4000,13 +4109,9 @@ class VoiceController(private val context: Context, private val session: HermesS
                     // streamChunk gate. When a glue ends and a streamed reply is
                     // still open, re-open the fence — the reply owns the track
                     // between fillers.
-                    // Not once the reply owns the track: startStreaming() resets the track, and a
-                    // glue cut by the handoff can finish AFTER the reply's first chunk was written.
-                    if (streamed && !sClosed && !replyOwnsTrack) {
-                        resetSegmentTrackClock()
-                        try { (tts as? SherpaTts)?.startStreaming() } catch (_: Throwable) {}
-                        VoxLog.er("event=er-fence-reopen after-glue")
-                    }
+                    // ReplyFloor says whether a reply chunk already claimed the track: once the
+                    // worker's handoff wrote a chunk, a late glue completion must not reset it.
+                    if (replyFloor.glueFinished()) reopenReplyStreamAfterGlue()
                 }
             } ?: false
             if (!took) {
@@ -4016,6 +4121,7 @@ class VoiceController(private val context: Context, private val session: HermesS
                 // There is no utterance to finish; settle the caller's continuation now
                 // rather than making a handoff wait for the fallback bound.
                 try { onDone?.invoke() } catch (_: Throwable) {}
+                if (replyFloor.glueFinished()) reopenReplyStreamAfterGlue()
                 VoxLog.er("event=er-glue-skip source=$source reason=no-engine")
             }
         }
