@@ -58,39 +58,55 @@ object HardwareCheck {
     }
 
     /** Where Presence is turned on — the same words everywhere the check speaks. */
-    const val WHERE = "Settings → Alpha features → Presence"
+    const val KEY_WHERE = "hv_hw_where"
+    const val KEY_ADVICE_CARRIES = "hv_hw_advice_carries"
+    const val KEY_ADVICE_BELOW_BAR = "hv_hw_advice_below_bar"
+    const val KEY_ADVICE_LOW_FREE = "hv_hw_advice_low_free"
+    const val KEY_ADVICE_LOAD_FAILED = "hv_hw_advice_load_failed"
+    const val KEY_FIRST_RUN_BELOW_BAR = "hv_hw_first_run_below_bar"
+    const val KEY_FIRST_RUN_LOW_FREE = "hv_hw_first_run_low_free"
+    const val KEY_FIRST_RUN_DEFAULT = "hv_hw_first_run_default"
+
+    /**
+     * The resource-backed copy for the hardware check. The Android adapter ([copy]) resolves
+     * keys through the activity's current app-locale configuration; pure-JVM callers and tests
+     * supply a lookup table (e.g. [TestStrings]).
+     */
+    class Copy(private val lookup: (String) -> String) {
+        fun raw(key: String): String = lookup(key)
+
+        fun format(key: String, locale: String, vararg args: Any?): String =
+            String.format(AppText.localeObject(locale), raw(key), *args)
+
+        fun where(): String = raw(KEY_WHERE)
+    }
+
+    /** Resolve the hardware-check resource keys through the current Android app locale. */
+    fun copy(context: Context): Copy = Copy { key ->
+        val id = when (key) {
+            KEY_WHERE -> R.string.hv_hw_where
+            KEY_ADVICE_CARRIES -> R.string.hv_hw_advice_carries
+            KEY_ADVICE_BELOW_BAR -> R.string.hv_hw_advice_below_bar
+            KEY_ADVICE_LOW_FREE -> R.string.hv_hw_advice_low_free
+            KEY_ADVICE_LOAD_FAILED -> R.string.hv_hw_advice_load_failed
+            KEY_FIRST_RUN_BELOW_BAR -> R.string.hv_hw_first_run_below_bar
+            KEY_FIRST_RUN_LOW_FREE -> R.string.hv_hw_first_run_low_free
+            KEY_FIRST_RUN_DEFAULT -> R.string.hv_hw_first_run_default
+            else -> 0
+        }
+        if (id != 0) context.getString(id) else key
+    }
 
     /** The Alpha panel's line for the Presence set (#403). Null when nothing has been measured. */
-    fun advice(v: Verdict, totalMb: Long, availMb: Long, locale: String = AppLocale.FALLBACK): String? = when (v) {
+    fun advice(v: Verdict, totalMb: Long, availMb: Long, locale: String, copy: Copy): String? = when (v) {
         Verdict.UNKNOWN -> null
-        Verdict.CARRIES -> AppText.pick(locale,
-            "This phone meets Presence's bar: ${nominalGb(totalMb)} GB of memory, " +
-                "${gb(availMb, locale)} GB free at first run. It stays off until you select it.",
-            "Ce téléphone atteint le seuil de Présence : ${nominalGb(totalMb)} Go de mémoire, " +
-                "${gb(availMb, locale)} Go libres au premier lancement. Elle reste désactivée jusqu'à ce que vous la sélectionniez.",
-            "Este teléfono cumple el requisito de Presencia: ${nominalGb(totalMb)} GB de memoria, " +
-                "${gb(availMb, locale)} GB libres al inicio. Sigue desactivada hasta que la selecciones.")
-        Verdict.BELOW_BAR -> AppText.pick(locale,
-            "This phone has ${nominalGb(totalMb)} GB of memory; Presence needs $BAR_GB GB. " +
-                "You can still select it to try.",
-            "Ce téléphone a ${nominalGb(totalMb)} Go de mémoire ; Présence en demande $BAR_GB. " +
-                "Vous pouvez quand même la sélectionner pour essayer.",
-            "Este teléfono tiene ${nominalGb(totalMb)} GB de memoria; Presencia necesita $BAR_GB GB. " +
-                "Aún puedes seleccionarla para probarla.")
-        Verdict.LOW_FREE -> AppText.pick(locale,
-            "Only ${gb(availMb, locale)} GB was free at first run; Presence " +
-                "needs about ${FREE_FLOOR_MB / 1024} GB. You can still select it to try.",
-            "Seulement ${gb(availMb, locale)} Go étaient libres au premier lancement ; Présence " +
-                "en demande environ ${FREE_FLOOR_MB / 1024}. Vous pouvez quand même la sélectionner pour essayer.",
-            "Solo había ${gb(availMb, locale)} GB libres al inicio; Presencia " +
-                "necesita unos ${FREE_FLOOR_MB / 1024} GB. Aún puedes seleccionarla para probarla.")
-        Verdict.LOAD_FAILED -> AppText.pick(locale,
-            "Presence could not start on this phone on its first call, so it was turned off. " +
-                "Select it again to retry.",
-            "Présence n'a pas pu démarrer sur ce téléphone lors de son premier appel, elle a donc été désactivée. " +
-                "Sélectionnez-la de nouveau pour réessayer.",
-            "Presencia no pudo iniciarse en este teléfono en su primera llamada, así que se desactivó. " +
-                "Selecciónala de nuevo para reintentar.")
+        Verdict.CARRIES -> copy.format(KEY_ADVICE_CARRIES, locale,
+            nominalGb(totalMb), gb(availMb, locale))
+        Verdict.BELOW_BAR -> copy.format(KEY_ADVICE_BELOW_BAR, locale,
+            nominalGb(totalMb), BAR_GB)
+        Verdict.LOW_FREE -> copy.format(KEY_ADVICE_LOW_FREE, locale,
+            gb(availMb, locale), FREE_FLOOR_MB / 1024)
+        Verdict.LOAD_FAILED -> copy.format(KEY_ADVICE_LOAD_FAILED, locale)
     }
 
     /**
@@ -98,34 +114,12 @@ object HardwareCheck {
      * falls short, and where to turn it on either way. Presence is off at first run for everyone
      * (the Alpha gate is shut), so the line never says it is on.
      */
-    fun firstRunLine(v: Verdict, totalMb: Long, availMb: Long, locale: String = AppLocale.FALLBACK): String = when (v) {
-        Verdict.BELOW_BAR -> AppText.pick(locale,
-            "· Presence — the being's own voice on your phone — stays off: this phone has " +
-                "${nominalGb(totalMb)} GB of memory and Presence needs $BAR_GB GB. " +
-                "To try it anyway: $WHERE.",
-            "· Présence — la voix de l'être sur votre téléphone — reste désactivée : ce téléphone a " +
-                "${nominalGb(totalMb)} Go de mémoire et Présence en demande $BAR_GB. " +
-                "Pour essayer quand même : $WHERE.",
-            "· Presencia — la voz del ser en tu teléfono — sigue desactivada: este teléfono tiene " +
-                "${nominalGb(totalMb)} GB de memoria y Presencia necesita $BAR_GB GB. " +
-                "Para probarla de todos modos: $WHERE.")
-        Verdict.LOW_FREE -> AppText.pick(locale,
-            "· Presence — the being's own voice on your phone — stays off: only " +
-                "${gb(availMb, locale)} GB was free and it needs about " +
-                "${FREE_FLOOR_MB / 1024} GB. To try it anyway: $WHERE.",
-            "· Présence — la voix de l'être sur votre téléphone — reste désactivée : seulement " +
-                "${gb(availMb, locale)} Go étaient libres et il en faut environ " +
-                "${FREE_FLOOR_MB / 1024}. Pour essayer quand même : $WHERE.",
-            "· Presencia — la voz del ser en tu teléfono — sigue desactivada: solo había " +
-                "${gb(availMb, locale)} GB libres y necesita unos " +
-                "${FREE_FLOOR_MB / 1024} GB. Para probarla de todos modos: $WHERE.")
-        else -> AppText.pick(locale,
-            "· Presence — the being's own voice on your phone. It is unfinished (alpha), so it " +
-                "is off until you turn it on: $WHERE.",
-            "· Présence — la voix de l'être sur votre téléphone. C'est inachevé (alpha), donc elle " +
-                "reste désactivée jusqu'à ce que vous l'activiez : $WHERE.",
-            "· Presencia — la voz del ser en tu teléfono. Está inacabada (alfa), así que sigue " +
-                "desactivada hasta que la actives: $WHERE.")
+    fun firstRunLine(v: Verdict, totalMb: Long, availMb: Long, locale: String, copy: Copy): String = when (v) {
+        Verdict.BELOW_BAR -> copy.format(KEY_FIRST_RUN_BELOW_BAR, locale,
+            nominalGb(totalMb), BAR_GB, copy.where())
+        Verdict.LOW_FREE -> copy.format(KEY_FIRST_RUN_LOW_FREE, locale,
+            gb(availMb, locale), FREE_FLOOR_MB / 1024, copy.where())
+        else -> copy.format(KEY_FIRST_RUN_DEFAULT, locale, copy.where())
     }
 
     private fun gb(mb: Long, locale: String = AppLocale.FALLBACK): String =
@@ -170,11 +164,11 @@ object HardwareCheck {
         s.getString(KEY_FIRST_LOAD),
     )
 
-    fun advice(s: Store, locale: String = AppLocale.FALLBACK): String? =
-        advice(verdict(s), s.getLong(KEY_TOTAL_MB), s.getLong(KEY_AVAIL_MB), locale)
+    fun advice(s: Store, locale: String, copy: Copy): String? =
+        advice(verdict(s), s.getLong(KEY_TOTAL_MB), s.getLong(KEY_AVAIL_MB), locale, copy)
 
-    fun firstRunLine(s: Store, locale: String = AppLocale.FALLBACK): String =
-        firstRunLine(verdict(s), s.getLong(KEY_TOTAL_MB), s.getLong(KEY_AVAIL_MB), locale)
+    fun firstRunLine(s: Store, locale: String, copy: Copy): String =
+        firstRunLine(verdict(s), s.getLong(KEY_TOTAL_MB), s.getLong(KEY_AVAIL_MB), locale, copy)
 
     // ---- Android adapters ----
 
@@ -197,8 +191,7 @@ object HardwareCheck {
         val total = mi.totalMem / 1_048_576
         val avail = mi.availMem / 1_048_576
         if (runOnce(store(prefs), total, avail)) {
-            VoxLog.d("event=hw-check stage=first-run totalMb=$total availMb=$avail " +
-                "verdict=${verdict(total, avail, null).name.lowercase()}")
+            VoxLog.d("event=hw-check stage=first-run totalMb=$total availMb=$avail verdict=${verdict(total, avail, null).name.lowercase()}")
         }
     }
 }

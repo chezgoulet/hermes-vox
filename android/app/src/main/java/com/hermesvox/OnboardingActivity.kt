@@ -91,7 +91,7 @@ class OnboardingActivity : AppCompatActivity() {
         // #222/D16 + #403: one line about the layer, never a choice between two modes —
         // and the hardware check's verdict folded in. It advises; nothing is enabled here.
         findViewById<TextView>(R.id.ob_presence_line).text =
-            HardwareCheck.firstRunLine(HardwareCheck.store(prefs), AppLocale.current(this, prefs))
+            HardwareCheck.firstRunLine(HardwareCheck.store(prefs), AppLocale.current(this, prefs), HardwareCheck.copy(this))
 
         findViewById<Button>(R.id.ob_got_it).setOnClickListener { showConnectStep() }
         findViewById<Button>(R.id.connect).setOnClickListener { connectAndVerify() }

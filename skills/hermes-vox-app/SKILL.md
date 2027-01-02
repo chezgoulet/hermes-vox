@@ -212,7 +212,7 @@ while it is current, and the reply is the record.
 ### One normal operation, with Presence as a layer
 
 There is **one normal operation**: a hands-free open line with VAD, barge-in and a turn to
-your gateway (android/app/src/main/java/com/hermesvox/OnboardingActivity.kt `HardwareCheck.firstRunLine(HardwareCheck.store(prefs), AppLocale.current(this, prefs))`).
+your gateway (android/app/src/main/java/com/hermesvox/OnboardingActivity.kt `HardwareCheck.firstRunLine(HardwareCheck.store(prefs), AppLocale.current(this, prefs), HardwareCheck.copy(this))`).
 Presence is a **layer on that**, not a second mode (docs/DECISIONS.md `presence is a layer`).
 There is no mode selector and no mode label.
 

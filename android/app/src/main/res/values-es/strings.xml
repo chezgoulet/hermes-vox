@@ -796,4 +796,18 @@
     <string name="hv_look_speed_default">1,0× · 0,5–1,8 ×</string>
     <string name="hv_look_trail_default_value">la categoría · 0–90 %</string>
     <string name="hv_look_hue_default">0° · −180° … 180°</string>
+    <string name="hv_alpha_title">FUNCIONES ALFA</string>
+    <string name="hv_alpha_close">Cerrar funciones alfa</string>
+    <string name="hv_alpha_intro">Funciones inacabadas, para probadores. Presencia sigue desactivada hasta que la selecciones, y desactivar Funciones alfa la detiene. La escucha continua y el turno de palabra son sus ajustes en Escucha.</string>
+    <string name="hv_alpha_switch_cd">Activar o desactivar %1$s</string>
+    <string name="hv_alpha_set_presence_label">Presencia</string>
+    <string name="hv_alpha_set_presence_blurb">El ser en el teléfono: dice sus propias frases cortas mientras tu agente trabaja, con la voz de tu agente. Puede mirar lo que hace el teléfono; no actúa sobre el teléfono. La escucha continua y el turno de palabra son sus ajustes en Escucha; la escucha continua cuesta unos 300 MB más de memoria durante una llamada. Necesita su modelo en el dispositivo (unos 2,6 GB) y un teléfono con 8 GB de memoria. Mientras una llamada está activa ocupa unos 3 GB de memoria. Inacabado, y honesto al respecto.</string>
+    <string name="hv_hw_where">Ajustes → Funciones alfa → Presencia</string>
+    <string name="hv_hw_advice_carries">Este teléfono cumple el requisito de Presencia: %1$d GB de memoria, %2$s GB libres al inicio. Sigue desactivada hasta que la selecciones.</string>
+    <string name="hv_hw_advice_below_bar">Este teléfono tiene %1$d GB de memoria; Presencia necesita %2$d GB. Aún puedes seleccionarla para probarla.</string>
+    <string name="hv_hw_advice_low_free">Solo había %1$s GB libres al inicio; Presencia necesita unos %2$d GB. Aún puedes seleccionarla para probarla.</string>
+    <string name="hv_hw_advice_load_failed">Presencia no pudo iniciarse en este teléfono en su primera llamada, así que se desactivó. Selecciónala de nuevo para reintentar.</string>
+    <string name="hv_hw_first_run_below_bar">· Presencia — la voz del ser en tu teléfono — sigue desactivada: este teléfono tiene %1$d GB de memoria y Presencia necesita %2$d GB. Para probarla de todos modos: %3$s.</string>
+    <string name="hv_hw_first_run_low_free">· Presencia — la voz del ser en tu teléfono — sigue desactivada: solo había %1$s GB libres y necesita unos %2$d GB. Para probarla de todos modos: %3$s.</string>
+    <string name="hv_hw_first_run_default">· Presencia — la voz del ser en tu teléfono. Está inacabada (alfa), así que sigue desactivada hasta que la actives: %1$s.</string>
 </resources>

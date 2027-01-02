@@ -36,14 +36,27 @@ class AlphaPanel(
         for (set in AlphaGate.FeatureSet.entries) list.addView(row(set))
     }
 
+    /** Resolve a feature-set resource key to the compiled string in the current app locale. */
+    private fun alphaText(key: String): String {
+        val id = when (key) {
+            AlphaGate.FeatureSet.PRESENCE.labelKey -> R.string.hv_alpha_set_presence_label
+            AlphaGate.FeatureSet.PRESENCE.blurbKey -> R.string.hv_alpha_set_presence_blurb
+            else -> 0
+        }
+        return if (id != 0) act.getString(id) else key
+    }
+
     fun show() {
         val d = Dialog(act, R.style.Theme_HermesVox)
         val root = VoxSheet.root(act)
-        VoxSheet.header(root, "ALPHA FEATURES", "Close alpha features", { d.dismiss() })
+        VoxSheet.header(
+            root,
+            act.getString(R.string.hv_alpha_title),
+            act.getString(R.string.hv_alpha_close),
+            { d.dismiss() },
+        )
         root.addView(TextView(act, null, 0, R.style.HvRowValue).apply {
-            text = "Unfinished features, for testers. Presence stays off until you select it, " +
-                "and turning Alpha features off stops it. Continuous listening and turn-taking " +
-                "are its settings in Hearing."
+            text = act.getString(R.string.hv_alpha_intro)
             setPadding(0, dp(8), 0, dp(12))
         })
         list = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
@@ -71,9 +84,10 @@ class AlphaPanel(
                 ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) }
         }
         val reader = AlphaGate.reader(prefs)
+        val label = alphaText(set.labelKey)
         val text = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
-        text.addView(TextView(act, null, 0, R.style.HvRowTitle).apply { this.text = set.label })
-        text.addView(TextView(act, null, 0, R.style.HvRowValue).apply { this.text = set.blurb })
+        text.addView(TextView(act, null, 0, R.style.HvRowTitle).apply { this.text = label })
+        text.addView(TextView(act, null, 0, R.style.HvRowValue).apply { this.text = alphaText(set.blurbKey) })
         advice(set)?.let { line ->
             text.addView(TextView(act, null, 0, R.style.HvRowValue).apply {
                 this.text = line
@@ -83,7 +97,7 @@ class AlphaPanel(
         }
         row.addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         row.addView(SwitchCompat(act).apply {
-            contentDescription = set.label
+            contentDescription = act.getString(R.string.hv_alpha_switch_cd, label)
             isChecked = AlphaGate.selected(reader, set)
             setOnCheckedChangeListener { _, on ->
                 prefs.edit().putBoolean(set.key, on).apply()

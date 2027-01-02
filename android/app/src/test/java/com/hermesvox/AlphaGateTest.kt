@@ -32,11 +32,12 @@ class AlphaGateTest {
 
     /** 0.9.1 soak: the panel states the trade it asks for, in measured round numbers. */
     @Test fun the_panel_says_what_presence_costs() {
-        assertTrue(P.blurb, P.blurb.contains("While a call is live it holds about 3 GB of memory."))
-        assertTrue(P.blurb, P.blurb.contains("costs about 300 MB more memory during a call."))
-        // The panel row shows the blurb itself, so this is the text on screen.
+        val blurb = TestStrings.value("en", P.blurbKey)
+        assertTrue(blurb, blurb.contains("While a call is live it holds about 3 GB of memory."))
+        assertTrue(blurb, blurb.contains("costs about 300 MB more memory during a call."))
+        // The panel row shows the resource-banked blurb itself, so this is the text on screen.
         val panel = File("src/main/java/com/hermesvox/AlphaPanel.kt").readText()
-        assertTrue(panel.contains("this.text = set.blurb"))
+        assertTrue(panel.contains("alphaText(set.blurbKey)"))
     }
 
     @Test fun a_fresh_install_reaches_nothing_alpha() {
@@ -90,7 +91,7 @@ class AlphaGateTest {
         assertFalse("the set left the panel",
             AlphaGate.FeatureSet.entries.any { it.key == "alpha_set_sessions" })
         assertFalse("nothing selects it any more",
-            AlphaGate.FeatureSet.entries.any { it.label == "Sessions" })
+            AlphaGate.FeatureSet.entries.any { TestStrings.value("en", it.labelKey) == "Sessions" })
         // The word reaches the card with the master off and nothing selected.
         assertEquals(Sessions.COMMAND, Sessions.commandFor("/sessions")?.name)
         assertEquals(Sessions.COMMAND, Sessions.commandFor("  Sessions ")?.name)
@@ -219,7 +220,7 @@ class AlphaGateTest {
         assertFalse("the set left the panel",
             AlphaGate.FeatureSet.entries.any { it.key == "alpha_set_profiles" })
         assertFalse("nothing selects it any more",
-            AlphaGate.FeatureSet.entries.any { it.label == "Switching profiles" })
+            AlphaGate.FeatureSet.entries.any { TestStrings.value("en", it.labelKey) == "Switching profiles" })
         val main = File(src, "MainActivity.kt").readText()
         // The last door asks nothing of the gate any more.
         val switch = main.substringAfter("private fun switchProfile(p: Profiles.Profile) {")
@@ -243,7 +244,7 @@ class AlphaGateTest {
     @Test fun the_panel_lists_every_set_and_no_stale_row() {
         assertEquals(
             listOf("Presence"),
-            AlphaGate.FeatureSet.entries.map { it.label },
+            AlphaGate.FeatureSet.entries.map { TestStrings.value("en", it.labelKey) },
         )
         assertEquals(1, AlphaGate.FeatureSet.entries.size)
         assertEquals(

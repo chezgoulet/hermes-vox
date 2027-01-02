@@ -14,6 +14,9 @@ import android.content.SharedPreferences
  * dimmed and unreachable, and nothing alpha runs — the runtime readers ([PresenceGate.enabled],
  * the call's capture setup) ask this object, not the feature's own preference alone.
  *
+ * Presence's own cost line is shown in the panel; its label and blurb live in string resources
+ * ([FeatureSet.labelKey], [FeatureSet.blurbKey]) so the panel follows the app language.
+ *
  * A set's own preferences keep their meaning *inside* the gate: Presence's switch and the
  * continuous-listening and turn-taking settings (their switches and rates) apply only once
  * Presence is allowed. The one dependency the old panel had — continuous listening requires
@@ -35,14 +38,11 @@ object AlphaGate {
      * owner's 2026-12-25 simplification). A new alpha feature joins here and inherits the gate.
      * A set is off until selected.
      */
-    enum class FeatureSet(val key: String, val label: String, val blurb: String) {
+    enum class FeatureSet(val key: String, val labelKey: String, val blurbKey: String) {
         PRESENCE(
-            "alpha_set_presence", "Presence",
-            "The being on the phone: it speaks its own short lines while your agent works, in " +
-                "your agent's voice. It may look at what the phone is doing; it does not act on " +
-                "the phone. Continuous listening and turn-taking are its settings in Hearing; " +
-                "continuous listening costs about 300 MB more memory during a call. Needs its " +
-                "on-device model (about 2.6 GB) and a phone with 8 GB of memory. While a call is live it holds about 3 GB of memory. Unfinished, and honest about it.",
+            "alpha_set_presence",
+            "hv_alpha_set_presence_label",
+            "hv_alpha_set_presence_blurb",
         ),
     }
 

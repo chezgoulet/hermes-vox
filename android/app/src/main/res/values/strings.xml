@@ -796,4 +796,18 @@
     <string name="hv_look_speed_default">1.0× · 0.5–1.8 ×</string>
     <string name="hv_look_trail_default_value">the category\'s · 0–90 %</string>
     <string name="hv_look_hue_default">0° · −180° … 180°</string>
+    <string name="hv_alpha_title">ALPHA FEATURES</string>
+    <string name="hv_alpha_close">Close alpha features</string>
+    <string name="hv_alpha_intro">Unfinished features, for testers. Presence stays off until you select it, and turning Alpha features off stops it. Continuous listening and turn-taking are its settings in Hearing.</string>
+    <string name="hv_alpha_switch_cd">Toggle %1$s</string>
+    <string name="hv_alpha_set_presence_label">Presence</string>
+    <string name="hv_alpha_set_presence_blurb">The being on the phone: it speaks its own short lines while your agent works, in your agent\'s voice. It may look at what the phone is doing; it does not act on the phone. Continuous listening and turn-taking are its settings in Hearing; continuous listening costs about 300 MB more memory during a call. Needs its on-device model (about 2.6 GB) and a phone with 8 GB of memory. While a call is live it holds about 3 GB of memory. Unfinished, and honest about it.</string>
+    <string name="hv_hw_where">Settings → Alpha features → Presence</string>
+    <string name="hv_hw_advice_carries">This phone meets Presence\'s bar: %1$d GB of memory, %2$s GB free at first run. It stays off until you select it.</string>
+    <string name="hv_hw_advice_below_bar">This phone has %1$d GB of memory; Presence needs %2$d GB. You can still select it to try.</string>
+    <string name="hv_hw_advice_low_free">Only %1$s GB was free at first run; Presence needs about %2$d GB. You can still select it to try.</string>
+    <string name="hv_hw_advice_load_failed">Presence could not start on this phone on its first call, so it was turned off. Select it again to retry.</string>
+    <string name="hv_hw_first_run_below_bar">· Presence — the being\'s own voice on your phone — stays off: this phone has %1$d GB of memory and Presence needs %2$d GB. To try it anyway: %3$s.</string>
+    <string name="hv_hw_first_run_low_free">· Presence — the being\'s own voice on your phone — stays off: only %1$s GB was free and it needs about %2$d GB. To try it anyway: %3$s.</string>
+    <string name="hv_hw_first_run_default">· Presence — the being\'s own voice on your phone. It is unfinished (alpha), so it is off until you turn it on: %1$s.</string>
 </resources>
