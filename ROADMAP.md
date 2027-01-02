@@ -82,9 +82,36 @@ cancellation off, so the first unit is a real measurement.
 | Synthesis ahead | The next piece is rendered while the current one plays |
 | Before and after | Both distributions in the release note, along with the gap between phrases; the numbers are recorded evidence, and the owner's listening pass is the acceptance (D69) |
 
-**Also here:** the new name launches (see *The name*), and full-screen mode (`#608`) moved to the
-0.12 cycle (D64, 2026-12-30). If `#629`'s bespoke clear-on-address-edit implementation slips from
-0.11, it lands here (D66).
+**Also here — the 0.12 scope:** the new name launch, full-screen display (`#608`), Presence model
+bench (`#562`: a smaller model or no model for most lines, see the Presence thread), approvals
+device proof (`#376`, severity high), indoor/outdoor audio environment modes (`#326`), Operations
+device acceptance (`#281`), first-run onboarding (`#230`, including phone capability and the
+battery/default recommendations from Discussion #369), runs-route device pass (`#404`), budget
+re-measure with continuous capture (`#405`, battery and thermal), and recogniser pace/RTF on a real
+device (`#569`).
+
+**API gaps from the Voxolotl design review (implemented in 0.12):**
+
+- `#679` one gateway client and a `/v1/capabilities` check on every connection;
+- `#680` a restarting gateway gets a retry or an honest unknown outcome;
+- `#681` chat pick-up across surfaces: only offer joinable sessions or branch a copy, explain a 409;
+- `#682` parse `subagent.start`/`subagent.complete` and catch late helper results;
+- `#683` show the agent's clarifying questions (a clarify is never an approval);
+- `#684` store a key for each named agent and ask on 401;
+- `#685` ask Hermes for a proper `GET /v1/profiles` route (keep the conversational fallback);
+- `#686` support `if_busy: steer` where capabilities list it (the R3 turn-taking UI stays in 0.13).
+
+The API-gap work is implemented in 0.12. `#685` is an upstream ask with the app's conversational
+fallback kept, and `#686` ships the API support now while the R3 turn-taking UI stays in 0.13. No
+second-backend abstraction is built yet; the one-client step is the foundation for one later.
+
+If `#629`'s bespoke clear-on-address-edit implementation slips from 0.11, it lands here (D66).
+
+**Concerns carried into 0.12:** the long-form listening report in Discussion `#630` / issue `#635`
+(and `#202`) is re-checked in the spoken baseline and owner listening pass; the unanswered
+battery/defaults question in Discussion `#369` goes through `#405`/`#230`/`#562`; noisy-environment
+reports went to `#326`; the open real-time channel question (`#677`) remains a community decision,
+not a release unit.
 
 ### 0.13.0 — *"I can interrupt it without losing anything."*
 
