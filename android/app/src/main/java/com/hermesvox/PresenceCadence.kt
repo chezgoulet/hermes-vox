@@ -55,12 +55,24 @@ object PresenceCadence {
         /** A line (or a declined slot) was taken at [nowMs]. */
         fun said(nowMs: Long) = copy(lastLineAt = nowMs, linesSaid = linesSaid + 1)
 
-        /** How long since the previous line (or since the mind started, for line 1). */
-        fun gap(nowMs: Long) = nowMs - if (linesSaid == 0) startedAt else lastLineAt
+        /** How long since the previous line (or since this window started for its line 1). */
+        fun gap(nowMs: Long) = nowMs - if (freshWindow()) startedAt else lastLineAt
+
+        /** No line has been taken in this window yet (a fresh run or a re-armed tool window). */
+        private fun freshWindow() = linesSaid == 0 || lastLineAt <= 0L || lastLineAt < startedAt
 
         companion object {
             val IDLE = Run()
             fun start(nowMs: Long) = Run(startedAt = nowMs)
+
+            /**
+             * Re-arm the cadence for a new mind-work window inside the same turn (a tool wait
+             * after pre-tool text). The 4 s rule restarts from [nowMs] for the new window's
+             * first line, while [linesSaid] carries the turn's already-spent budget so repeated
+             * tool calls cannot reset the cap.
+             */
+            fun rearm(nowMs: Long, linesSaid: Int) =
+                Run(startedAt = nowMs, lastLineAt = 0L, linesSaid = linesSaid)
         }
     }
 
@@ -73,7 +85,9 @@ object PresenceCadence {
         if (mindStartedAt <= 0L) return false
         if (linesSaid >= density.cap) return false
         if (nowMs - mindStartedAt < ErFillers.LAG_AFTER_MS) return false
-        if (linesSaid == 0) return true
+        // A fresh window (including a re-armed tool window carrying the turn's spent lines)
+        // gets its first line at the 4 s rule, not one interval after the old window.
+        if (linesSaid == 0 || lastLineAt <= 0L || lastLineAt < mindStartedAt) return true
         return nowMs - lastLineAt >= density.intervalMs
     }
 

@@ -32,6 +32,9 @@ class ErPresence(
     private val fillerCap: () -> Int = { ErFillers.MAX_FILLERS_PER_WINDOW },
     /** The "Presence while working" register — the mid-run aside interval and cap. Read live. */
     private val density: () -> PresenceCadence.Density = { PresenceCadence.DEFAULT },
+    /** The live delivery gate (Presence on, voice on, turn live, not cancelled, no approval card,
+        and the reply floor free during a tool gap). Read before every cue/slot. */
+    private val canSpeak: () -> Boolean = { true },
 ) {
 
     /** A mid-run aside slot: the line's number in the run, the gap since the previous line, the
@@ -50,6 +53,9 @@ class ErPresence(
     private val cadenceLock = Any()
     /** The run's end has been logged (the cap logs it while the last line may still land). */
     private var cadenceEndLogged = true
+    /** Lines taken across all windows of the current turn; carried across a tool gap so
+        repeated tool calls cannot reset the per-turn cap. Guarded by [cadenceLock]. */
+    private var turnLinesUsed = 0
 
     private val main = Handler(Looper.getMainLooper())
     private var tick: Runnable? = null
@@ -176,6 +182,7 @@ class ErPresence(
     fun startWindow(nowMs: Long) {
         mindStartedAt = nowMs
         synchronized(cadenceLock) {
+            turnLinesUsed = 0
             run = if (onWorkingSlot != null) PresenceCadence.Run.start(nowMs) else PresenceCadence.Run.IDLE
             cadenceEndLogged = onWorkingSlot == null
         }
@@ -186,22 +193,64 @@ class ErPresence(
         arm()
     }
 
+    /**
+     * A tool call started after pre-tool text: the wait is a mind-work window again. Cadence
+     * and filler timing run from [nowMs], the first line is due at LAG_AFTER_MS, and the
+     * turn's already-spent line budget carries over so repeated tool calls cannot reset the cap.
+     */
+    fun onToolGap(nowMs: Long) {
+        val d = density()
+        val opened: Boolean
+        synchronized(cadenceLock) {
+            val spent = turnLinesUsed >= d.cap
+            opened = !spent
+            if (spent) {
+                run = PresenceCadence.Run.IDLE
+                cadenceEndLogged = true
+            } else {
+                run = if (onWorkingSlot != null)
+                    PresenceCadence.Run.rearm(nowMs, turnLinesUsed) else PresenceCadence.Run.IDLE
+                cadenceEndLogged = onWorkingSlot == null
+            }
+        }
+        mindStartedAt = nowMs
+        if (!opened) {
+            // The turn's line budget is spent: no filler window may re-open in the gap.
+            synchronized(lagSaidCount) { lagSaidCount.value = maxOf(lagSaidCount.value, 1) }
+            synchronized(preambleSaidCount) { preambleSaidCount.value = maxOf(preambleSaidCount.value, 1) }
+            return
+        }
+        synchronized(fillerTimes) { fillerTimes.clear() }
+        synchronized(lagSaidCount) { lagSaidCount.value = 0 }
+        synchronized(preambleSaidCount) { preambleSaidCount.value = 0 }
+        active = true
+        arm()
+    }
+
+    /** Post-tool text arrived: the reply is the voice again, so the tool-gap window ends. */
+    fun endToolGap(reason: String) {
+        endCadence(reason)
+        halt()
+    }
+
     private fun arm() {
         if (tick != null) return
         var windowOpenedAt = 0L
         val t = object : Runnable {
             override fun run() {
                 val now = android.os.SystemClock.uptimeMillis()
+                val allowed = canSpeak()
                 val recent = synchronized(fillerTimes) { ErFillers.countRecent(fillerTimes, now) }
                 if (mindStartedAt > 0 && windowOpenedAt != mindStartedAt) windowOpenedAt = mindStartedAt
-                val o = ErFillers.tick(now, mindStartedAt, recent, userGoneMs = now - (mindStartedAt - 10_000), cap = fillerCap(), lagSaidCount = synchronized(lagSaidCount) { lagSaidCount.value }, preambleSaid = synchronized(preambleSaidCount) { preambleSaidCount.value }, locale = locale)
+                val o = if (allowed) ErFillers.tick(now, mindStartedAt, recent, userGoneMs = now - (mindStartedAt - 10_000), cap = fillerCap(), lagSaidCount = synchronized(lagSaidCount) { lagSaidCount.value }, preambleSaid = synchronized(preambleSaidCount) { preambleSaidCount.value }, locale = locale)
+                    else ErFillers.Out(null, ErFillers.State.SILENT)
                 // 0.8/M2: the nonverbal preamble cue — the middle rung. Delivered as a
                 // CLIP only, never as text (Piper must not read an interjection), so
                 // 'spoken' mode stays silent here by design and a missing clip degrades
                 // to silence rather than to words. This is the rung that makes ER
                 // actually audible on a healthy gateway, where the 4s fail-soft line
                 // never fires.
-                if (o.state == ErFillers.State.PREAMBLE) {
+                if (allowed && o.state == ErFillers.State.PREAMBLE) {
                     synchronized(preambleSaidCount) { preambleSaidCount.value++ }
                     val ctx = clipContext
                     if (voiceMode == "sounds" && ctx != null &&
@@ -211,7 +260,7 @@ class ErPresence(
                         VoxLog.er("er:preamble clip=neutral")
                     }
                 }
-                if (o.speak != null) {
+                if (allowed && o.speak != null) {
                     // Phase 8: soul first-word = the first cue after the window opened.
                     markFirstWord(now, windowOpenedAt)
                     synchronized(fillerTimes) { fillerTimes.add(now) }
@@ -239,11 +288,13 @@ class ErPresence(
                 // rule, the same tick); every later line is a soul render, one interval apart.
                 val d = density()
                 var slot: Slot? = null
-                synchronized(cadenceLock) {
+                if (allowed) synchronized(cadenceLock) {
                     val r = run
                     if (PresenceCadence.shouldSpeak(now, r, d)) {
-                        run = r.said(now)
-                        slot = Slot(r.linesSaid + 1, r.gap(now), d, r.startedAt)
+                        val next = r.said(now)
+                        run = next
+                        turnLinesUsed = next.linesSaid
+                        slot = Slot(next.linesSaid, r.gap(now), d, r.startedAt)
                     }
                 }
                 slot?.let { s ->
@@ -350,7 +401,7 @@ class ErPresence(
      *  silence. Tier-respecting: a natural clip in sounds mode, the in-character
      *  lag line in spoken mode, nothing in silent mode. */
     fun onGatewayStall(idleMs: Long) {
-        if (!active || voiceMode == "silent") return
+        if (!active || voiceMode == "silent" || !canSpeak()) return
         // Per-stall once: a second stall notice for the SAME window is noise.
         if (stallVoicedFor == mindStartedAt) return
         stallVoicedFor = mindStartedAt
