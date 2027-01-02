@@ -46,7 +46,9 @@ class WarmChargingTest {
         val row = layout.indexOf("android:id=\"@+id/row_presence_warm_charging\"")
         val adv = layout.indexOf("android:id=\"@+id/row_presence_advanced\"")
         assertTrue(sec in 0 until row && row < adv)
-        assertTrue(layout.contains("Keep presence warm while charging"))
+        assertTrue(layout.contains("@string/hv_s_presence_warm_title"))
+        assertEquals("Keep presence warm while charging",
+            TestStrings.resolve("@string/hv_s_presence_warm_title"))
         val sw = layout.indexOf("android:id=\"@+id/sw_presence_warm_charging\"")
         assertTrue(layout.substring(sw, sw + 300).contains("android:checked=\"false\""))
     }

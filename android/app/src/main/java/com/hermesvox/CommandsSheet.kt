@@ -41,7 +41,7 @@ import androidx.core.content.ContextCompat
  * stay in [CommandCatalog] for whoever asks it, but the screen is not a filter box.
  *
  * The state is words, never motion or a percentage — the same rule as the operations line
- * (#281), which owns what "still working" means. [CommandCatalog.stateText] is the grammar.
+ * (#281), which owns the long-running state copy. [CommandCatalog.stateText] is the grammar.
  *
  * [run] executes a command and calls back with whether it succeeded.
  */
@@ -60,6 +60,8 @@ class CommandsSheet(
     private val queue = ArrayDeque<CommandCatalog.Command>()
     private var running: CommandCatalog.Command? = null
     private val handler = Handler(Looper.getMainLooper())
+    /** All visible command-menu copy comes from the resolved-locale string resources. */
+    private val copy by lazy { CommandCopyAndroid.from(act) }
 
     private fun dp(v: Int) = (v * act.resources.displayMetrics.density).toInt()
     private fun color(id: Int) = ContextCompat.getColor(act, id)
@@ -75,9 +77,10 @@ class CommandsSheet(
         val d = VoxSheet.dialog(act)
         val root = VoxSheet.root(act)
         // The header carries the same entry you tapped: the chosen glyph, drawn live in
-        // the theme's ink. The title below it is still the words "COMMANDS", so the sheet
-        // says what it is whatever the glyph is called.
-        VoxSheet.header(root, "COMMANDS", "Close commands", { d.dismiss() },
+        // the theme's ink. Its title and close description come from resources in the
+        // selected app language, so the sheet says what it is whatever the glyph is called.
+        VoxSheet.header(root, copy.text(CommandCopy.SHEET_TITLE_KEY),
+            copy.text(CommandCopy.CLOSE_KEY), { d.dismiss() },
             lead = CommandMark(act).apply { icon = CommandGlyph.current(act) })
         // #500: no search field. The groups are the whole navigation, so the list starts
         // where the header ends and nothing raises the keyboard over it.
@@ -117,10 +120,10 @@ class CommandsSheet(
         list.addView(row(CommandCatalog.SHARE, d))
         // #499: what fits the moment is a mark on the row it belongs to. The screen had
         // a "Fits now" section above the groups, so `/reconnect` and `/health` appeared
-        // twice — once there and once under The agent. Two groups, one row per command.
+        // twice — once there and once under the second group. Two groups, one row per command.
         fits += CommandCatalog.suggest(situation()).map { it.name }
         for ((group, cmds) in CommandCatalog.grouped()) {
-            list.addView(header(group.label))
+            list.addView(header(copy.groupLabel(group)))
             for (c in cmds) list.addView(row(c, d))
         }
     }
@@ -146,17 +149,17 @@ class CommandsSheet(
         r.addView(mark, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(14) })
         val words = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
         words.addView(TextView(act, null, 0, R.style.HvRowTitle).apply {
-            text = c.name
+            text = copy.title(c)
             // The share row is the one row that is not a typed command: plain type, not the
             // terminal's monospace, so it does not read as `/share`.
             typeface = if (c == CommandCatalog.SHARE) Typeface.DEFAULT_BOLD else Typeface.MONOSPACE
         })
         words.addView(TextView(act, null, 0, R.style.HvRowValue).apply {
-            text = c.effect; setTextColor(color(R.color.hv_text))
+            text = copy.effect(c); setTextColor(color(R.color.hv_text))
         })
         // What it loses, only when the catalogue states it. Always quiet ink: what a command
         // costs is a fact about the command, not a mood over the whole screen.
-        c.cost?.let { cost ->
+        copy.cost(c)?.let { cost ->
             words.addView(TextView(act, null, 0, R.style.HvRowValue).apply {
                 text = cost
                 setTextColor(color(R.color.hv_text_dim))
@@ -202,8 +205,8 @@ class CommandsSheet(
         startedAt[c.name] = SystemClock.elapsedRealtime()
         set(c.name, CommandCatalog.RunState.RUNNING)
         VoxLog.d("event=command name=${c.name} state=running")
-        // #281's first move, at the same moment: the word changes to "still working", and it
-        // never claims how far along the command is.
+        // #281's first move, at the same moment: the state copy changes to the still-working
+        // resource, and it never claims how far along the command is.
         handler.postDelayed({
             if (running?.name == c.name) paint(c.name)
         }, Operations.LONG_MS + 100)
@@ -230,8 +233,8 @@ class CommandsSheet(
             SystemClock.elapsedRealtime() - (startedAt[name] ?: SystemClock.elapsedRealtime()) else 0L
         // The state slot says one thing: what the command is doing, or — while it is idle —
         // that it fits the moment. Never both, and never a state a card command cannot see.
-        val said = CommandCatalog.stateText(c, s, elapsed)
-        chip.text = if (s == CommandCatalog.RunState.IDLE && name in fits) CommandCatalog.FITS_NOW else said
+        val said = CommandCatalog.stateText(copy, c, s, elapsed)
+        chip.text = if (s == CommandCatalog.RunState.IDLE && name in fits) copy.fitsNow() else said
         // Nothing to say takes no room from the words beside it.
         chip.visibility = if (chip.text.isEmpty()) View.GONE else View.VISIBLE
         chip.setTextColor(when (s) {

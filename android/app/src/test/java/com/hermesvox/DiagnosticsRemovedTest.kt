@@ -20,6 +20,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 class DiagnosticsRemovedTest {
 
     private val src = File("src/main/java/com/hermesvox")
+    private val copy = TestStrings.copy("en")
     private val layoutFile = File("src/main/res/layout/activity_settings.xml")
     private val layout = layoutFile.readText()
 
@@ -50,7 +51,7 @@ class DiagnosticsRemovedTest {
         assertNull(CommandCatalog.find("/diagnostics"))
         assertNull(CommandCatalog.find("diagnostics"))
         assertFalse(CommandCatalog.ALL.any { it.name.contains("diagnostic") })
-        assertFalse(CommandCatalog.helpText().contains("/diagnostics"))
+        assertFalse(CommandCatalog.helpText(copy).contains("/diagnostics"))
         assertFalse(CommandCatalog.grouped(all = true).flatMap { it.second }
             .any { it.name.contains("diagnostic") })
         // Nothing answers the typed or dictated word either.

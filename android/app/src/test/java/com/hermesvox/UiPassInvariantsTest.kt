@@ -35,7 +35,8 @@ class UiPassInvariantsTest {
         assertTrue("the sheet grew a text field back", !sheet.contains("EditText"))
         assertTrue("the sheet filters by a typed query again", !sheet.contains("CommandCatalog.search"))
         assertTrue("a second section repeats the commands", !sheet.contains("header(\"Fits now\")"))
-        assertTrue("what fits the moment is marked on the row", sheet.contains("CommandCatalog.FITS_NOW"))
+        assertTrue("what fits the moment is marked on the row",
+            sheet.contains("copy.fitsNow()") || sheet.contains("CommandCatalog.FITS_NOW"))
     }
 
     /**

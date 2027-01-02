@@ -14,7 +14,7 @@
         android:layout_height="wrap_content"
         android:fontFamily="@font/rajdhani_semibold"
         android:letterSpacing="0.08"
-        android:text="Hearing"
+        android:text="@string/hv_shelf_hearing_title"
         android:textColor="@color/hv_text"
         android:textSize="20sp" />
 

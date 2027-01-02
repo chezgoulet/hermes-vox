@@ -112,7 +112,8 @@ class CommandGlyphTest {
         val layout = File("src/main/res/layout/activity_main.xml").readText()
         val entry = Regex("""android:id="@\+id/commands"[\s\S]*?android:contentDescription="([^"]*)""")
             .find(layout)?.groupValues?.get(1)
-        assertEquals("Commands", entry)
+        assertEquals("@string/hv_commands", entry)
+        assertEquals("Commands", TestStrings.resolve(entry!!))
         assertTrue(File("src/main/java/com/hermesvox/MainActivity.kt").readText()
             .contains("contentDescription = CommandGlyph.contentDescription(icon)"))
     }
