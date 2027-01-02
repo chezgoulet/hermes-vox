@@ -29,6 +29,8 @@ class CommandCautionRemovedTest {
             .toList()
 
     /** The exact sentences the owner removed. */
+    private val copy = TestStrings.copy("en")
+
     private val removed = listOf(
         "The screen's copy cannot be brought back",
         "This thread cannot be brought back",
@@ -56,11 +58,11 @@ class CommandCautionRemovedTest {
         // Name and effect only: no cost, no risk, nothing drawn under the effect line.
         for (name in listOf("/clear", "/new")) {
             val c = CommandCatalog.find(name)!!
-            assertNull("$name still states what it costs", c.cost)
-            assertTrue("$name lost its effect line", c.effect.isNotBlank())
+            assertNull("$name still states what it costs", copy.cost(c))
+            assertTrue("$name lost its effect line", copy.effect(c).isNotBlank())
             // What the sheet and /help print: the name, its aliases and the effect, nothing more.
             assertFalse("$name's help line carries the caution",
-                CommandCatalog.helpText().contains("brought back", ignoreCase = true))
+                CommandCatalog.helpText(copy).contains("brought back", ignoreCase = true))
         }
     }
 }

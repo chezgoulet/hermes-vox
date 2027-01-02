@@ -120,8 +120,8 @@ class SettingsActivity : AppCompatActivity() {
         else -> scope
     }
 
-    /** Test-pinned static layout labels keep their English literals in XML; the screen shows
-     *  the resolved app language here so a French or Spanish screen never shows them bare. */
+    /** Rebind the section labels and look titles from resources so the selected app
+     *  language is always applied, even before any dynamic value refresh. */
     private fun localizePinnedLabels() {
         fun set(id: Int, res: Int) { findViewById<TextView>(id)?.text = getString(res) }
         set(R.id.title_grp_speech, R.string.hv_settings_hearing)

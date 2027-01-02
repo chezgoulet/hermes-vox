@@ -115,14 +115,15 @@ class LookControlsTest {
             // The static layout text is the default reading, so an unopened screen cannot
             // advertise a value or a range the control does not have.
             assertEquals("${c.value} disagrees with the table", c.labelAt(c.progressOf(c.default)),
-                value.getAttribute("android:text"))
+                TestStrings.resolve(value.getAttribute("android:text")))
             // One reset action per control, beside its title.
             val resets = elements(row).mapNotNull { it.id() }.filter { it == LookControls.resetName(c.seek) }.toList()
             assertEquals("${c.title} has no single reset action", 1, resets.size)
             assertNotNull("the reset action for ${c.title} is not in the layout", ids[LookControls.resetName(c.seek)])
             // The row's title is what the hint table is keyed on, so it must be the table's.
             assertNotNull("${c.title}'s row title drifted from the table",
-                elements(row).firstOrNull { it.tagName == "TextView" && it.getAttribute("android:text") == c.title })
+                elements(row).firstOrNull { it.tagName == "TextView" &&
+                    TestStrings.resolve(it.getAttribute("android:text")) == c.title })
             assertTrue("${c.title} has no one-line statement", c.hint.isNotBlank())
         }
     }

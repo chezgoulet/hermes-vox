@@ -157,12 +157,13 @@ class ShareSurfaceTest {
 
     @Test fun theShareRowIsAnArtifactActionNotASlashCommand() {
         val row = CommandCatalog.SHARE
-        assertEquals("Share with agent", row.name)
+        val copy = TestStrings.copy("en")
+        assertEquals("Share with agent", copy.title(row))
+        assertEquals("share", row.name)
         assertFalse("a row outside the command catalogue", CommandCatalog.ALL.contains(row))
         assertEquals(CommandCatalog.Category.CHOOSE, row.category)
         assertEquals(CommandMotion.Verb.PULSE, CommandMotion.verbFor(row.category))
-        assertEquals(row, CommandCatalog.find("share with agent"))
-        assertEquals(row, CommandCatalog.find("Share with agent"))
+        assertEquals(row, CommandCatalog.find("share"))
         // It is findable by what a person wants, not only by its name.
         assertTrue(CommandCatalog.search("share").contains(row))
         assertTrue(CommandCatalog.search("clipboard").contains(row))

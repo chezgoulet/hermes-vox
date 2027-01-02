@@ -221,7 +221,8 @@ class SettingsAlphaBlockTest {
     fun theAssistantRowIsAnInstructionAndItsOldNameIsGone() {
         val row = elements().first { it.id() == "row_grp_assistant" }
         val title = row.getElementsByTagName("TextView").item(0) as Element
-        assertEquals("Set Digital Assistant to Hermes Vox", title.getAttribute("android:text"))
+        assertEquals("@string/hv_settings_assistant", title.getAttribute("android:text"))
+        assertEquals("Set Digital Assistant to Hermes Vox", TestStrings.resolve(title.getAttribute("android:text")))
 
         val old = "Be the phone's assistant"
         val surfaces = File("src/main").walkTopDown()

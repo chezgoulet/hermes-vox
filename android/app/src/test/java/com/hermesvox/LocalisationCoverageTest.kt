@@ -51,38 +51,51 @@ class LocalisationCoverageTest {
         }
     }
 
-    @Test fun covered_layouts_reference_only_present_resources_and_keep_only_pinned_literals() {
+    @Test fun covered_layouts_reference_only_present_resources_and_no_longer_keep_visible_literals() {
         val all = strings("values").keys
         val fr = strings("values-fr").keys
         val es = strings("values-es").keys
-        // The test-pinned static labels (tests read the XML attribute verbatim); Settings
-        // localises them at bind time from resources. Kept deliberately narrow.
-        val pinned = setOf(
-            "Hearing", "Voice &amp; sounds", "Presence", "Appearance", "Being",
-            "Set Digital Assistant to Hermes Vox", "Command icon", "Clanker",
-            "Keep presence warm while charging", "Commands", "00:00",
-            "Density", "Speed", "Trail", "Hue", "Motion energy", "Glow / bloom",
-            "100 % · 30–100 %", "1.0× · 0.5–1.8 ×", "0° · −180° … 180°",
-            "1.0× · 0.5–1.6 ×", "1.0× · 0.4–1.6 ×", "the category's · 0–90 %",
-        )
-        for (name in listOf(
-            "activity_main.xml", "activity_settings.xml", "activity_models.xml",
-            "activity_onboarding.xml", "model_item.xml", "model_group_header.xml",
-            "mtls_certificate.xml", "dialog_entity.xml")) {
-            val layout = File(res, "layout/$name").readText()
+        val layouts = File(res, "layout").listFiles { f -> f.name.endsWith(".xml") }!!.sortedBy { it.name }
+        assertTrue("no layout files scanned", layouts.size >= 8)
+        for (file in layouts) {
+            val name = file.name
+            val layout = file.readText()
             val refs = Regex("""@string/([A-Za-z0-9_]+)""").findAll(layout).map { it.groupValues[1] }
             for (r in refs) {
                 assertTrue("$name references missing $r", r in all)
                 assertTrue("$name: $r has no French resource", r in fr)
                 assertTrue("$name: $r has no Spanish resource", r in es)
             }
+            // Symbols, punctuation and numeric runtime defaults may stay literal; any
+            // visible word must come from a string resource.
             val literals = Regex("""android:(?:text|hint|contentDescription)="([^"]*)"""").findAll(layout)
                 .map { it.groupValues[1] }
                 .filter { it.isNotBlank() && !it.startsWith("@") && it.any { c -> c.isLetter() } }
                 .toList()
             for (lit in literals) {
-                assertTrue("$name still has an extracted-away literal: $lit", lit in pinned)
+                assertTrue("$name still has a hardcoded visible word: $lit", false)
             }
+        }
+    }
+
+    @Test fun no_resource_or_layout_keeps_a_double_escaped_ampersand() {
+        val files = File("src/main").walkTopDown()
+            .filter { it.isFile && it.extension == "xml" }
+            .toList()
+        assertTrue("no XML resources scanned", files.size >= 20)
+        for (f in files) {
+            assertTrue("${f.path} still has &amp;amp;", !f.readText().contains("&amp;amp;"))
+        }
+    }
+
+    @Test fun french_uses_parametres_not_reglages_for_the_app_settings_screen() {
+        val fr = strings("values-fr")
+        assertEquals("Paramètres", fr.getValue("hv_ui_settings"))
+        assertEquals("Paramètres", fr.getValue("hv_settings_title"))
+        assertTrue(fr.getValue("hv_ui_android_s_digital_assistant_settings").contains("Paramètres"))
+        assertEquals("Paramètres rétablis", fr.getValue("hv_settings_alerts"))
+        for ((key, value) in fr) {
+            assertFalse("fr:$key still says Réglages", value.contains("Réglages"))
         }
     }
 

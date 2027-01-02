@@ -93,7 +93,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:id="@+id/title_grp_speech"
-                        android:text="Hearing"
+                        android:text="@string/hv_settings_hearing"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_speech_grpval"
@@ -132,7 +132,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:id="@+id/title_grp_tts"
-                        android:text="Voice &amp; sounds"
+                        android:text="@string/hv_settings_voice_sounds"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_tts_grpval"
@@ -152,7 +152,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:id="@+id/title_grp_visuals"
-                        android:text="Appearance"
+                        android:text="@string/hv_settings_appearance"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_visuals_grpval"
@@ -175,7 +175,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:id="@+id/title_grp_assistant"
-                        android:text="Set Digital Assistant to Hermes Vox"
+                        android:text="@string/hv_settings_assistant"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_assistant_grpval"
@@ -233,7 +233,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:id="@+id/title_grp_presence"
-                        android:text="Presence"
+                        android:text="@string/hv_settings_presence"
                         style="@style/HvRowTitle" />
                     <TextView
                         android:id="@+id/set_presence_grpval"
@@ -1468,7 +1468,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:id="@+id/title_presence_enabled"
-                        android:text="Presence"
+                        android:text="@string/hv_settings_presence"
                         style="@style/HvRowTitle" />
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/sw_presence_enabled"
@@ -1524,7 +1524,7 @@
                             android:id="@+id/title_presence_warm_charging"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Keep presence warm while charging"
+                            android:text="@string/hv_s_presence_warm_title"
                             style="@style/HvRowTitle" />
                         <TextView
                             android:id="@+id/set_presence_warm_charging"
@@ -1860,7 +1860,7 @@
                         android:id="@+id/set_layout_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Being"
+                        android:text="@string/hv_s_layout_being"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -1875,7 +1875,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:id="@+id/title_command_icon"
-                        android:text="Command icon"
+                        android:text="@string/hv_settings_command_icon"
                         style="@style/HvRowTitle" />
                     <!-- The choice is made by looking: the row shows the glyph it means,
                          drawn at the row's own size in the theme's ink, then its name. -->
@@ -1889,7 +1889,7 @@
                         android:id="@+id/set_command_icon_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Clanker"
+                        android:text="@string/hv_cmd_icon_clanker"
                         style="@style/HvRowValue" />
                 </LinearLayout>
 
@@ -1927,7 +1927,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:accessibilityHeading="true"
-                    android:text="Being" />
+                    android:text="@string/hv_settings_being" />
                 <!-- #225: the look is judged where it is made — a live being, drawn by the
                      same code as the main screen, cycling through its states. -->
                 <com.hermesvox.AvatarView
@@ -2051,7 +2051,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:id="@+id/title_visual_energy"
-                            android:text="Motion energy"
+                            android:text="@string/hv_look_energy_title"
                             style="@style/HvRowTitle" />
                         <TextView
                             android:id="@+id/set_reset_visual_energy"
@@ -2067,7 +2067,7 @@
                         android:id="@+id/set_visual_energy_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="1.0× · 0.5–1.6 ×"
+                        android:text="@string/hv_look_energy_default"
                         style="@style/HvRowValue" />
                     <SeekBar
                         android:id="@+id/set_seek_visual_energy"
@@ -2092,7 +2092,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:id="@+id/title_visual_glow"
-                            android:text="Glow / bloom"
+                            android:text="@string/hv_look_glow_title"
                             style="@style/HvRowTitle" />
                         <TextView
                             android:id="@+id/set_reset_visual_glow"
@@ -2108,7 +2108,7 @@
                         android:id="@+id/set_visual_glow_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="1.0× · 0.4–1.6 ×"
+                        android:text="@string/hv_look_glow_default"
                         style="@style/HvRowValue" />
                     <SeekBar
                         android:id="@+id/set_seek_visual_glow"
@@ -2133,7 +2133,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:id="@+id/title_visual_density"
-                            android:text="Density"
+                            android:text="@string/hv_look_density_title"
                             style="@style/HvRowTitle" />
                         <TextView
                             android:id="@+id/set_reset_visual_density"
@@ -2149,7 +2149,7 @@
                         android:id="@+id/set_visual_density_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="100 % · 30–100 %"
+                        android:text="@string/hv_look_density_default"
                         style="@style/HvRowValue" />
                     <SeekBar
                         android:id="@+id/set_seek_visual_density"
@@ -2174,7 +2174,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:id="@+id/title_visual_speed"
-                            android:text="Speed"
+                            android:text="@string/hv_look_speed_title"
                             style="@style/HvRowTitle" />
                         <TextView
                             android:id="@+id/set_reset_visual_speed"
@@ -2190,7 +2190,7 @@
                         android:id="@+id/set_visual_speed_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="1.0× · 0.5–1.8 ×"
+                        android:text="@string/hv_look_speed_default"
                         style="@style/HvRowValue" />
                     <SeekBar
                         android:id="@+id/set_seek_visual_speed"
@@ -2215,7 +2215,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:id="@+id/title_visual_trail"
-                            android:text="Trail"
+                            android:text="@string/hv_look_trail_title"
                             style="@style/HvRowTitle" />
                         <TextView
                             android:id="@+id/set_reset_visual_trail"
@@ -2231,7 +2231,7 @@
                         android:id="@+id/set_visual_trail_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="the category's · 0–90 %"
+                        android:text="@string/hv_look_trail_default_value"
                         style="@style/HvRowValue" />
                     <SeekBar
                         android:id="@+id/set_seek_visual_trail"
@@ -2256,7 +2256,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:id="@+id/title_visual_hue"
-                            android:text="Hue"
+                            android:text="@string/hv_look_hue_title"
                             style="@style/HvRowTitle" />
                         <TextView
                             android:id="@+id/set_reset_visual_hue"
@@ -2272,7 +2272,7 @@
                         android:id="@+id/set_visual_hue_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="0° · −180° … 180°"
+                        android:text="@string/hv_look_hue_default"
                         style="@style/HvRowValue" />
                     <SeekBar
                         android:id="@+id/set_seek_visual_hue"

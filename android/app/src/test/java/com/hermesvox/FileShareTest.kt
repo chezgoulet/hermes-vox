@@ -63,9 +63,26 @@ class FileShareTest {
             s.getOutputStream().write("GET /$token HTTP/1.1\r\nHost: h\r\n\r\n".toByteArray())
             s.getOutputStream().flush()
             val input = BufferedInputStream(s.getInputStream())
-            val line = generateSequence { input.read() }.takeWhile { it >= 0 && it != '\n'.code }
-                .map { it.toChar() }.joinToString("")
-            line.split(' ').getOrNull(1)?.toIntOrNull() ?: -1
+            fun line(): String =
+                generateSequence { input.read() }.takeWhile { it >= 0 && it != '\n'.code }
+                    .map { it.toChar() }.joinToString("").trimEnd('\r')
+            val code = line().split(' ').getOrNull(1)?.toIntOrNull() ?: -1
+            var length = 0
+            while (true) {
+                val header = line()
+                if (header.isEmpty()) break
+                if (header.lowercase().startsWith("content-length:")) {
+                    length = header.substringAfter(':').trim().toIntOrNull() ?: 0
+                }
+            }
+            var left = length
+            val buf = ByteArray(4096)
+            while (left > 0) {
+                val n = input.read(buf, 0, minOf(buf.size, left))
+                if (n < 0) break
+                left -= n
+            }
+            code
         }
 
     // ---- the offer ----

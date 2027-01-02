@@ -3622,7 +3622,7 @@ open class MainActivity : AppCompatActivity() {
     private fun showHelpCard() {
         androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle(R.string.hv_commands)
-            .setMessage(CommandCatalog.helpText())   // #226: written from the catalogue, never out of step
+            .setMessage(CommandCatalog.helpText(CommandCopyAndroid.from(this)))   // #226: written from the catalogue, never out of step
             .setPositiveButton(R.string.hv_ok, null).show()
     }
 

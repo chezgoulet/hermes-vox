@@ -64,8 +64,10 @@ class CommandIconSettingTest {
         // The row's own words.
         val title = elements(row).mapNotNull { e ->
             e.getAttribute("android:text").takeIf { it.isNotBlank() }
-        }.toList()
+        }.map { TestStrings.resolve(it) }.toList()
         assertTrue("the row is called what it is: $title", "Command icon" in title)
+        assertTrue("the row title is a string resource",
+            elements(row).any { it.getAttribute("android:text") == "@string/hv_settings_command_icon" })
     }
 
     @Test fun theRowShowsTheChosenGlyphDrawnLiveWithItsName() {
@@ -80,7 +82,8 @@ class CommandIconSettingTest {
             ?: error("set_command_icon_val is missing")
         assertTrue(value.getAttribute("android:layout_width").isNotBlank())
         // Shipped default in the layout agrees with the code's default.
-        assertEquals(CommandGlyph.DEFAULT.label, value.getAttribute("android:text"))
+        assertEquals("@string/hv_cmd_icon_clanker", value.getAttribute("android:text"))
+        assertEquals(CommandGlyph.DEFAULT.label, TestStrings.resolve(value.getAttribute("android:text")))
     }
 
     @Test fun theRowSaysWhatItChanges() {

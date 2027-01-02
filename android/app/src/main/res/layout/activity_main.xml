@@ -269,6 +269,6 @@
             android:background="@drawable/bg_button_ghost"
             android:padding="12dp"
             android:scaleType="fitCenter"
-            android:contentDescription="Commands" />
+            android:contentDescription="@string/hv_commands" />
     </LinearLayout>
 </LinearLayout>

@@ -125,8 +125,18 @@ class SettingsHintsTest {
     }
 
     @Test fun theSectionsAreNamedByWhatTheUserChanges() {
-        for (t in listOf("Hearing", "Voice &amp; sounds", "Presence", "Appearance", "Being"))
-            assertTrue(t, layout.contains("android:text=\"$t\""))
+        val en = TestStrings.table("values")
+        for ((key, text) in listOf(
+            "hv_settings_hearing" to "Hearing",
+            "hv_settings_voice_sounds" to "Voice & sounds",
+            "hv_settings_presence" to "Presence",
+            "hv_settings_appearance" to "Appearance",
+            "hv_settings_being" to "Being",
+        )) {
+            assertEquals(text, en[key])
+            assertTrue("$key is not referenced by the layout",
+                layout.contains("android:text=\"@string/$key\""))
+        }
         assertTrue(!layout.contains("android:text=\"Visuals\""))
         assertTrue(!layout.contains("android:text=\"Spoken replies\""))
     }

@@ -99,8 +99,8 @@ class AlphaGateTest {
             CommandCatalog.commands().any { it.name == Sessions.COMMAND })
         // It is still the last-but-one row of the conversation group, beside /new.
         val c = CommandCatalog.find("/sessions")!!
-        assertEquals("This conversation", c.group.label)
-        assertNull("nothing is lost, so there is no cost line", c.cost)
+        assertEquals("This conversation", TestStrings.copy("en").groupLabel(c.group))
+        assertNull("nothing is lost, so there is no cost line", TestStrings.copy("en").cost(c))
     }
 
     @Test fun quiet_calls_is_not_an_alpha_set_any_more() {        val gate = File(src, "AlphaGate.kt").readText()
