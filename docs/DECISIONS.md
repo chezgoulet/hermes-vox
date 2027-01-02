@@ -1728,3 +1728,22 @@ integrations. A user who configures their own Hermes gateway to use cloud APIs f
 supported configuration and the app can support it completely: the provider configuration lives on
 the user's gateway, not in the app. The boundary is where the plumbing is configured, not whether a
 cloud backend is behind it.
+
+## D72 — 0.12 carries the milestone issues and the Voxolotl API gaps
+
+Set 2027-01-02, by the owner.
+
+**The decision.** The issues carried by `milestone/0.12` — `#608`, `#562`, `#376`, `#326`, `#281`,
+`#230`, and the moved `#404`, `#405`, `#569` — and the API issues `#679`–`#686` from the Voxolotl
+design review are all in 0.12. `#685` is an upstream ask with the app fallback kept; `#686` is API
+support now with the R3 turn-taking UI in 0.13; no second-backend abstraction is built yet.
+
+**Concerns carried into 0.12.** The long-form listening report in Discussion `#630` / issue `#635`
+(and `#202`) is re-checked in the spoken baseline and owner listening pass; the unanswered
+battery/defaults question in Discussion `#369` goes through `#405`/`#230`/`#562`; noisy-environment
+reports went to `#326`; the open real-time channel question (`#677`) remains a community decision,
+not a release unit.
+
+**Why.** `ROADMAP.md`'s 0.12.0 row named only the latency units, the new name and `#608`; recording
+the full milestone and the design-review API gaps gives 0.12 one complete, honest scope. The
+one-client step is the foundation for a later second backend, not that abstraction itself.
