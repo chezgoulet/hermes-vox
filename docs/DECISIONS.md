@@ -1717,6 +1717,7 @@ Set 2027-01-02, by the owner.
 **The decision.** Cloud voice providers are not pursued in Vox's speech layer. The project's focus and
 goal is to do as much of the voice layer on-device as possible — the value proposition for self-hosters
 offloading a layer of processing from their home lab to the phone they already carry. The path is the
-per-provider on-device profiles of D63 (`#651`), not one global chunk setting. A user's system TTS
-engine may resolve to a network voice on their handset; that is the user's own choice and no rule is
-added against it.
+per-provider on-device profiles of D63 (`#651`), not one global chunk setting. This narrows the
+"any cloud engine gets its own profile" phrasing of `#651`'s scope item 2: no cloud voice provider is
+planned. A user's system TTS engine may resolve to a network voice on their handset; that is the
+user's own choice and no rule is added against it.
