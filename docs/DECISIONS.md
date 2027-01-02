@@ -1710,7 +1710,7 @@ screen shows the axis as Speech playback speed (0.1 steps, per profile, label an
 follow the formatted value), resyncs it when a Delivery preset is picked, and previews the
 chosen voice on slider release or a non-touch adjustment.
 
-## D71 — Cloud voice providers are out of scope; on-device per-provider profiles are the path
+## D71 — Cloud voice providers are out of scope; on-device per-provider profiles are the path (amended 2027-01-02)
 
 Set 2027-01-02, by the owner.
 
@@ -1721,3 +1721,10 @@ per-provider on-device profiles of D63 (`#651`), not one global chunk setting. T
 "any cloud engine gets its own profile" phrasing of `#651`'s scope item 2: no cloud voice provider is
 planned. A user's system TTS engine may resolve to a network voice on their handset; that is the
 user's own choice and no rule is added against it.
+
+**Amended 2027-01-02 (owner clarification).** What is out of scope is the **app configuring a direct
+connection to a cloud provider** — app-held provider credentials and app-side cloud voice
+integrations. A user who configures their own Hermes gateway to use cloud APIs for voice is a
+supported configuration and the app can support it completely: the provider configuration lives on
+the user's gateway, not in the app. The boundary is where the plumbing is configured, not whether a
+cloud backend is behind it.

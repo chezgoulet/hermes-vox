@@ -94,10 +94,13 @@ little while so the chunker has to grow its target and settle a sentence seam be
 
 ## 6. What this contributes to the per-provider profile work
 
-Owner ruling 2026-01-02 (D71): cloud voice providers are out of scope. The value proposition is
-offloading as much of the voice layer as possible to the phone; the path is per-provider on-device
-profiles, not one global number. A user's system TTS voice may resolve to a cloud voice on their
-handset; that is the user's choice.
+Owner ruling 2026-01-02 (D71, amended same day): the app does not configure direct connections to
+cloud providers (no app-held provider credentials, no app-side cloud voice integration). A user whose
+own Hermes instance is configured to use cloud APIs for voice is supported completely — the provider
+configuration lives on the gateway, not in the app. The value proposition for Vox's own speech layer
+is offloading as much of it as possible to the phone, through per-provider on-device profiles rather
+than one global number. A user's system TTS voice may resolve to a cloud voice on their handset;
+that is the user's choice.
 
 Against `#651` (milestone/0.11), `#653` (Piper restore) and the 0.12 roadmap units:
 
