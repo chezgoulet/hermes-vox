@@ -30,7 +30,7 @@
 - id: presence-cost-stated
   says: "about 3 GB of memory"
   doc: docs/PRESENCE.md
-  file: android/app/src/main/java/com/hermesvox/AlphaGate.kt
+  file: android/app/src/main/res/values/strings.xml
   match: 'While a call is live it holds about 3 GB of memory\.'
 
 - id: alpha-gate-off-by-default

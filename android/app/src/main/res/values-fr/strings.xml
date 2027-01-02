@@ -796,4 +796,18 @@
     <string name="hv_look_speed_default">1,0× · 0,5–1,8 ×</string>
     <string name="hv_look_trail_default_value">la catégorie · 0–90 %</string>
     <string name="hv_look_hue_default">0° · −180° … 180°</string>
+    <string name="hv_alpha_title">FONCTIONS ALPHA</string>
+    <string name="hv_alpha_close">Fermer les fonctions alpha</string>
+    <string name="hv_alpha_intro">Des fonctions inachevées, pour les testeurs. Présence reste désactivée jusqu’à ce que vous la sélectionniez, et désactiver Fonctions alpha l’arrête. L’écoute continue et la prise de tour sont ses réglages dans Écoute.</string>
+    <string name="hv_alpha_switch_cd">Activer ou désactiver %1$s</string>
+    <string name="hv_alpha_set_presence_label">Présence</string>
+    <string name="hv_alpha_set_presence_blurb">L’être sur le téléphone : il dit ses propres courtes répliques pendant que votre agent travaille, avec la voix de votre agent. Il peut regarder ce que fait le téléphone ; il n’agit pas sur le téléphone. L’écoute continue et la prise de tour sont ses réglages dans Écoute ; l’écoute continue coûte environ 300 Mo de mémoire en plus pendant un appel. Nécessite son modèle embarqué (environ 2,6 Go) et un téléphone de 8 Go de mémoire. Pendant un appel actif, il occupe environ 3 Go de mémoire. Inachevé, et honnête à ce sujet.</string>
+    <string name="hv_hw_where">Paramètres → Fonctions alpha → Présence</string>
+    <string name="hv_hw_advice_carries">Ce téléphone atteint le seuil de Présence : %1$d Go de mémoire, %2$s Go libres au premier lancement. Elle reste désactivée jusqu’à ce que vous la sélectionniez.</string>
+    <string name="hv_hw_advice_below_bar">Ce téléphone a %1$d Go de mémoire ; Présence en demande %2$d. Vous pouvez quand même la sélectionner pour essayer.</string>
+    <string name="hv_hw_advice_low_free">Seulement %1$s Go étaient libres au premier lancement ; Présence en demande environ %2$d. Vous pouvez quand même la sélectionner pour essayer.</string>
+    <string name="hv_hw_advice_load_failed">Présence n’a pas pu démarrer sur ce téléphone lors de son premier appel, elle a donc été désactivée. Sélectionnez-la de nouveau pour réessayer.</string>
+    <string name="hv_hw_first_run_below_bar">· Présence — la voix de l’être sur votre téléphone — reste désactivée : ce téléphone a %1$d Go de mémoire et Présence en demande %2$d. Pour essayer quand même : %3$s.</string>
+    <string name="hv_hw_first_run_low_free">· Présence — la voix de l’être sur votre téléphone — reste désactivée : seulement %1$s Go étaient libres et il en faut environ %2$d. Pour essayer quand même : %3$s.</string>
+    <string name="hv_hw_first_run_default">· Présence — la voix de l’être sur votre téléphone. C’est inachevé (alpha), donc elle reste désactivée jusqu’à ce que vous l’activiez : %1$s.</string>
 </resources>

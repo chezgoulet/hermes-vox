@@ -264,7 +264,8 @@ class SettingsActivity : AppCompatActivity() {
 
     /** The hardware check's advice for a set, shown in the panel (#403). Null when there is none. */
     private fun alphaAdvice(set: AlphaGate.FeatureSet): String? = when (set) {
-        AlphaGate.FeatureSet.PRESENCE -> HardwareCheck.advice(HardwareCheck.store(prefs))
+        AlphaGate.FeatureSet.PRESENCE -> HardwareCheck.advice(
+            HardwareCheck.store(prefs), AppLocale.current(this, prefs), HardwareCheck.copy(this))
         else -> null
     }
 

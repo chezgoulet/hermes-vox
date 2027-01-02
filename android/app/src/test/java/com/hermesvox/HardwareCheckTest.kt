@@ -13,6 +13,16 @@ import org.junit.Test
  */
 class HardwareCheckTest {
 
+    private fun copy(locale: String = "en") = HardwareCheck.Copy { key ->
+        TestStrings.value(locale, key)
+    }
+
+    private fun advice(s: HardwareCheck.Store, locale: String = "en") =
+        HardwareCheck.advice(s, locale, copy(locale))
+
+    private fun firstRunLine(s: HardwareCheck.Store, locale: String = "en") =
+        HardwareCheck.firstRunLine(s, locale, copy(locale))
+
     private class Fake(val m: MutableMap<String, Any> = HashMap()) : HardwareCheck.Store {
         override fun contains(key: String) = m.containsKey(key)
         override fun getLong(key: String) = (m[key] as? Long) ?: -1L
@@ -38,7 +48,7 @@ class HardwareCheckTest {
 
     @Test fun an_unmeasured_phone_gives_no_advice() {
         assertEquals(HardwareCheck.Verdict.UNKNOWN, HardwareCheck.verdict(Fake()))
-        assertNull(HardwareCheck.advice(Fake()))
+        assertNull(advice(Fake()))
     }
 
     @Test fun stage_one_runs_once() {
@@ -58,19 +68,19 @@ class HardwareCheckTest {
 
     @Test fun a_phone_under_the_bar_is_told_why_and_where_to_turn_it_on() {
         val s = Fake().also { HardwareCheck.runOnce(it, 5_600, 3_000) }
-        val first = HardwareCheck.firstRunLine(s)
+        val first = firstRunLine(s)
         assertTrue(first, first.contains("stays off"))
         assertTrue(first, first.contains("6 GB") && first.contains("8 GB"))
-        assertTrue(first, first.contains(HardwareCheck.WHERE))
-        assertTrue(HardwareCheck.advice(s)!!.contains("needs 8 GB"))
+        assertTrue(first, first.contains(copy("en").where()))
+        assertTrue(advice(s)!!.contains("needs 8 GB"))
     }
 
     @Test fun a_phone_over_the_bar_is_advised_and_still_off() {
         val s = Fake().also { HardwareCheck.runOnce(it, 7_680, 4_096) }
-        val advice = HardwareCheck.advice(s)!!
-        assertTrue(advice, advice.contains("meets Presence's bar"))
-        assertTrue(advice, advice.contains("off until you select it"))
-        assertTrue(HardwareCheck.firstRunLine(s).contains("off until you turn it on"))
+        val line = advice(s)!!
+        assertTrue(line, line.contains("meets Presence's bar"))
+        assertTrue(line, line.contains("off until you select it"))
+        assertTrue(firstRunLine(s).contains("off until you turn it on"))
     }
 
     @Test fun a_failed_first_load_demotes_the_selection_and_says_so() {
@@ -79,7 +89,7 @@ class HardwareCheckTest {
         assertTrue(HardwareCheck.noteFirstLoad(s, ok = false))
         assertEquals(false, s.m[AlphaGate.FeatureSet.PRESENCE.key])
         assertEquals(HardwareCheck.Verdict.LOAD_FAILED, HardwareCheck.verdict(s))
-        assertTrue(HardwareCheck.advice(s)!!.contains("turned off"))
+        assertTrue(advice(s)!!.contains("turned off"))
     }
 
     @Test fun only_the_first_load_is_the_check() {
