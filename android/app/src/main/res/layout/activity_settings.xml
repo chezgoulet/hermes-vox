@@ -1197,19 +1197,42 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
-                    <TextView
-                        android:id="@+id/set_speech_rate_title"
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:labelFor="@+id/set_seek_speech_rate"
-                        android:text="@string/hv_ui_speech_rate"
-                        style="@style/HvRowTitle" />
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+                        <TextView
+                            android:id="@+id/set_speech_rate_title"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:labelFor="@+id/set_seek_speech_rate"
+                            android:text="@string/hv_ui_speech_rate"
+                            style="@style/HvRowTitle" />
+                        <TextView
+                            android:id="@+id/set_reset_speech_rate"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:paddingStart="12dp"
+                            android:paddingTop="8dp"
+                            android:paddingBottom="8dp"
+                            android:focusable="true"
+                            android:text="@string/hv_ui_reset"
+                            android:contentDescription="@string/hv_s_speech_rate_reset_a11y"
+                            style="@style/HvRowAction" />
+                    </LinearLayout>
                     <TextView
                         android:id="@+id/set_speech_rate_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/hv_s_speech_rate_default"
                         style="@style/HvRowValue" />
+                    <com.hermesvox.SpeechRateScaleView
+                        android:id="@+id/set_speech_rate_scale"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:importantForAccessibility="no" />
                     <SeekBar
                         android:id="@+id/set_seek_speech_rate"
                         android:layout_width="match_parent"

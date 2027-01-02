@@ -758,7 +758,12 @@
     <string name="hv_s_speech_rate_default">1,0× · 0,7–2,0 ×</string>
     <string name="hv_s_speech_rate_label">%1$s · %2$s</string>
     <string name="hv_s_speech_rate_range">0,7–2,0 ×</string>
-    <string name="hv_s_speech_rate_a11y">Velocidad de lectura de voz: %1$s</string>
+    <string name="hv_s_speech_rate_a11y">Velocidad de lectura de voz: %1$s; valor predeterminado %2$s</string>
+    <string name="hv_s_speech_rate_default_value">1,0×</string>
+    <string name="hv_s_speech_rate_default_mark">por defecto %1$s</string>
+    <string name="hv_s_speech_rate_min">0,7×</string>
+    <string name="hv_s_speech_rate_max">2,0×</string>
+    <string name="hv_s_speech_rate_reset_a11y">Restablecer la velocidad de lectura de voz al valor predeterminado 1,0×</string>
     <string name="hv_hint_row_speech_rate">Velocidad de la voz; el tono también la mueve</string>
     <string name="hv_cmd_sheet_title">COMANDOS</string>
     <string name="hv_cmd_close">Cerrar comandos</string>

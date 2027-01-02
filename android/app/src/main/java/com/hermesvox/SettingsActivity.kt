@@ -2803,6 +2803,7 @@ class SettingsActivity : AppCompatActivity() {
      * voice on release or a non-touch adjustment. Displayed value = stored float = effective at WARM.
      */
     private fun bindSpeechRate() {
+        val reset = findViewById<TextView>(R.id.set_reset_speech_rate)
         speechRateBinding = bindRangedSeekBar(
             R.id.set_seek_speech_rate, R.id.set_speech_rate_val, SpeechRate.PREF, SpeechRate.DEFAULT,
             SpeechRateControl.STEPS,
@@ -2810,12 +2811,28 @@ class SettingsActivity : AppCompatActivity() {
             read = { SpeechRate.resolve(storedSpeechRate(this), currentVoiceRegister(this)) },
             onShown = { rate ->
                 findViewById<SeekBar>(R.id.set_seek_speech_rate)?.contentDescription =
-                    getString(R.string.hv_s_speech_rate_a11y, speechRateLine(rate))
+                    getString(
+                        R.string.hv_s_speech_rate_a11y,
+                        speechRateLine(rate),
+                        speechRateLabel(SpeechRate.DEFAULT),
+                    )
+                reset?.let { r ->
+                    val atDefault = SpeechRateControl.progressOf(rate) == SpeechRateControl.DEFAULT_PROGRESS
+                    r.visibility = View.VISIBLE
+                    r.isEnabled = !atDefault
+                    r.isClickable = !atDefault
+                    r.alpha = if (atDefault) 0.35f else 1f
+                }
             },
             toProgress = SpeechRateControl::progressOf,
             fromProgress = SpeechRateControl::rateAt,
             fmt = { rate -> speechRateLine(rate) },
         )
+        reset?.setOnClickListener {
+            prefs.edit().putFloat(SpeechRate.PREF, SpeechRate.DEFAULT).apply()
+            speechRateBinding?.sync()
+            previewVoice()
+        }
     }
 
     private fun speechRateLabel(rate: Float): String =
