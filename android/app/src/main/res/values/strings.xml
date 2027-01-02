@@ -758,6 +758,11 @@
     <string name="hv_s_speech_rate_default">1.0× · 0.7–2.0 ×</string>
     <string name="hv_s_speech_rate_label">%1$s · %2$s</string>
     <string name="hv_s_speech_rate_range">0.7–2.0 ×</string>
-    <string name="hv_s_speech_rate_a11y">Speech playback speed: %1$s</string>
+    <string name="hv_s_speech_rate_a11y">Speech playback speed: %1$s; default %2$s</string>
+    <string name="hv_s_speech_rate_default_value">1.0×</string>
+    <string name="hv_s_speech_rate_default_mark">default %1$s</string>
+    <string name="hv_s_speech_rate_min">0.7×</string>
+    <string name="hv_s_speech_rate_max">2.0×</string>
+    <string name="hv_s_speech_rate_reset_a11y">Reset speech playback speed to 1.0× default</string>
     <string name="hv_hint_row_speech_rate">How fast the voice speaks; Delivery presets move it</string>
 </resources>

@@ -76,6 +76,81 @@ class SpeechRateUiTest {
         assertTrue(ordered.indexOf("row_speech_rate") < ordered.indexOf("row_tts_speaker"))
     }
 
+    @Test fun theScaleDrawsTicksAndPlacesTheDefaultAtItsTrueOnePointZeroPosition() {
+        ids["row_speech_rate"] ?: error("row_speech_rate is missing")
+        val scale = ids["set_speech_rate_scale"] ?: error("set_speech_rate_scale is missing")
+        assertTrue("the rate scale is inside the speech row", inside(scale, "row_speech_rate"))
+        assertEquals("com.hermesvox.SpeechRateScaleView", scale.tagName)
+        assertEquals("match_parent", scale.getAttribute("android:layout_width"))
+        assertEquals("the scale is visual; the SeekBar owns accessibility",
+            "no", scale.getAttribute("android:importantForAccessibility"))
+
+        assertEquals("1.0× is step 3, not the 6.5 midpoint", 3, SpeechRateControl.DEFAULT_PROGRESS)
+        assertEquals(3f / 13f, SpeechRateControl.DEFAULT_FRACTION, 1e-6f)
+        assertTrue("the default fraction must not be the midpoint",
+            kotlin.math.abs(SpeechRateControl.DEFAULT_FRACTION - 0.5f) > 0.2f)
+        assertEquals(SpeechRate.DEFAULT, SpeechRateControl.rateAt(SpeechRateControl.DEFAULT_PROGRESS))
+        assertEquals(0f, SpeechRateControl.fractionOf(0), 0f)
+        assertEquals(1f, SpeechRateControl.fractionOf(SpeechRateControl.STEPS), 0f)
+
+        val scaleSource = File("src/main/java/com/hermesvox/SpeechRateScaleView.kt").readText()
+        assertTrue("the track is a gradient", scaleSource.contains("LinearGradient"))
+        assertTrue("ticks are drawn for every step",
+            scaleSource.contains("for (i in 0..SpeechRateControl.STEPS)") &&
+                scaleSource.contains("canvas.drawLine("))
+        assertTrue("the default tick is distinguished at its real position",
+            scaleSource.contains("i == SpeechRateControl.DEFAULT_PROGRESS") &&
+                scaleSource.contains("defaultTickPaint"))
+        assertTrue("the default tick is labelled",
+            scaleSource.contains("R.string.hv_s_speech_rate_default_mark"))
+        assertTrue("both endpoints are labelled",
+            scaleSource.contains("R.string.hv_s_speech_rate_min") &&
+                scaleSource.contains("R.string.hv_s_speech_rate_max"))
+        assertTrue("the default label is clamped so a narrow screen cannot clip it",
+            scaleSource.contains("coerceIn("))
+    }
+
+    @Test fun theResetControlIsAccessibleAndResetsPersistsAndResyncsAtOnePointZero() {
+        ids["row_speech_rate"] ?: error("row_speech_rate is missing")
+        val reset = ids["set_reset_speech_rate"] ?: error("set_reset_speech_rate is missing")
+        assertTrue("reset is inside the speech row", inside(reset, "row_speech_rate"))
+        assertEquals("@string/hv_ui_reset", reset.getAttribute("android:text"))
+        assertEquals("@string/hv_s_speech_rate_reset_a11y",
+            reset.getAttribute("android:contentDescription"))
+
+        val speed = settings.substringAfter("private fun bindSpeechRate()")
+            .substringBefore("private fun speechRateLabel")
+        assertTrue("Settings binds the reset control", speed.contains("R.id.set_reset_speech_rate"))
+        assertTrue("reset writes the one speech_rate axis to 1.0×",
+            speed.contains("prefs.edit().putFloat(SpeechRate.PREF, SpeechRate.DEFAULT).apply()"))
+        assertTrue("reset resynchronises the bound slider and value label",
+            speed.contains("speechRateBinding?.sync()"))
+        assertTrue("reset previews the voice through the same path as the slider",
+            speed.contains("previewVoice()"))
+        assertTrue("reset stays visible and is disabled at the default",
+            speed.contains("r.visibility = View.VISIBLE") &&
+                speed.contains("r.isEnabled = !atDefault") &&
+                speed.contains("r.isClickable = !atDefault"))
+        assertTrue("reset is visually dimmed when already at the default",
+            speed.contains("r.alpha = if (atDefault) 0.35f else 1f"))
+        assertTrue("the slider description includes the current value and the default",
+            speed.contains("R.string.hv_s_speech_rate_a11y") &&
+                speed.contains("speechRateLabel(SpeechRate.DEFAULT)"))
+        val ranged = settings.substringAfter("private fun bindRangedSeekBar(")
+            .substringBefore("private fun snapInt")
+        assertTrue("the bound sync renders the updated value label",
+            ranged.substringAfter("val sync =").substringBefore("sync()").contains("render(p)"))
+
+        // Persisted 1.0× is the canonical stored value and lands back on the default step.
+        assertEquals("1.0", SpeechRate.format(SpeechRate.DEFAULT))
+        val persisted = SpeechRate.parse("1.0")
+        assertEquals(SpeechRate.DEFAULT, persisted, 0f)
+        assertEquals(SpeechRateControl.DEFAULT_PROGRESS, SpeechRateControl.progressOf(persisted))
+        assertEquals("1.0×", SpeechRateControl.label(persisted, "en"))
+        assertEquals("1,0×", SpeechRateControl.label(persisted, "fr"))
+        assertEquals("1,0×", SpeechRateControl.label(persisted, "es"))
+    }
+
     @Test fun theSpeedControlIsWiredToTheOnePolicyAndProfileScope() {
         assertTrue("Settings must bind the speed row", settings.contains("bindSpeechRate()"))
         assertTrue("the binding uses SpeechRate.PREF, not a second key",
@@ -183,12 +258,27 @@ class SpeechRateUiTest {
             for (key in listOf(
                 "hv_ui_speech_rate", "hv_s_speech_rate_default", "hv_s_speech_rate_value",
                 "hv_s_speech_rate_label", "hv_s_speech_rate_range", "hv_s_speech_rate_a11y",
+                "hv_s_speech_rate_default_value", "hv_s_speech_rate_default_mark",
+                "hv_s_speech_rate_min", "hv_s_speech_rate_max", "hv_s_speech_rate_reset_a11y",
                 "hv_hint_row_speech_rate",
             )) assertNotNull("$locale missing $key", table[key])
         }
         assertEquals("Speech playback speed", strings("values")["hv_ui_speech_rate"])
         assertTrue(strings("values-fr").getValue("hv_ui_speech_rate") != "Speech playback speed")
         assertTrue(strings("values-es").getValue("hv_ui_speech_rate") != "Speech playback speed")
+        for (locale in listOf("values", "values-fr", "values-es")) {
+            val table = strings(locale)
+            assertTrue("$locale a11y lacks current value placeholder",
+                table.getValue("hv_s_speech_rate_a11y").contains("%1\$s"))
+            assertTrue("$locale a11y lacks default placeholder",
+                table.getValue("hv_s_speech_rate_a11y").contains("%2\$s"))
+            assertTrue("$locale default mark lacks its value",
+                table.getValue("hv_s_speech_rate_default_mark").contains("%1\$s"))
+        }
+        assertTrue(strings("values-fr").getValue("hv_s_speech_rate_reset_a11y") !=
+            strings("values").getValue("hv_s_speech_rate_reset_a11y"))
+        assertTrue(strings("values-es").getValue("hv_s_speech_rate_reset_a11y") !=
+            strings("values").getValue("hv_s_speech_rate_reset_a11y"))
     }
 
     @Test

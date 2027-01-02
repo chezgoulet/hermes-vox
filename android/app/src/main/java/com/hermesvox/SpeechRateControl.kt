@@ -28,6 +28,16 @@ object SpeechRateControl {
         return ((snapped - SpeechRate.MIN) / SpeechRate.STEP).roundToInt().coerceIn(0, STEPS)
     }
 
+    /** The 1.0× default position on the scale: 3 of 13 steps, not the midpoint. */
+    val DEFAULT_PROGRESS: Int = progressOf(SpeechRate.DEFAULT)
+
+    /** Where the default sits along the track as a 0..1 fraction (3/13, not 1/2). */
+    val DEFAULT_FRACTION: Float = DEFAULT_PROGRESS.toFloat() / STEPS.toFloat()
+
+    /** Where any slider position sits along the track as a 0..1 fraction. */
+    fun fractionOf(progress: Int): Float =
+        progress.coerceIn(0, STEPS).toFloat() / STEPS.toFloat()
+
     /** The value line: `1.3×` in English, `1,3×` in French/Spanish. */
     fun label(rate: Float, locale: String?): String {
         val shown = if (AppText.locale(locale) == AppText.locale(AppLocale.FALLBACK)) {
