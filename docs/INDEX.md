@@ -10,7 +10,7 @@
   `RELEASE-0.10.1.md` (the current published patch), `RELEASE-0.10.0.md` (The Reset Release),
   and the 0.9.1 series notes.
 - **The research:** `RESEARCH-2026-10-voice-agents.md` (read as historical — it predates `Overlap` and
-  `Resume`), `REVIEW-KYLLENE.md`, `SECOND-OPINIONS-2026-11-13.md`.
+  `Resume`), `REVIEW-KYLLENE.md`, `RESEARCH-2027-01-tts-cadence.md`, `SECOND-OPINIONS-2026-11-13.md`.
 - **The rules:** `../DECISIONS.md`, `GOVERNANCE.md`, `../SPRINT-PLAN.md` (superseded in sequence by the
   roadmap; still the description of how work is sequenced), `DOC-TRUTH.yml`, and `LOCALISATION.md`
   (the 0.11 localisation contract C1–C9).

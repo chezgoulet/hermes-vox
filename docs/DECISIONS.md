@@ -1709,3 +1709,14 @@ present-but-unreadable value as the default 1.0 everywhere. The Settings → Voi
 screen shows the axis as Speech playback speed (0.1 steps, per profile, label and accessibility
 follow the formatted value), resyncs it when a Delivery preset is picked, and previews the
 chosen voice on slider release or a non-touch adjustment.
+
+## D71 — Cloud voice providers are out of scope; on-device per-provider profiles are the path
+
+Set 2027-01-02, by the owner.
+
+**The decision.** Cloud voice providers are not pursued in Vox's speech layer. The project's focus and
+goal is to do as much of the voice layer on-device as possible — the value proposition for self-hosters
+offloading a layer of processing from their home lab to the phone they already carry. The path is the
+per-provider on-device profiles of D63 (`#651`), not one global chunk setting. A user's system TTS
+engine may resolve to a network voice on their handset; that is the user's own choice and no rule is
+added against it.
